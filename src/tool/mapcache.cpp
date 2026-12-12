@@ -230,6 +230,19 @@ bool MapcacheTool::initialize( int32 argc, char* argv[] ){
 		return false;
 	}
 
+	// Initialize the main header once for all map lists.
+	// cache_map() keeps it up to date in memory, and the file position is not at the start anymore
+	// after the first list: re-reading it there would load garbage and corrupt the cache on close.
+	if (rebuild) {
+		header.file_size = sizeof(struct main_header);
+		header.map_count = 0;
+	} else {
+		fseek(map_cache_fp, 0, SEEK_SET);
+		if (fread(&header, sizeof(struct main_header), 1, map_cache_fp) != 1) { printf("An error as occurred while reading map_cache_fp \n"); }
+		header.file_size = GetULong((unsigned char *)&(header.file_size));
+		header.map_count = GetUShort((unsigned char *)&(header.map_count));
+	}
+
 	// Open the map list
 	FILE *list;
 	std::vector<std::string> directories = { std::string(db_path) + "/",  std::string(db_path) + "/" + std::string(DBIMPORT) + "/" };
@@ -242,16 +255,6 @@ bool MapcacheTool::initialize( int32 argc, char* argv[] ){
 		if (list == nullptr) {
 			ShowError("Failure when opening maps list file %s\n", filename.c_str());
 			return false;
-		}
-
-		// Initialize the main header
-		if (rebuild) {
-			header.file_size = sizeof(struct main_header);
-			header.map_count = 0;
-		} else {
-			if (fread(&header, sizeof(struct main_header), 1, map_cache_fp) != 1) { printf("An error as occurred while reading map_cache_fp \n"); }
-			header.file_size = GetULong((unsigned char *)&(header.file_size));
-			header.map_count = GetUShort((unsigned char *)&(header.map_count));
 		}
 
 		// Read and process the map list
