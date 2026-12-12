@@ -208,6 +208,13 @@ int32 elemental_delete(s_elemental_data *ed) {
 	sd->ed = nullptr;
 	sd->status.ele_id = 0;
 
+	// unit_remove_map only frees an elemental that is on a map and whose master is active.
+	// When the master is changing maps or logging out it would be left allocated with a stale
+	// master pointer, as sd->ed no longer references it (crash in natural regen later).
+	// unit_free is not used in the other case, because unit_remove_map would free it a second time.
+	if( ed->prev == nullptr || !sd->state.active )
+		return unit_free(ed, CLR_OUTSIGHT);
+
 	return unit_remove_map(ed, CLR_OUTSIGHT);
 }
 
