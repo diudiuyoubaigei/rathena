@@ -2957,6 +2957,9 @@ int32 map_delinstancemap(int32 m)
 		delete_timer(mapdata->mob_delete_timer, map_removemobs_timer);
 	mapdata->mob_delete_timer = INVALID_TIMER;
 
+	// Walls still registered on this map would point to freed cells (crash on a later delwall)
+	map_iwall_clear_map(m);
+
 	// Free memory
 	if (mapdata->cell)
 		aFree(mapdata->cell);
@@ -3559,6 +3562,31 @@ bool map_iwall_remove(const char *wall_name)
 	map_getmapdata(iwall->m)->iwall_num--;
 	strdb_remove(iwall_db, iwall->wall_name);
 	return true;
+}
+
+/**
+ * Forget every invisible wall of a map whose cells are about to be freed (instance map destruction).
+ * Cells are not restored, since the map data is discarded anyway.
+ * @param m: Map index
+ */
+void map_iwall_clear_map( int16 m ){
+	std::vector<std::string> wall_names;
+	DBIterator* iter = db_iterator( iwall_db );
+
+	for( struct iwall_data* iwall = (struct iwall_data*)dbi_first( iter ); dbi_exists( iter ); iwall = (struct iwall_data*)dbi_next( iter ) ){
+		if( iwall->m == m ){
+			wall_names.push_back( iwall->wall_name );
+		}
+	}
+
+	dbi_destroy( iter );
+
+	// Removed after iterating, because the key is stored inside the released data
+	for( const std::string& wall_name : wall_names ){
+		strdb_remove( iwall_db, wall_name.c_str() );
+	}
+
+	map_getmapdata( m )->iwall_num = 0;
 }
 
 /**

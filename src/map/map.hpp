@@ -1259,6 +1259,7 @@ bool map_iwall_exist(const char* wall_name);
 bool map_iwall_set(int16 m, int16 x, int16 y, int32 size, int8 dir, bool shootable, const char* wall_name);
 void map_iwall_get(map_session_data *sd);
 bool map_iwall_remove(const char *wall_name);
+void map_iwall_clear_map(int16 m);
 
 int32 map_addmobtolist(uint16 m, struct spawn_data *spawn);	// [Wizputer]
 void map_spawnmobs(int16 m); // [Wizputer]
