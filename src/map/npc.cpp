@@ -4869,8 +4869,7 @@ static int32 npc_market_checkall_sub(DBKey key, DBData *data, va_list ap) {
 			RECREATE(nd->u.shop.shop_item, struct npc_item_list, nd->u.shop.count+1);
 			nd->u.shop.shop_item[j].nameid = list->nameid;
 			nd->u.shop.shop_item[j].value = list->value;
-			if (nd->u.shop.shop_item[j].qty > -1)
-				nd->u.shop.shop_item[j].qty = list->qty;
+			nd->u.shop.shop_item[j].qty = list->qty; // New entry, there is no previous stock to keep
 			nd->u.shop.shop_item[j].flag = list->flag;
 			nd->u.shop.count++;
 			npc_market_tosql(nd->exname, &nd->u.shop.shop_item[j]);
