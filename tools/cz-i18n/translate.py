@@ -291,6 +291,7 @@ def main():
     todo.sort(key=lambda u: (rank(u), order[u['file']], u['line']))
 
     lock = threading.Lock()
+    log_lock = threading.Lock()   # log() is called while `lock` is held: it needs a lock of its own
     tm_fh = open(args.tm, 'a', encoding='utf-8')
     log_fh = open(args.log or args.tm + '.log', 'a', encoding='utf-8')
     stats = {'ok': 0, 'retry': 0, 'fail': 0, 'calls': 0, 'errors': 0}
@@ -298,7 +299,7 @@ def main():
     t0 = time.time()
 
     def log(msg):
-        with lock:
+        with log_lock:
             log_fh.write(time.strftime('%H:%M:%S ') + msg + '\n')
             log_fh.flush()
 
@@ -340,6 +341,7 @@ def main():
                     else:
                         stats['retry'] += 1
                         again.append(u)
+                        log(f'retry {u["file"]}:{u["line"]} -> {problem}')
         with lock:
             tm_fh.flush()
         return again
