@@ -668,5 +668,7 @@ def to_charset(text, charset='gbk'):
     return bytes(out)
 
 
-FALLBACK = {'\u2014': '-', '\u2013': '-', '\u00a0': ' ', '\u2665': '\u2661', '\u2605': '\u2606'}
+# characters GBK lacks -> the nearest it has (every value must be in GBK)
+FALLBACK = {'\u2013': '-', '\u00a0': ' ', '\u2665': '\uff5e', '\u2661': '\uff5e',
+            '\u25b6': '\u2192', '\u25ba': '\u2192', '\u25c0': '\u2190', '\u25c4': '\u2190'}
 

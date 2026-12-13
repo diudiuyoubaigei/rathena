@@ -50,9 +50,9 @@ RULES = """你是资深的《仙境传说》(Ragnarok Online) 中文本地化译
 
 PH = re.compile(r'\{(\d+)\}')
 COLOR = re.compile(r'\^[0-9A-Fa-f]{6}')
-TAG = re.compile(r'</?[A-Za-z]+[^>]*>')
+TAG = re.compile(r'</?[A-Z]+(?:\s[^>]*)?>')   # client tags are upper case: <NAVI>, <ITEM>, <INFO>, <B>
 INFO = re.compile(r'<INFO>(.*?)</INFO>')
-FMT = re.compile(r'%[-+ 0#]*\d*(?:\.\d+)?[sdiufxXc%]')
+FMT = re.compile(r'%[-+0#]*\d*(?:\.\d+)?[sdiufxXc%](?![A-Za-z])')   # not "50% damage"
 CJK = re.compile(r'[㐀-鿿]')
 KEEP_EN = re.compile(r'\b(?:Zeny|GM|BGM|MVP|PvP|GvG|WoE|HP|SP|EXP|NPC|OK|VIP)\b', re.I)
 
