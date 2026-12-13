@@ -1034,6 +1034,15 @@ static int32 clif_setlevel(const block_list* bl) {
 	return lv;
 }
 
+/// Name of a unit as clients should see it (NPCs may have a translated display name).
+static const char* clif_unit_name( const block_list& bl ){
+	if( bl.type == BL_NPC ){
+		return npc_display_name( static_cast<const npc_data&>( bl ) );
+	}
+
+	return status_get_name( bl );
+}
+
 /*==========================================
  * Prepares 'unit standing/spawning' packet
  *------------------------------------------*/
@@ -1189,7 +1198,7 @@ static void clif_set_unit_idle( const block_list* bl, bool walking, send_target 
 #endif
 /* Might be earlier, this is when the named item bug began */
 #if PACKETVER >= 20131223
-	safestrncpy(p.name, status_get_name( *bl ), NAME_LENGTH);
+	safestrncpy( p.name, clif_unit_name( *bl ), NAME_LENGTH );
 #endif
 
 	clif_send( &p, sizeof( p ), tbl, target );
@@ -1336,7 +1345,7 @@ static void clif_spawn_unit( const block_list* bl, enum send_target target ){
 #endif
 /* Might be earlier, this is when the named item bug began */
 #if PACKETVER >= 20131223
-	safestrncpy( p.name, status_get_name( *bl ), NAME_LENGTH );
+	safestrncpy( p.name, clif_unit_name( *bl ), NAME_LENGTH );
 #endif
 
 	if( disguised( bl ) ){
@@ -1444,7 +1453,7 @@ static void clif_set_unit_walking( const block_list& bl, const map_session_data*
 #endif
 /* Might be earlier, this is when the named item bug began */
 #if PACKETVER >= 20131223
-	safestrncpy(p.name, status_get_name( bl ), NAME_LENGTH);
+	safestrncpy( p.name, clif_unit_name( bl ), NAME_LENGTH );
 #endif
 
 	clif_send( &p, sizeof(p), tsd ? tsd : &bl, target );
@@ -10002,7 +10011,7 @@ void clif_name( const block_list* src, const block_list* bl, send_target target 
 					safestrncpy(packet.name, static_cast<const pet_data*>(bl)->pet.name, NAME_LENGTH);
 					break;
 				case BL_NPC:
-					safestrncpy(packet.name, static_cast<const npc_data*>(bl)->name, NAME_LENGTH);
+					safestrncpy(packet.name, npc_display_name(*static_cast<const npc_data*>(bl)), NAME_LENGTH);
 					break;
 				case BL_ELEM:
 					safestrncpy(packet.name, static_cast<const s_elemental_data*>(bl)->db->name.c_str(), NAME_LENGTH);

@@ -1,0 +1,409 @@
+//===== cz 服务器 =============================================
+//= 新玩法：一站式服务员、洗练师、卡片图鉴、点歌机
+//=============================================================
+
+//------------------------------------------------------------
+// 一站式服务员：治疗、增益、鉴定、修理、仓库、记录点、解除异常
+//------------------------------------------------------------
+prontera,162,189,4	script	一站式服务员::cz_service	4_F_NURSE,{
+	mes "[一站式服务员]";
+	mes "冒险辛苦啦！需要什么服务？";
+	next;
+	switch (select("治疗（免费）:祝福和加速（免费）:鉴定全部物品（每件 40 Zeny）:修理全部装备:打开仓库:在这里记录重生点:解除异常状态:不用了")) {
+	case 1:
+		percentheal 100, 100;
+		specialeffect2 EF_HEAL2;
+		mes "[一站式服务员]";
+		mes "已经帮你恢复好了。";
+		close;
+	case 2:
+		sc_start SC_BLESSING, 240000, 10;
+		sc_start SC_INCREASEAGI, 240000, 10;
+		specialeffect2 EF_BLESSING;
+		specialeffect2 EF_INCAGILITY;
+		mes "[一站式服务员]";
+		mes "祝你一路顺风！";
+		close;
+	case 3:
+		getinventorylist;
+		for (.@i = 0; .@i < @inventorylist_count; .@i++)
+			if (!@inventorylist_identify[.@i])
+				.@count++;
+		if (!.@count) {
+			mes "[一站式服务员]";
+			mes "你身上没有需要鉴定的物品。";
+			close;
+		}
+		.@cost = .@count * 40;
+		mes "[一站式服务员]";
+		mes "有 " + .@count + " 件物品没鉴定，";
+		mes "一共 " + .@cost + " Zeny。";
+		next;
+		if (select("鉴定:算了") == 2)
+			close;
+		if (Zeny < .@cost) {
+			mes "[一站式服务员]";
+			mes "Zeny 不够哦。";
+			close;
+		}
+		Zeny -= .@cost;
+		identifyall;
+		mes "[一站式服务员]";
+		mes "全部鉴定好了。";
+		close;
+	case 4:
+		getinventorylist;
+		for (.@i = 0; .@i < @inventorylist_count; .@i++)
+			if (@inventorylist_attribute[.@i])
+				.@broken++;
+		if (!.@broken) {
+			mes "[一站式服务员]";
+			mes "你的装备都完好无损。";
+			close;
+		}
+		.@cost = .@broken * 5000;
+		mes "[一站式服务员]";
+		mes "有 " + .@broken + " 件装备坏了，";
+		mes "修理一共 " + callfunc("F_InsertComma", .@cost) + " Zeny。";
+		next;
+		if (select("修理:算了") == 2)
+			close;
+		if (Zeny < .@cost) {
+			mes "[一站式服务员]";
+			mes "Zeny 不够哦。";
+			close;
+		}
+		Zeny -= .@cost;
+		repairall;
+		mes "[一站式服务员]";
+		mes "修好了，跟新的一样。";
+		close;
+	case 5:
+		if (basicskillcheck() && getskilllv("NV_BASIC") < 6) {
+			mes "[一站式服务员]";
+			mes "基本技能要到 6 级才能用仓库。";
+			close;
+		}
+		close2;
+		openstorage;
+		end;
+	case 6:
+		savepoint "prontera", 156, 185;
+		mes "[一站式服务员]";
+		mes "已经把重生点记录在普隆德拉了。";
+		close;
+	case 7:
+		sc_end SC_POISON;
+		sc_end SC_DPOISON;
+		sc_end SC_SILENCE;
+		sc_end SC_BLIND;
+		sc_end SC_CONFUSION;
+		sc_end SC_CURSE;
+		sc_end SC_BLEEDING;
+		sc_end SC_STONE;
+		sc_end SC_FREEZE;
+		sc_end SC_STUN;
+		sc_end SC_SLEEP;
+		sc_end SC_HALLUCINATION;
+		specialeffect2 EF_HEAL2;
+		mes "[一站式服务员]";
+		mes "异常状态都解除了。";
+		close;
+	case 8:
+		close;
+	}
+}
+
+//------------------------------------------------------------
+// 洗练师：给装备重新随机附加属性
+//------------------------------------------------------------
+prontera,164,189,4	script	洗练师::cz_reroll	4_M_SAGE_A,{
+	mes "[洗练师]";
+	mes "我能把装备上的附加属性洗掉，";
+	mes "再随机赋予 1 到 3 条新的。";
+	mes "每次收 ^0000FF100,000 Zeny^000000，";
+	mes "武器另加 1 个" + getitemname(984) + "，";
+	mes "其他装备另加 1 个" + getitemname(985) + "。";
+	next;
+	setarray .@slots[0], EQI_HAND_R, EQI_HAND_L, EQI_ARMOR, EQI_GARMENT, EQI_SHOES, EQI_HEAD_TOP, EQI_ACC_L, EQI_ACC_R;
+	setarray .@slotname$[0], "右手", "左手", "铠甲", "披肩", "鞋子", "头饰（上）", "左饰品", "右饰品";
+	.@menu$ = "";
+	for (.@i = 0; .@i < getarraysize(.@slots); .@i++) {
+		.@id = getequipid(.@slots[.@i]);
+		.@menu$ += (.@id > 0 ? .@slotname$[.@i] + "：" + getitemname(.@id) : "") + ":";
+	}
+	.@menu$ += "不洗了";
+	.@pick = select(.@menu$) - 1;
+	if (.@pick >= getarraysize(.@slots))
+		close;
+	.@slot = .@slots[.@pick];
+	.@item = getequipid(.@slot);
+	.@weapon = (getiteminfo(.@item, ITEMINFO_TYPE) == IT_WEAPON);
+	.@stone = .@weapon ? 984 : 985;
+	mes "[洗练师]";
+	mes "这件 " + getitemname(.@item) + " 现在的附加属性：";
+	callsub L_Show, .@slot;
+	next;
+	if (select("洗练:算了") == 2)
+		close;
+	if (Zeny < 100000 || countitem(.@stone) < 1) {
+		mes "[洗练师]";
+		mes "材料不够：要 100,000 Zeny 和 1 个" + getitemname(.@stone) + "。";
+		close;
+	}
+	if (getequipid(.@slot) != .@item) {
+		mes "[洗练师]";
+		mes "咦，你刚才换装备了？";
+		close;
+	}
+	Zeny -= 100000;
+	delitem .@stone, 1;
+	for (.@i = 0; .@i < 5; .@i++)
+		setrandomoption(.@slot, .@i, 0, 0, 0);
+	// 属性条数：1 条 50%，2 条 35%，3 条 15%
+	.@r = rand(100);
+	.@count = (.@r < 50) ? 1 : ((.@r < 85) ? 2 : 3);
+	if (.@weapon) {
+		// 编号, 最小值, 最大值, 权重
+		setarray .@opt[0], 13, 1, 3, 20;	// 物理攻击 %
+		setarray .@opt[4], 14, 1, 3, 20;	// 魔法攻击 %
+		setarray .@opt[8], 24, 1, 5, 15;	// 暴击
+		setarray .@opt[12], 18, 3, 10, 15;	// 命中
+		setarray .@opt[16], 15, 1, 1, 5;	// 攻击速度 +1
+		for (.@r = 97; .@r <= 106; .@r++)	// 对各种族伤害 %
+			setarray .@opt[getarraysize(.@opt)], .@r, 2, 6, 3;
+	} else {
+		setarray .@opt[0], 9, 1, 3, 20;	// 最大 HP %
+		setarray .@opt[4], 10, 1, 3, 15;	// 最大 SP %
+		setarray .@opt[8], 20, 5, 20, 15;	// 物理防御
+		setarray .@opt[12], 21, 1, 5, 15;	// 魔法防御
+		setarray .@opt[16], 22, 3, 10, 10;	// 回避
+		for (.@r = 3; .@r <= 8; .@r++)		// 六维 +1~2
+			setarray .@opt[getarraysize(.@opt)], .@r, 1, 2, 5;
+		for (.@r = 25; .@r <= 34; .@r++)	// 属性抗性 %
+			setarray .@opt[getarraysize(.@opt)], .@r, 3, 10, 2;
+	}
+	.@n = getarraysize(.@opt) / 4;
+	for (.@i = 0; .@i < .@n; .@i++)
+		.@w[.@i] = .@opt[.@i * 4 + 3];
+	for (.@k = 0; .@k < .@count; .@k++) {
+		.@p = callfunc("F_CzPick", .@w);
+		.@w[.@p] = 0;	// 同一条不重复
+		setrandomoption(.@slot, .@k, .@opt[.@p * 4], rand(.@opt[.@p * 4 + 1], .@opt[.@p * 4 + 2]), 0);
+	}
+	specialeffect2 EF_REFINEOK;
+	mes "[洗练师]";
+	mes "洗好了！新的附加属性：";
+	callsub L_Show, .@slot;
+	close;
+
+L_Show:
+	.@s = getarg(0);
+	.@any = 0;
+	for (.@j = 0; .@j < 5; .@j++) {
+		.@oid = getequiprandomoption(.@s, .@j, ROA_ID);
+		if (.@oid <= 0)
+			continue;
+		.@any = 1;
+		mes "· " + callfunc("F_CzOptName", .@oid) + " +" + getequiprandomoption(.@s, .@j, ROA_VALUE);
+	}
+	if (!.@any)
+		mes "（没有）";
+	return;
+}
+
+// 附加属性的中文名
+function	script	F_CzOptName	{
+	.@id = getarg(0);
+	switch (.@id) {
+	case 1: return "最大 HP";
+	case 2: return "最大 SP";
+	case 3: return "STR";
+	case 4: return "AGI";
+	case 5: return "VIT";
+	case 6: return "INT";
+	case 7: return "DEX";
+	case 8: return "LUK";
+	case 9: return "最大 HP %";
+	case 10: return "最大 SP %";
+	case 13: return "物理攻击 %";
+	case 14: return "魔法攻击 %";
+	case 15: return "攻击速度";
+	case 18: return "命中";
+	case 20: return "物理防御";
+	case 21: return "魔法防御";
+	case 22: return "回避";
+	case 24: return "暴击";
+	}
+	if (.@id >= 25 && .@id <= 34) {
+		setarray .@e$[0], "无", "水", "地", "火", "风", "毒", "圣", "暗", "念", "不死";
+		return "受到" + .@e$[.@id - 25] + "属性伤害减少 %";
+	}
+	if (.@id >= 97 && .@id <= 106) {
+		setarray .@r$[0], "无形", "不死", "动物", "植物", "昆虫", "鱼贝", "恶魔", "人形", "天使", "龙";
+		return "对" + .@r$[.@id - 97] + "族伤害 %";
+	}
+	return "属性 #" + .@id;
+}
+
+//------------------------------------------------------------
+// 卡片图鉴：交卡收藏，凑够数量得永久小加成
+//------------------------------------------------------------
+prontera,166,189,4	script	卡片图鉴管理员::cz_album	4_F_ALCHE,{
+	setarray .@need[0], 10, 30, 60, 100, 150, 220, 300;
+	setarray .@desc$[0], "最大 HP +1%", "全能力 +1", "物理、魔法攻击 +1%", "最大 SP +2%", "全能力再 +1", "物理、魔法攻击再 +1%", "最大 HP 再 +2%，全能力再 +1";
+	.@lv = callfunc("F_CzAlbumLevel");
+	.@next = (.@lv < getarraysize(.@need)) ? .@need[.@lv] : 0;
+	mes "[卡片图鉴管理员]";
+	mes "你已经收藏了 ^0000FF" + cz_album_cnt + "^000000 种卡片，图鉴 " + .@lv + " 级。";
+	if (.@next)
+		mes "再收集 " + (.@next - cz_album_cnt) + " 种就能升到下一级。";
+	else
+		mes "所有等级都已经达成了，了不起！";
+	next;
+	switch (select("交一张卡片:查看图鉴加成:不了")) {
+	case 1:
+		getinventorylist;
+		.@menu$ = "";
+		.@c = 0;
+		for (.@i = 0; .@i < @inventorylist_count; .@i++) {
+			.@id = @inventorylist_id[.@i];
+			if (getiteminfo(.@id, ITEMINFO_TYPE) != IT_CARD || getd("cz_album_" + .@id))
+				continue;
+			if (.@c && inarray(.@cards, .@id) >= 0)
+				continue;
+			.@cards[.@c] = .@id;
+			.@c++;
+			.@menu$ += getitemname(.@id) + ":";
+		}
+		if (!.@c) {
+			mes "[卡片图鉴管理员]";
+			mes "你身上没有图鉴里还没有的卡片。";
+			close;
+		}
+		.@menu$ += "不交了";
+		.@p = select(.@menu$) - 1;
+		if (.@p >= .@c)
+			close;
+		.@id = .@cards[.@p];
+		mes "[卡片图鉴管理员]";
+		mes "要把 ^FF0000" + getitemname(.@id) + "^000000 交给我吗？";
+		mes "^FF0000交出去就拿不回来了。^000000";
+		next;
+		if (select("交:不交") == 2)
+			close;
+		if (countitem(.@id) < 1 || getd("cz_album_" + .@id))
+			close;
+		delitem .@id, 1;
+		setd "cz_album_" + .@id, 1;
+		cz_album_cnt++;
+		.@new = callfunc("F_CzAlbumLevel");
+		mes "[卡片图鉴管理员]";
+		mes "收好了！现在一共 " + cz_album_cnt + " 种。";
+		if (.@new > .@lv) {
+			callfunc "F_CzAlbumApply";
+			specialeffect2 EF_ANGEL2;
+			mes "^0000FF图鉴升到了 " + .@new + " 级，加成已经生效！^000000";
+		}
+		close;
+	case 2:
+		mes "[卡片图鉴管理员]";
+		for (.@i = 0; .@i < getarraysize(.@need); .@i++)
+			mes (cz_album_cnt >= .@need[.@i] ? "^0000FF" : "^999999") + .@need[.@i] + " 种：" + .@desc$[.@i] + "^000000";
+		close;
+	case 3:
+		close;
+	}
+	end;
+
+OnPCLoginEvent:
+	// 加成是永久的 bonus_script，下线也会保存；只在记录对不上时重新加一次
+	if (callfunc("F_CzAlbumLevel") != cz_album_applied_lv)
+		callfunc "F_CzAlbumApply";
+	end;
+}
+
+// 图鉴等级
+function	script	F_CzAlbumLevel	{
+	setarray .@need[0], 10, 30, 60, 100, 150, 220, 300;
+	.@lv = 0;
+	for (.@i = 0; .@i < getarraysize(.@need); .@i++)
+		if (cz_album_cnt >= .@need[.@i])
+			.@lv = .@i + 1;
+	return .@lv;
+}
+
+function	script	F_CzAlbumApply	{
+	.@lv = callfunc("F_CzAlbumLevel");
+	.@hp = (.@lv >= 1) + (.@lv >= 7) * 2;
+	.@all = (.@lv >= 2) + (.@lv >= 5) + (.@lv >= 7);
+	.@atk = (.@lv >= 3) + (.@lv >= 6);
+	.@sp = (.@lv >= 4) * 2;
+	.@s$ = "{ bonus bMaxHPrate," + .@hp + ";";
+	if (.@all)
+		.@s$ += " bonus bAllStats," + .@all + ";";
+	if (.@atk)
+		.@s$ += " bonus bAtkRate," + .@atk + "; bonus bMatkRate," + .@atk + ";";
+	if (.@sp)
+		.@s$ += " bonus bMaxSPrate," + .@sp + ";";
+	.@s$ += " }";
+	// 先清掉旧的（1 = 连永久的一起清），再加新的；512 = 永久，不会被驱散或下线清掉
+	bonus_script_clear 1;
+	if (.@lv)
+		bonus_script .@s$, 315360000, 512, 0;
+	cz_album_applied_lv = .@lv;
+	return;
+}
+
+//------------------------------------------------------------
+// 点歌机
+//------------------------------------------------------------
+prontera,168,189,4	script	点歌机::cz_jukebox	4_M_BARD,{
+	mes "[吟游诗人]";
+	mes "想听点什么？";
+	mes "游戏里的背景音乐我都会弹，";
+	mes "告诉我编号（1 到 150）就行。";
+	next;
+	switch (select("给我自己放一首:随机一首给自己:给全普隆德拉放一首（5,000 Zeny）:不听了")) {
+	case 1:
+		input .@n, 1, 150;
+		callsub L_Play, .@n, 0;
+		break;
+	case 2:
+		callsub L_Play, rand(1, 150), 0;
+		break;
+	case 3:
+		if (.last_all + 300 > gettimetick(2)) {
+			mes "[吟游诗人]";
+			mes "刚给大家放过，歇 " + (.last_all + 300 - gettimetick(2)) + " 秒再来吧。";
+			close;
+		}
+		if (Zeny < 5000) {
+			mes "[吟游诗人]";
+			mes "要 5,000 Zeny 哦。";
+			close;
+		}
+		input .@n, 1, 150;
+		Zeny -= 5000;
+		.last_all = gettimetick(2);
+		callsub L_Play, .@n, 1;
+		break;
+	case 4:
+		close;
+	}
+	mes "[吟游诗人]";
+	mes "想换回原来的音乐，换个地图再回来就行。";
+	close;
+
+L_Play:
+	.@f$ = (getarg(0) < 10 ? "0" : "") + getarg(0);
+	if (getarg(1)) {
+		playBGMall .@f$, "prontera";
+		mapannounce "prontera", strcharinfo(0) + " 给大家点了一首第 " + getarg(0) + " 号曲子～", bc_map, "0x99CCFF";
+	} else {
+		playBGM .@f$;
+	}
+	mes "[吟游诗人]";
+	mes "第 " + getarg(0) + " 号曲子，请欣赏～";
+	return;
+}

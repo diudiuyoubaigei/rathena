@@ -11304,6 +11304,7 @@ See 'getequipid' for a full list of valid equipment slots.
 index parameter can be 0 to MAX_ITEM_RDM_OPT-1 (default 0-4).
 
 ID - ID of random option. See db/item_randomopt_db.yml for constants.
+     0 clears the slot (value and param are ignored).
 Value - Value of random option
 Param - Parameter of random option
 

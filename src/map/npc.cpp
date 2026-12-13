@@ -6052,6 +6052,66 @@ void npc_clear_pathlist(void) {
 	dbi_destroy(path_list);
 }
 
+/// Translations of NPC display names, keyed by the visible part of the name (before '#').
+/// Only what clients see changes: scripts keep using the names written in the NPC files.
+static std::unordered_map<std::string, std::string> npc_name_translations;
+
+/**
+ * Loads db/npc_names.txt: one "<visible name><TAB><translated name>" per line, in the
+ * charset of the clients. Lines starting with "//" are comments.
+ */
+void npc_load_name_translations(){
+	npc_name_translations.clear();
+
+	std::string path = std::string(db_path) + "/npc_names.txt";
+	FILE* fp = fopen(path.c_str(), "r");
+
+	if( fp == nullptr ){
+		return;
+	}
+
+	char line[256];
+
+	while( fgets(line, sizeof(line), fp) != nullptr ){
+		if( line[0] == '/' && line[1] == '/' ){
+			continue;
+		}
+
+		line[strcspn(line, "\r\n")] = '\0';
+
+		char* tab = strchr(line, '\t');
+
+		if( tab == nullptr || tab == line || tab[1] == '\0' ){
+			continue;
+		}
+
+		*tab = '\0';
+		npc_name_translations[line] = tab + 1;
+	}
+
+	fclose(fp);
+	ShowStatus("Loaded '" CL_WHITE "%" PRIuPTR CL_RESET "' NPC name translations from '" CL_WHITE "%s" CL_RESET "'.\n", npc_name_translations.size(), path.c_str());
+}
+
+/**
+ * Name to show to clients for an NPC: its translation if there is one, else its own name.
+ */
+const char* npc_display_name(const npc_data& nd){
+	if( npc_name_translations.empty() ){
+		return nd.name;
+	}
+
+	const char* hash = strchr(nd.name, '#');
+	std::string visible = hash != nullptr ? std::string(nd.name, hash - nd.name) : std::string(nd.name);
+	auto it = npc_name_translations.find(visible);
+
+	if( it == npc_name_translations.end() ){
+		return nd.name;
+	}
+
+	return it->second.c_str();
+}
+
 //Clear then reload npcs files
 int32 npc_reload(void) {
 	int32 npc_new_min = npc_id;
@@ -6062,6 +6122,7 @@ int32 npc_reload(void) {
 	guild_flags_clear();
 
 	npc_clear_pathlist();
+	npc_load_name_translations();
 
 	db_clear(npc_path_db);
 
@@ -6341,6 +6402,7 @@ void do_init_npc(void){
 	timer_event_ers = ers_new(sizeof(struct timer_event_data),"npc.cpp::timer_event_ers",ERS_OPT_NONE);
 	npc_sc_display_ers = ers_new(sizeof(struct sc_display_entry), "npc.cpp:npc_sc_display_ers", ERS_OPT_NONE);
 
+	npc_load_name_translations();
 	npc_loadsrcfiles();
 
 	stylist_db.load();

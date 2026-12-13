@@ -1,0 +1,178 @@
+//===== cz 服务器 =============================================
+//= 新玩法：公共函数与指南
+//===== 说明 ==================================================
+//= npc/custom/cz/ 下的脚本是 cz 服务器自己写的玩法。
+//= 源文件是 UTF-8，构建镜像时会转成 GBK（中文客户端的编码）。
+//= 玩法 NPC 大多在普隆德拉喷泉东边（160~175, 180~192）。
+//=============================================================
+
+// 今天的日期，例如 20261213
+function	script	F_CzToday	{
+	return gettime(DT_YEAR) * 10000 + gettime(DT_MONTH) * 100 + gettime(DT_DAYOFMONTH);
+}
+
+// callfunc("F_CzDailyLeft", "<角色变量名>", <每日上限>)：今天还能做几次（不扣次数）
+function	script	F_CzDailyLeft	{
+	.@var$ = getarg(0);
+	.@today = callfunc("F_CzToday");
+	if (getd(.@var$ + "_day") != .@today) {
+		setd .@var$ + "_day", .@today;
+		setd .@var$ + "_cnt", 0;
+	}
+	return getarg(1) - getd(.@var$ + "_cnt");
+}
+
+// callfunc("F_CzDailyUse", "<角色变量名>")：记一次
+function	script	F_CzDailyUse	{
+	setd getarg(0) + "_cnt", getd(getarg(0) + "_cnt") + 1;
+	return;
+}
+
+// callfunc("F_CzPick", .@权重数组)：按权重随机选一个下标
+function	script	F_CzPick	{
+	.@n = getarraysize(getarg(0));
+	for (.@i = 0; .@i < .@n; .@i++)
+		.@total += getelementofarray(getarg(0), .@i);
+	if (.@total <= 0)
+		return 0;
+	.@r = rand(.@total);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@r -= getelementofarray(getarg(0), .@i);
+		if (.@r < 0)
+			return .@i;
+	}
+	return .@n - 1;
+}
+
+// callfunc("F_CzGive", <物品>, <数量>)：给物品并在聊天框提示
+function	script	F_CzGive	{
+	getitem getarg(0), getarg(1);
+	dispbottom "获得 " + getitemname(getarg(0)) + " x" + getarg(1);
+	return;
+}
+
+// 指南：介绍所有新玩法
+prontera,160,189,4	script	新玩法指南::cz_guide	4_F_JOB_HUNTER,{
+	mes "[新玩法指南]";
+	mes "欢迎来到 cz 的仙境传说！";
+	mes "这里列的是本服独有的玩法，";
+	mes "想了解哪个就选哪个。";
+	next;
+	switch (select("一站式服务员:洗练师:卡片图鉴:点歌机:寻宝人:宠物远征:农场:料理与酿酒:游戏厅:伤害木桩:钓鱼:采集与挖矿:世界首领:副本人数加成:离线修炼:节日活动:没事了:" + (getgroupid() >= 99 ? "（管理员）活动控制" : ""))) {
+	case 1:
+		mes "[新玩法指南]";
+		mes "就在我旁边的护士小姐。";
+		mes "治疗、祝福加速、鉴定、修理、";
+		mes "开仓库、记录重生点，一站搞定。";
+		break;
+	case 2:
+		mes "[新玩法指南]";
+		mes "洗练师能给你身上的装备";
+		mes "重新随机 1 到 3 条附加属性。";
+		mes "每次要 10 万 Zeny 和一块精炼矿石。";
+		break;
+	case 3:
+		mes "[新玩法指南]";
+		mes "把卡片交给图鉴管理员收藏，";
+		mes "收集到一定数量就会获得";
+		mes "永久的小幅能力加成。";
+		mes "^FF0000交出去的卡片拿不回来^000000，想清楚再交。";
+		break;
+	case 4:
+		mes "[新玩法指南]";
+		mes "点歌机可以给你自己放一首歌，";
+		mes "也可以花点钱给整个普隆德拉放。";
+		break;
+	case 5:
+		mes "[新玩法指南]";
+		mes "寻宝人卖藏宝图，";
+		mes "按图找到地方后输入 ^0000FF@dig^000000 挖宝。";
+		mes "小心，宝箱有时会是宝箱怪！";
+		break;
+	case 6:
+		mes "[新玩法指南]";
+		mes "带着孵化出来的宠物去找探险队长，";
+		mes "它会趁你不注意偷偷出去探险，";
+		mes "回来时带着战利品。";
+		break;
+	case 7:
+		mes "[新玩法指南]";
+		mes "农场管理员给你三块地。";
+		mes "买种子种下，过几个小时来收，";
+		mes "浇过水的地收成更好。";
+		break;
+	case 8:
+		mes "[新玩法指南]";
+		mes "老饕会用农场的蔬果和钓到的鱼";
+		mes "做菜酿酒，吃了能加一会儿能力。";
+		break;
+	case 9:
+		mes "[新玩法指南]";
+		mes "游戏厅有扫雷、翻牌、数独、推箱子，";
+		mes "每天赢几局有小奖励。";
+		mes "每周三、六晚上 9 点还有大逃杀。";
+		break;
+	case 10:
+		mes "[新玩法指南]";
+		mes "南边那排木桩随便打，";
+		mes "头上会显示你的伤害和每秒伤害。";
+		break;
+	case 11:
+		mes "[新玩法指南]";
+		mes "艾尔贝塔、克魔岛、天津、阿约塔雅、";
+		mes "毁葛的码头都有钓鱼的猫船员，";
+		mes "找它就能钓鱼。";
+		break;
+	case 12:
+		mes "[新玩法指南]";
+		mes "普隆德拉、斐扬、吉芬的原野里长着药草丛，";
+		mes "妙勒尼矿坑和艾音布罗克矿坑里有矿脉，";
+		mes "点一下就能采集。每天有次数上限。";
+		break;
+	case 13:
+		mes "[新玩法指南]";
+		mes "每天晚上 8 点半，周末下午 3 点，";
+		mes "会有世界首领入侵某片原野。";
+		mes "打倒它时在场的人都有奖励。";
+		break;
+	case 14:
+		mes "[新玩法指南]";
+		mes "副本里人少的时候，";
+		mes "队伍会自动获得攻击和防御加成：";
+		mes "1 人最多，4 人以上就没有了。";
+		break;
+	case 15:
+		mes "[新玩法指南]";
+		mes "下线超过 1 小时，";
+		mes "再上线时会获得一些经验，";
+		mes "最多按 48 小时计算。";
+		break;
+	case 16:
+		mes "[新玩法指南]";
+		mes "春节、情人节、白色情人节、复活节、";
+		mes "儿童节、端午、万圣节、圣诞节前后，";
+		mes "对应的节日活动会自动开放。";
+		break;
+	case 17:
+		mes "[新玩法指南]";
+		mes "祝你玩得开心！";
+		close;
+	case 18:
+		mes "[新玩法指南]";
+		mes "管理员你好，要手动开哪个活动？";
+		next;
+		switch (select("立即召唤世界首领:立即开放大逃杀报名:重新检查节日活动:算了")) {
+		case 1:
+			donpcevent "cz_worldboss::OnClock2030";
+			break;
+		case 2:
+			donpcevent "cz_battle_royale::OnOpen";
+			break;
+		case 3:
+			donpcevent "cz_holiday::OnClock0000";
+			break;
+		}
+		close;
+	}
+	close;
+}

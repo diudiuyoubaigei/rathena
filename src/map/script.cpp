@@ -24927,7 +24927,11 @@ BUILDIN_FUNC(setrandomoption) {
 
 	std::shared_ptr<s_random_opt_data> opt = random_option_db.find(static_cast<uint16>(id));
 
-	if (opt == nullptr) {
+	// ID 0 clears the slot (used by the reroll NPC in npc/custom/cz)
+	if (id == 0) {
+		value = 0;
+		param = 0;
+	} else if (opt == nullptr) {
 		ShowError("buildin_setrandomoption: Random option ID %d does not exists.\n", id);
 		script_pushint(st, 0);
 		return SCRIPT_CMD_FAILURE;

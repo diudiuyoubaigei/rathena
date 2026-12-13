@@ -1644,6 +1644,8 @@ bool npc_is_hidden_dynamicnpc( const npc_data& nd, const map_session_data& tsd )
 bool npc_enable_target(npc_data& nd, uint32 char_id, e_npcv_status flag);
 #define npc_enable(nd, flag) npc_enable_target(nd, 0, flag)
 void npc_setdisplayname(npc_data* nd, const char* newname);
+void npc_load_name_translations();
+const char* npc_display_name(const npc_data& nd);
 void npc_setclass(npc_data* nd, int16 class_);
 npc_data* npc_name2id(const char* name);
 int32 npc_isnear_sub(block_list* bl, va_list args);

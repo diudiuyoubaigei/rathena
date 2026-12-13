@@ -1,0 +1,295 @@
+//===== cz 服务器 =============================================
+//= 新玩法：钓鱼、农场、采集与挖矿、料理与酿酒
+//=============================================================
+
+//------------------------------------------------------------
+// 钓鱼：码头的猫船员，每次抛竿 4 秒；钓鱼等级越高越容易钓到好东西
+//------------------------------------------------------------
+-	script	cz_fishing	-1,{
+	.@left = callfunc("F_CzDailyLeft", "cz_fish", 300);
+	mes "[猫船员]";
+	mes "喵～要借鱼竿钓鱼吗？";
+	mes "你的钓鱼等级：^0000FF" + (cz_fish_lv + 1) + "^000000（经验 " + cz_fish_exp + "/" + ((cz_fish_lv + 1) * 100) + "）";
+	mes "今天还能抛竿 " + .@left + " 次。";
+	next;
+	if (select("抛竿:不钓了") == 2)
+		close;
+	if (.@left <= 0) {
+		mes "[猫船员]";
+		mes "今天钓得够多啦，鱼也要休息的喵。";
+		close;
+	}
+	if (checkweight(579, 10) == 0) {
+		mes "[猫船员]";
+		mes "你背包太重了，先整理一下吧。";
+		close;
+	}
+	close2;
+	callfunc "F_CzDailyUse", "cz_fish";
+	progressbar "0000ff", 4;
+	// 物品, 权重（钓鱼等级越高，后面几样的权重越大）
+	setarray .@item[0], 0, 579, 1023, 544, 567, 956, 963, 6775, 6776, 950, 603;
+	setarray .@w[0], 250, 300, 200, 100, 80, 50, 40, 20 + cz_fish_lv * 2, 20 + cz_fish_lv * 2, 8 + cz_fish_lv, 1 + cz_fish_lv / 5;
+	.@p = callfunc("F_CzPick", .@w);
+	if (.@item[.@p] == 0) {
+		dispbottom "鱼跑掉了……";
+		cz_fish_exp += 1;
+	} else {
+		specialeffect2 EF_HIT1;
+		callfunc "F_CzGive", .@item[.@p], 1;
+		cz_fish_exp += (.@p >= 9) ? 30 : ((.@p >= 7) ? 10 : 3);
+		if (.@item[.@p] == 603)
+			announce strcharinfo(0) + " 在钓鱼时钓上来一个" + getitemname(603) + "！", bc_all, "0x99CCFF";
+	}
+	if (cz_fish_exp >= (cz_fish_lv + 1) * 100 && cz_fish_lv < 49) {
+		cz_fish_exp -= (cz_fish_lv + 1) * 100;
+		cz_fish_lv++;
+		specialeffect2 EF_ANGEL2;
+		dispbottom "钓鱼等级提升到 " + (cz_fish_lv + 1) + " 级！";
+	}
+	end;
+}
+
+alberta,236,108,4	duplicate(cz_fishing)	猫船员#fish1	4_CAT_SAILOR1
+comodo,206,80,4	duplicate(cz_fishing)	猫船员#fish2	4_CAT_SAILOR2
+amatsu,190,82,4	duplicate(cz_fishing)	猫船员#fish3	4_CAT_SAILOR3
+ayothaya,250,96,4	duplicate(cz_fishing)	猫船员#fish4	4_CAT_SAILOR4
+hugel,205,107,4	duplicate(cz_fishing)	猫船员#fish5	4_CAT_SAILOR5
+
+//------------------------------------------------------------
+// 农场：每人三块地，买种子种下，过几个小时来收
+//------------------------------------------------------------
+prontera,164,185,4	script	农场管理员::cz_farm	4_M_DWARF,{
+	// 作物：物品, 种子价格, 成熟小时数, 最少, 最多
+	setarray .@crop[0],
+		515, 100, 1, 6, 10,
+		516, 100, 1, 6, 10,
+		535, 200, 2, 5, 9,
+		512, 200, 2, 5, 9,
+		513, 200, 2, 5, 9,
+		514, 1500, 4, 4, 8,
+		578, 1500, 4, 4, 8,
+		568, 2000, 6, 4, 7,
+		582, 2500, 6, 4, 7;
+	.@ncrop = getarraysize(.@crop) / 5;
+	.@now = gettimetick(2);
+	mes "[农场管理员]";
+	mes "这是你的三块地：";
+	for (.@i = 1; .@i <= 3; .@i++) {
+		.@c = getd("cz_farm" + .@i);
+		if (!.@c) {
+			mes .@i + " 号地：空着";
+			continue;
+		}
+		.@k = .@c - 1;
+		.@ready = getd("cz_farm" + .@i + "_t") + .@crop[.@k * 5 + 2] * 3600;
+		mes .@i + " 号地：" + getitemname(.@crop[.@k * 5]) + (getd("cz_farm" + .@i + "_w") ? "（浇过水）" : "") + "，" + (.@now >= .@ready ? "^0000FF可以收了^000000" : "还要 " + callfunc("F_CzDuration", .@ready - .@now));
+	}
+	next;
+	.@plot = select("1 号地:2 号地:3 号地:走了");
+	if (.@plot == 4)
+		close;
+	.@c = getd("cz_farm" + .@plot);
+	if (!.@c) {
+		.@menu$ = "";
+		for (.@i = 0; .@i < .@ncrop; .@i++)
+			.@menu$ += getitemname(.@crop[.@i * 5]) + "（" + .@crop[.@i * 5 + 1] + " Zeny，" + .@crop[.@i * 5 + 2] + " 小时）:";
+		mes "[农场管理员]";
+		mes "这块地空着，想种点什么？";
+		next;
+		.@k = select(.@menu$ + "不种了") - 1;
+		if (.@k >= .@ncrop)
+			close;
+		if (Zeny < .@crop[.@k * 5 + 1]) {
+			mes "[农场管理员]";
+			mes "种子钱不够啊。";
+			close;
+		}
+		Zeny -= .@crop[.@k * 5 + 1];
+		setd "cz_farm" + .@plot, .@k + 1;
+		setd "cz_farm" + .@plot + "_t", .@now;
+		setd "cz_farm" + .@plot + "_w", 0;
+		mes "[农场管理员]";
+		mes "种好了！" + .@crop[.@k * 5 + 2] + " 小时后来收。";
+		mes "记得来浇一次水，收成会更好。";
+		close;
+	}
+	.@k = .@c - 1;
+	.@ready = getd("cz_farm" + .@plot + "_t") + .@crop[.@k * 5 + 2] * 3600;
+	if (.@now < .@ready) {
+		mes "[农场管理员]";
+		mes getitemname(.@crop[.@k * 5]) + "还在长，";
+		mes "还要 " + callfunc("F_CzDuration", .@ready - .@now) + "。";
+		next;
+		switch (select((getd("cz_farm" + .@plot + "_w") ? "" : "浇水") + ":铲掉重种:走了")) {
+		case 1:
+			setd "cz_farm" + .@plot + "_w", 1;
+			specialeffect2 EF_HEAL2;
+			mes "[农场管理员]";
+			mes "浇好了，收成会多三成。";
+			close;
+		case 2:
+			mes "[农场管理员]";
+			mes "真的要铲掉吗？种子钱不退哦。";
+			next;
+			if (select("铲掉:算了") == 1)
+				setd "cz_farm" + .@plot, 0;
+			close;
+		case 3:
+			close;
+		}
+	}
+	.@n = rand(.@crop[.@k * 5 + 3], .@crop[.@k * 5 + 4]);
+	if (getd("cz_farm" + .@plot + "_w"))
+		.@n = .@n * 13 / 10;
+	if (checkweight(.@crop[.@k * 5], .@n) == 0) {
+		mes "[农场管理员]";
+		mes "你拿不动了，先整理一下背包吧。";
+		close;
+	}
+	setd "cz_farm" + .@plot, 0;
+	mes "[农场管理员]";
+	mes "大丰收！";
+	callfunc "F_CzGive", .@crop[.@k * 5], .@n;
+	close;
+}
+
+// callfunc("F_CzDuration", <秒>)：例如“2 小时 5 分钟”
+function	script	F_CzDuration	{
+	.@s = getarg(0);
+	if (.@s >= 3600)
+		return (.@s / 3600) + " 小时 " + (.@s % 3600 / 60) + " 分钟";
+	if (.@s >= 60)
+		return (.@s / 60) + " 分钟";
+	return .@s + " 秒";
+}
+
+//------------------------------------------------------------
+// 采集与挖矿：原野里的药草丛和矿坑里的矿脉，每次 3 秒，每天有上限
+//------------------------------------------------------------
+-	script	cz_herb	-1,{
+	callfunc "F_CzGather", 0;
+	end;
+}
+
+-	script	cz_ore	-1,{
+	callfunc "F_CzGather", 1;
+	end;
+}
+
+// callfunc("F_CzGather", <0 药草 / 1 矿石>)
+function	script	F_CzGather	{
+	.@ore = getarg(0);
+	.@var$ = .@ore ? "cz_mine" : "cz_herb";
+	.@left = callfunc("F_CzDailyLeft", .@var$, 150);
+	if (.@left <= 0) {
+		dispbottom "今天已经采集够多了，明天再来吧。";
+		return;
+	}
+	if (checkweight(1002, 5) == 0) {
+		dispbottom "背包太重，采不动了。";
+		return;
+	}
+	callfunc "F_CzDailyUse", .@var$;
+	progressbar "00ff00", 3;
+	if (.@ore) {
+		setarray .@item[0], 1002, 1003, 998, 1010, 1011, 757, 756, 7053;
+		setarray .@w[0], 350, 250, 150, 100, 60, 25, 15, 10;
+	} else {
+		setarray .@item[0], 507, 508, 509, 510, 511, 705, 711, 706;
+		setarray .@w[0], 300, 200, 120, 80, 200, 80, 60, 2;
+	}
+	.@p = callfunc("F_CzPick", .@w);
+	callfunc "F_CzGive", .@item[.@p], 1;
+	return;
+}
+
+prt_fild08,291,198,0	duplicate(cz_herb)	药草丛#h1	1080
+prt_fild08,254,39,0	duplicate(cz_herb)	药草丛#h2	1078
+prt_fild08,354,272,0	duplicate(cz_herb)	药草丛#h3	1081
+prt_fild08,124,323,0	duplicate(cz_herb)	药草丛#h4	1079
+prt_fild08,128,162,0	duplicate(cz_herb)	药草丛#h5	1082
+prt_fild08,123,183,0	duplicate(cz_herb)	药草丛#h6	1080
+prt_fild08,239,51,0	duplicate(cz_herb)	药草丛#h7	1078
+prt_fild08,145,113,0	duplicate(cz_herb)	药草丛#h8	1081
+pay_fild01,101,298,0	duplicate(cz_herb)	药草丛#h9	1080
+pay_fild01,326,108,0	duplicate(cz_herb)	药草丛#h10	1079
+pay_fild01,293,332,0	duplicate(cz_herb)	药草丛#h11	1082
+pay_fild01,281,109,0	duplicate(cz_herb)	药草丛#h12	1078
+pay_fild01,208,241,0	duplicate(cz_herb)	药草丛#h13	1081
+pay_fild01,80,58,0	duplicate(cz_herb)	药草丛#h14	1080
+gef_fild07,54,323,0	duplicate(cz_herb)	药草丛#h15	1079
+gef_fild07,57,82,0	duplicate(cz_herb)	药草丛#h16	1082
+gef_fild07,108,224,0	duplicate(cz_herb)	药草丛#h17	1078
+gef_fild07,59,203,0	duplicate(cz_herb)	药草丛#h18	1081
+gef_fild07,37,181,0	duplicate(cz_herb)	药草丛#h19	1080
+gef_fild07,248,173,0	duplicate(cz_herb)	药草丛#h20	1079
+
+mjo_dun01,154,177,0	duplicate(cz_ore)	矿脉#o1	1614
+mjo_dun01,163,65,0	duplicate(cz_ore)	矿脉#o2	1614
+mjo_dun01,58,308,0	duplicate(cz_ore)	矿脉#o3	1615
+mjo_dun01,187,297,0	duplicate(cz_ore)	矿脉#o4	1614
+mjo_dun01,221,81,0	duplicate(cz_ore)	矿脉#o5	1615
+mjo_dun01,147,185,0	duplicate(cz_ore)	矿脉#o6	1614
+mjo_dun01,27,102,0	duplicate(cz_ore)	矿脉#o7	1615
+mjo_dun01,159,302,0	duplicate(cz_ore)	矿脉#o8	1614
+ein_dun01,277,108,0	duplicate(cz_ore)	矿脉#o9	1615
+ein_dun01,15,100,0	duplicate(cz_ore)	矿脉#o10	1614
+ein_dun01,119,113,0	duplicate(cz_ore)	矿脉#o11	1615
+ein_dun01,131,167,0	duplicate(cz_ore)	矿脉#o12	1614
+ein_dun01,182,245,0	duplicate(cz_ore)	矿脉#o13	1615
+ein_dun01,176,17,0	duplicate(cz_ore)	矿脉#o14	1614
+
+//------------------------------------------------------------
+// 料理与酿酒：用农场蔬果、钓到的鱼做菜，吃了 30 分钟加能力（和官方料理效果互相覆盖）
+//------------------------------------------------------------
+prontera,166,185,4	script	老饕::cz_cook	4_COOK,{
+	mes "[老饕]";
+	mes "好食材做好菜，好果子酿好酒！";
+	mes "材料带来，我当场做给你吃。";
+	mes "吃了 30 分钟内能力会提升。";
+	next;
+	// 名字, 效果说明, 状态, 数值, 材料1, 数量1, 材料2, 数量2, Zeny
+	setarray .@name$[0], "葡萄酒", "苹果酒", "胡萝卜浓汤", "香烤鲜鱼", "水果拼盘", "柠檬蜂蜜茶";
+	setarray .@desc$[0], "STR +3", "AGI +3", "VIT +3", "DEX +3", "INT +3", "LUK +3";
+	setarray .@sc[0], SC_STRFOOD, SC_AGIFOOD, SC_VITFOOD, SC_DEXFOOD, SC_INTFOOD, SC_LUKFOOD;
+	setarray .@m1[0], 514, 512, 515, 579, 578, 568;
+	setarray .@n1[0], 6, 8, 6, 3, 4, 3;
+	setarray .@m2[0], 0, 0, 517, 0, 582, 518;
+	setarray .@n2[0], 0, 0, 2, 0, 2, 1;
+	setarray .@cost[0], 1000, 800, 800, 800, 1000, 1000;
+	.@menu$ = "";
+	for (.@i = 0; .@i < getarraysize(.@name$); .@i++)
+		.@menu$ += .@name$[.@i] + "（" + .@desc$[.@i] + "）:";
+	.@k = select(.@menu$ + "不吃了") - 1;
+	if (.@k >= getarraysize(.@name$))
+		close;
+	mes "[老饕]";
+	mes .@name$[.@k] + "要用：";
+	mes "· " + getitemname(.@m1[.@k]) + " x" + .@n1[.@k];
+	if (.@m2[.@k])
+		mes "· " + getitemname(.@m2[.@k]) + " x" + .@n2[.@k];
+	mes "· 手工费 " + .@cost[.@k] + " Zeny";
+	next;
+	if (select("做吧:算了") == 2)
+		close;
+	.@enough = (countitem(.@m1[.@k]) >= .@n1[.@k] && Zeny >= .@cost[.@k]);
+	if (.@m2[.@k]) {	// 脚本里的 && 不短路，countitem(0) 会报错，所以分开判断
+		if (countitem(.@m2[.@k]) < .@n2[.@k])
+			.@enough = 0;
+	}
+	if (!.@enough) {
+		mes "[老饕]";
+		mes "材料或者钱不够呀。";
+		close;
+	}
+	delitem .@m1[.@k], .@n1[.@k];
+	if (.@m2[.@k])
+		delitem .@m2[.@k], .@n2[.@k];
+	Zeny -= .@cost[.@k];
+	sc_start .@sc[.@k], 1800000, 3;
+	specialeffect2 EF_HEAL2;
+	mes "[老饕]";
+	mes "趁热吃！" + .@name$[.@k] + "，" + .@desc$[.@k] + "，持续 30 分钟。";
+	close;
+}

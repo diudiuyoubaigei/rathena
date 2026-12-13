@@ -1,0 +1,612 @@
+//===== cz 服务器 =============================================
+//= 新玩法：游戏厅（扫雷、翻牌、数独、推箱子）和大逃杀
+//===== 说明 ==================================================
+//= 棋盘状态放在角色临时变量（@ms_ @mm_ @sd_ @sk_）里，
+//= 这样子程序（callsub）也能读到，玩家之间互不影响。
+//= 每天前 10 次获胜有奖励。
+//= 大逃杀：每周三、六 21:00 开放报名，21:05 开打，地图 guild_vs3，
+//= 安全区每 10 秒缩小一次，圈外每次掉 10% 血。
+//=============================================================
+
+prontera,168,185,4	script	游戏厅老板::cz_games	4_M_HUMERCHANT,{
+	mes "[游戏厅老板]";
+	mes "来玩两把吧！今天还有 " + callfunc("F_CzDailyLeft", "cz_game", 10) + " 次获胜奖励。";
+	if ($@cz_br_open)
+		mes "^FF0000大逃杀正在报名，现在已有 " + getarraysize($@cz_br_cid) + " 人。^000000";
+	next;
+	switch (select("扫雷:翻牌记忆:数独:推箱子:" + ($@cz_br_open ? "报名大逃杀" : "大逃杀说明") + ":" + (getgroupid() >= 99 ? "（管理员）立即开放大逃杀报名" : "") + ":不玩了")) {
+	case 1: callsub L_Mine; break;
+	case 2: callsub L_Memory; break;
+	case 3: callsub L_Sudoku; break;
+	case 4: callsub L_Soko; break;
+	case 5:
+		if (!$@cz_br_open) {
+			mes "[游戏厅老板]";
+			mes "每周三、六晚上 9 点开放报名，9 点 05 分开打。";
+			mes "所有人被传到竞技场，安全区会越缩越小，";
+			mes "待在圈外每 10 秒掉 10% 的血。";
+			mes "活到最后的人赢得大奖，参加就有礼物。";
+			close;
+		}
+		if (inarray($@cz_br_cid, getcharid(0)) >= 0) {
+			mes "[游戏厅老板]";
+			mes "你已经报过名了，9 点 05 分记得待在线上。";
+			close;
+		}
+		.@k = getarraysize($@cz_br_cid);
+		$@cz_br_cid[.@k] = getcharid(0);
+		$@cz_br_aid[.@k] = getcharid(3);
+		mes "[游戏厅老板]";
+		mes "报名成功！开打时会把你直接传进竞技场。";
+		close;
+	case 6:
+		donpcevent "cz_battle_royale::OnOpen";
+		close;
+	case 7:
+		close;
+	}
+	close;
+
+// 赢一局：前 10 次有奖励
+L_Win:
+	if (callfunc("F_CzDailyLeft", "cz_game", 10) <= 0) {
+		mes "今天的奖励已经领完了，明天再来！";
+		return;
+	}
+	callfunc "F_CzDailyUse", "cz_game";
+	.@z = rand(2000, 5000);
+	Zeny += .@z;
+	mes "奖励 " + .@z + " Zeny！";
+	if (rand(100) < 3) {
+		getitem 603, 1;
+		mes "还有一个" + getitemname(603) + "！";
+	}
+	return;
+
+//------------------------------------------------------------ 扫雷
+L_Mine:
+	cleararray @ms_mine[0], 0, 25;
+	cleararray @ms_open[0], 0, 25;
+	.@first = 1;
+	while (1) {
+		clear;
+		callsub L_MineShow, 0;
+		.@menu$ = "";
+		for (.@i = 0; .@i < 25; .@i++)
+			.@menu$ += (@ms_open[.@i] ? "" : "第" + (.@i / 5 + 1) + "行第" + (.@i % 5 + 1) + "列") + ":";
+		.@pick = select(.@menu$ + "不玩了") - 1;
+		if (.@pick >= 25)
+			return;
+		if (.@first) {
+			// 第一下永远安全
+			.@first = 0;
+			.@placed = 0;
+			while (.@placed < 4) {
+				.@c = rand(25);
+				if (.@c == .@pick || @ms_mine[.@c])
+					continue;
+				@ms_mine[.@c] = 1;
+				.@placed++;
+			}
+		}
+		if (@ms_mine[.@pick]) {
+			clear;
+			callsub L_MineShow, 1;
+			mes "^FF0000踩到雷了！^000000";
+			next;
+			return;
+		}
+		// 没有相邻雷的格子会连带翻开周围
+		deletearray .@q;
+		.@q[0] = .@pick;
+		.@qn = 1;
+		.@qi = 0;
+		@ms_open[.@pick] = 1;
+		while (.@qi < .@qn) {
+			.@c = .@q[.@qi];
+			.@qi++;
+			if (callfunc("F_CzMineCount", .@c))
+				continue;
+			for (.@dr = -1; .@dr <= 1; .@dr++) {
+				for (.@dc = -1; .@dc <= 1; .@dc++) {
+					.@nr = .@c / 5 + .@dr;
+					.@nc = .@c % 5 + .@dc;
+					if (.@nr < 0 || .@nr > 4 || .@nc < 0 || .@nc > 4)
+						continue;
+					.@n = .@nr * 5 + .@nc;
+					if (@ms_open[.@n] || @ms_mine[.@n])
+						continue;
+					@ms_open[.@n] = 1;
+					.@q[.@qn] = .@n;
+					.@qn++;
+				}
+			}
+		}
+		.@cnt = 0;
+		for (.@i = 0; .@i < 25; .@i++)
+			.@cnt += @ms_open[.@i];
+		if (.@cnt >= 21) {
+			clear;
+			callsub L_MineShow, 1;
+			mes "^0000FF全部翻开，你赢了！^000000";
+			callsub L_Win;
+			next;
+			return;
+		}
+	}
+	return;
+
+L_MineShow:
+	setarray .@fw$[0], "□", "１", "２", "３", "４", "５", "６", "７", "８";
+	mes "[扫雷] 5×5，4 颗雷";
+	mes "　１２３４５";
+	for (.@r = 0; .@r < 5; .@r++) {
+		.@line$ = .@fw$[.@r + 1];
+		for (.@c = 0; .@c < 5; .@c++) {
+			.@i = .@r * 5 + .@c;
+			if (getarg(0) && @ms_mine[.@i])
+				.@line$ += "※";
+			else if (!@ms_open[.@i])
+				.@line$ += "■";
+			else
+				.@line$ += .@fw$[callfunc("F_CzMineCount", .@i)];
+		}
+		mes .@line$;
+	}
+	return;
+
+//------------------------------------------------------------ 翻牌记忆
+L_Memory:
+	setarray .@sym$[0], "★", "●", "◆", "▲", "◎", "※";
+	cleararray @mm_card[0], 0, 12;
+	cleararray @mm_done[0], 0, 12;
+	for (.@i = 0; .@i < 12; .@i++)
+		@mm_card[.@i] = .@i / 2;
+	for (.@i = 11; .@i > 0; .@i--) {
+		.@j = rand(.@i + 1);
+		.@t = @mm_card[.@i];
+		@mm_card[.@i] = @mm_card[.@j];
+		@mm_card[.@j] = .@t;
+	}
+	.@turns = 14;
+	while (.@turns > 0) {
+		clear;
+		callsub L_MemShow, -1, -1;
+		mes "还能翻 " + .@turns + " 次。";
+		.@menu$ = "";
+		for (.@i = 0; .@i < 12; .@i++)
+			.@menu$ += (@mm_done[.@i] ? "" : "第" + (.@i + 1) + "张") + ":";
+		.@a = select(.@menu$ + "不玩了") - 1;
+		if (.@a >= 12)
+			return;
+		clear;
+		callsub L_MemShow, .@a, -1;
+		.@menu$ = "";
+		for (.@i = 0; .@i < 12; .@i++)
+			.@menu$ += (@mm_done[.@i] || .@i == .@a ? "" : "第" + (.@i + 1) + "张") + ":";
+		.@b = select(.@menu$ + "不玩了") - 1;
+		if (.@b >= 12)
+			return;
+		.@turns--;
+		clear;
+		callsub L_MemShow, .@a, .@b;
+		if (@mm_card[.@a] == @mm_card[.@b]) {
+			@mm_done[.@a] = 1;
+			@mm_done[.@b] = 1;
+			mes "^0000FF配对成功！^000000";
+		} else {
+			mes "不一样，记住它们的位置。";
+		}
+		.@left = 0;
+		for (.@i = 0; .@i < 12; .@i++)
+			.@left += !@mm_done[.@i];
+		if (!.@left) {
+			mes "^0000FF全部配对，你赢了！^000000";
+			callsub L_Win;
+			next;
+			return;
+		}
+		next;
+	}
+	mes "次数用完了，下次加油！";
+	next;
+	return;
+
+L_MemShow:
+	setarray .@sym$[0], "★", "●", "◆", "▲", "◎", "※";
+	setarray .@no$[0], "１", "２", "３", "４", "５", "６", "７", "８", "９", "Ａ", "Ｂ", "Ｃ";
+	mes "[翻牌记忆] 找出 6 对相同的图案";
+	for (.@r = 0; .@r < 3; .@r++) {
+		.@line$ = "";
+		.@nums$ = "";
+		for (.@c = 0; .@c < 4; .@c++) {
+			.@i = .@r * 4 + .@c;
+			.@nums$ += .@no$[.@i] + "　";
+			if (@mm_done[.@i] || .@i == getarg(0) || .@i == getarg(1))
+				.@line$ += .@sym$[@mm_card[.@i]] + "　";
+			else
+				.@line$ += "■　";
+		}
+		mes .@nums$;
+		mes .@line$;
+	}
+	mes "（Ａ、Ｂ、Ｃ 是第 10、11、12 张）";
+	return;
+
+//------------------------------------------------------------ 4×4 数独
+L_Sudoku:
+	setarray @sd_sol[0], 1,2,3,4, 3,4,1,2, 2,1,4,3, 4,3,2,1;
+	// 打乱：换数字、换带内的行和列、换带、转置
+	setarray .@perm[1], 1, 2, 3, 4;
+	for (.@i = 4; .@i > 1; .@i--) {
+		.@j = rand(1, .@i);
+		.@t = .@perm[.@i];
+		.@perm[.@i] = .@perm[.@j];
+		.@perm[.@j] = .@t;
+	}
+	for (.@i = 0; .@i < 16; .@i++)
+		@sd_sol[.@i] = .@perm[@sd_sol[.@i]];
+	for (.@k = 0; .@k < 6; .@k++) {
+		switch (rand(4)) {
+		case 0: callfunc "F_CzSdSwap", 0, rand(2) * 2; break;		// 换带内两行
+		case 1: callfunc "F_CzSdSwap", 1, rand(2) * 2; break;		// 换带内两列
+		case 2: callfunc "F_CzSdSwap", 2, 0; break;			// 换上下两带
+		case 3: callfunc "F_CzSdSwap", 3, 0; break;			// 转置
+		}
+	}
+	cleararray @sd_give[0], 1, 16;
+	.@holes = 0;
+	while (.@holes < 9) {
+		.@c = rand(16);
+		if (!@sd_give[.@c])
+			continue;
+		@sd_give[.@c] = 0;
+		.@holes++;
+	}
+	cleararray @sd_cur[0], 0, 16;
+	for (.@i = 0; .@i < 16; .@i++)
+		if (@sd_give[.@i])
+			@sd_cur[.@i] = @sd_sol[.@i];
+	while (1) {
+		clear;
+		callsub L_SdShow;
+		.@full = 1;
+		.@menu$ = "";
+		for (.@i = 0; .@i < 16; .@i++) {
+			if (!@sd_cur[.@i])
+				.@full = 0;
+			.@menu$ += (@sd_give[.@i] ? "" : "第" + (.@i / 4 + 1) + "行第" + (.@i % 4 + 1) + "列" + (@sd_cur[.@i] ? "（" + @sd_cur[.@i] + "）" : "")) + ":";
+		}
+		if (.@full) {
+			if (callfunc("F_CzSdValid")) {
+				mes "^0000FF完成了，每行、每列、每宫都没有重复，你赢了！^000000";
+				callsub L_Win;
+				next;
+				return;
+			}
+			mes "^FF0000有重复的数字，再检查一下。^000000";
+		}
+		.@pick = select(.@menu$ + "不玩了") - 1;
+		if (.@pick >= 16)
+			return;
+		.@d = select("1:2:3:4:清空");
+		@sd_cur[.@pick] = (.@d == 5) ? 0 : .@d;
+	}
+	return;
+
+L_SdShow:
+	setarray .@fw$[0], "□", "１", "２", "３", "４";
+	mes "[数独] 每行、每列、每个 2×2 宫都填 1～4";
+	for (.@r = 0; .@r < 4; .@r++) {
+		.@line$ = "";
+		for (.@c = 0; .@c < 4; .@c++) {
+			.@i = .@r * 4 + .@c;
+			.@line$ += (@sd_give[.@i] ? "^0000FF" + .@fw$[@sd_cur[.@i]] + "^000000" : .@fw$[@sd_cur[.@i]]);
+			if (.@c == 1)
+				.@line$ += "｜";
+		}
+		mes .@line$;
+		if (.@r == 1)
+			mes "－－＋－－";
+	}
+	return;
+
+//------------------------------------------------------------ 推箱子
+L_Soko:
+	.@lv = select("第一关:第二关:第三关:不玩了");
+	if (.@lv == 4)
+		return;
+	callfunc "F_CzSokoLoad", .@lv;
+	.@steps = 0;
+	while (1) {
+		clear;
+		callsub L_SokoShow;
+		mes "已走 " + .@steps + " 步。把所有箱子（□）推到目标（○）上。";
+		.@m = select("上:下:左:右:重来:不玩了");
+		if (.@m == 6)
+			return;
+		if (.@m == 5) {
+			callfunc "F_CzSokoLoad", .@lv;
+			.@steps = 0;
+			continue;
+		}
+		setarray .@dx[1], 0, 0, -1, 1;
+		setarray .@dy[1], -1, 1, 0, 0;
+		.@nx = @sk_px + .@dx[.@m];
+		.@ny = @sk_py + .@dy[.@m];
+		.@n = .@ny * @sk_w + .@nx;
+		if (@sk_wall[.@n])
+			continue;
+		if (@sk_box[.@n]) {
+			.@bx = .@nx + .@dx[.@m];
+			.@by = .@ny + .@dy[.@m];
+			.@b = .@by * @sk_w + .@bx;
+			if (@sk_wall[.@b] || @sk_box[.@b])
+				continue;
+			@sk_box[.@n] = 0;
+			@sk_box[.@b] = 1;
+		}
+		@sk_px = .@nx;
+		@sk_py = .@ny;
+		.@steps++;
+		.@done = 1;
+		for (.@i = 0; .@i < @sk_w * @sk_h; .@i++)
+			if (@sk_goal[.@i] && !@sk_box[.@i])
+				.@done = 0;
+		if (.@done) {
+			clear;
+			callsub L_SokoShow;
+			mes "^0000FF第 " + .@lv + " 关完成，用了 " + .@steps + " 步！^000000";
+			callsub L_Win;
+			next;
+			return;
+		}
+	}
+	return;
+
+L_SokoShow:
+	mes "[推箱子]";
+	for (.@y = 0; .@y < @sk_h; .@y++) {
+		.@line$ = "";
+		for (.@x = 0; .@x < @sk_w; .@x++) {
+			.@i = .@y * @sk_w + .@x;
+			if (.@x == @sk_px && .@y == @sk_py)
+				.@line$ += "●";
+			else if (@sk_wall[.@i])
+				.@line$ += "■";
+			else if (@sk_box[.@i])
+				.@line$ += (@sk_goal[.@i] ? "◎" : "□");
+			else if (@sk_goal[.@i])
+				.@line$ += "○";
+			else
+				.@line$ += "　";
+		}
+		mes .@line$;
+	}
+	return;
+}
+
+// 扫雷：某格周围有几颗雷
+function	script	F_CzMineCount	{
+	.@c = getarg(0);
+	for (.@dr = -1; .@dr <= 1; .@dr++) {
+		for (.@dc = -1; .@dc <= 1; .@dc++) {
+			.@r = .@c / 5 + .@dr;
+			.@col = .@c % 5 + .@dc;
+			if ((.@dr || .@dc) && .@r >= 0 && .@r <= 4 && .@col >= 0 && .@col <= 4)
+				.@n += @ms_mine[.@r * 5 + .@col];
+		}
+	}
+	return .@n;
+}
+
+// 数独：打乱答案。0 换带内两行，1 换带内两列，2 换上下两带，3 转置
+function	script	F_CzSdSwap	{
+	.@how = getarg(0);
+	.@a = getarg(1);
+	copyarray .@s[0], @sd_sol[0], 16;
+	for (.@r = 0; .@r < 4; .@r++) {
+		for (.@c = 0; .@c < 4; .@c++) {
+			.@sr = .@r;
+			.@sc = .@c;
+			if (.@how == 0 && (.@r == .@a || .@r == .@a + 1))
+				.@sr = (.@r == .@a) ? .@a + 1 : .@a;
+			if (.@how == 1 && (.@c == .@a || .@c == .@a + 1))
+				.@sc = (.@c == .@a) ? .@a + 1 : .@a;
+			if (.@how == 2)
+				.@sr = (.@r + 2) % 4;
+			if (.@how == 3) {
+				.@sr = .@c;
+				.@sc = .@r;
+			}
+			@sd_sol[.@r * 4 + .@c] = .@s[.@sr * 4 + .@sc];
+		}
+	}
+	return;
+}
+
+// 数独：当前盘面是否每行、每列、每宫都不重复
+function	script	F_CzSdValid	{
+	for (.@k = 0; .@k < 4; .@k++) {
+		for (.@i = 0; .@i < 4; .@i++) {
+			.@row = .@row | (1 << @sd_cur[.@k * 4 + .@i]);
+			.@col = .@col | (1 << @sd_cur[.@i * 4 + .@k]);
+			.@box = .@box | (1 << @sd_cur[((.@k / 2) * 2 + .@i / 2) * 4 + (.@k % 2) * 2 + .@i % 2]);
+		}
+		if (.@row != 30 || .@col != 30 || .@box != 30)
+			return 0;
+		.@row = 0;
+		.@col = 0;
+		.@box = 0;
+	}
+	return 1;
+}
+
+// 推箱子：载入关卡。# 墙，. 目标，$ 箱子，@ 人，* 箱子在目标上
+function	script	F_CzSokoLoad	{
+	switch (getarg(0)) {
+	case 1: setarray .@row$[0], "#######", "#.    #", "# $   #", "#  @  #", "#   $ #", "#    .#", "#######"; break;
+	case 2: setarray .@row$[0], "########", "#  .   #", "# #$## #", "#  @   #", "# $## ##", "#   .  #", "########"; break;
+	case 3: setarray .@row$[0], "#########", "#   #   #", "# $   $ #", "#. #@# .#", "#########"; break;
+	}
+	@sk_h = getarraysize(.@row$);
+	@sk_w = getstrlen(.@row$[0]);
+	cleararray @sk_wall[0], 0, @sk_w * @sk_h;
+	cleararray @sk_goal[0], 0, @sk_w * @sk_h;
+	cleararray @sk_box[0], 0, @sk_w * @sk_h;
+	for (.@y = 0; .@y < @sk_h; .@y++) {
+		for (.@x = 0; .@x < @sk_w; .@x++) {
+			.@ch$ = charat(.@row$[.@y], .@x);
+			.@i = .@y * @sk_w + .@x;
+			if (.@ch$ == "#") @sk_wall[.@i] = 1;
+			if (.@ch$ == "." || .@ch$ == "*") @sk_goal[.@i] = 1;
+			if (.@ch$ == "$" || .@ch$ == "*") @sk_box[.@i] = 1;
+			if (.@ch$ == "@") {
+				@sk_px = .@x;
+				@sk_py = .@y;
+			}
+		}
+	}
+	return;
+}
+
+//------------------------------------------------------------
+// 大逃杀
+//------------------------------------------------------------
+-	script	cz_battle_royale	-1,{
+	end;
+
+OnWed2100:
+OnSat2100:
+OnOpen:
+	if ($@cz_br_on || $@cz_br_open)
+		end;
+	deletearray $@cz_br_cid;
+	deletearray $@cz_br_aid;
+	$@cz_br_open = 1;
+	announce "【大逃杀】报名开始了！到普隆德拉的游戏厅老板那里报名，5 分钟后开打。", bc_all, "0xFF66CC";
+	.timer_mode = 1;
+	initnpctimer;
+	end;
+
+OnStart:
+	$@cz_br_open = 0;
+	.@n = 0;
+	for (.@i = 0; .@i < getarraysize($@cz_br_cid); .@i++) {
+		if (isloggedin($@cz_br_aid[.@i], $@cz_br_cid[.@i])) {
+			.@ok[.@n] = $@cz_br_cid[.@i];
+			.@okaid[.@n] = $@cz_br_aid[.@i];
+			.@n++;
+		}
+	}
+	if (.@n < 2) {
+		announce "【大逃杀】在线报名的人不到 2 个，这场取消了。", bc_all, "0xFF66CC";
+		end;
+	}
+	setmapflag .map$, MF_PVP;
+	setmapflag .map$, MF_NOTELEPORT;
+	setmapflag .map$, MF_NOWARP;
+	setmapflag .map$, MF_NOMEMO;
+	setmapflag .map$, MF_NORETURN;
+	setmapflag .map$, MF_NOBRANCH;
+	setmapflagnosave .map$, "prontera", 156, 185;
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@s = rand(getarraysize(.sx));
+		warp .map$, .sx[.@s], .sy[.@s], .@ok[.@i];
+	}
+	copyarray .players[0], .@okaid[0], .@n;
+	$@cz_br_on = 1;
+	.tick = 0;
+	.radius = 50;
+	announce "【大逃杀】" + .@n + " 名选手进场！安全区会越来越小，活到最后的就是赢家。", bc_all, "0xFF66CC";
+	.timer_mode = 2;
+	initnpctimer;
+	end;
+
+OnTimer10000:
+	if (.timer_mode == 1) {
+		// 报名阶段：每 10 秒累计，满 5 分钟开打
+		.wait += 10;
+		if (.wait >= 300) {
+			stopnpctimer;
+			.wait = 0;
+			.timer_mode = 0;
+			donpcevent strnpcinfo(3) + "::OnStart";
+			end;
+		}
+		if (.wait == 120 || .wait == 240)
+			announce "【大逃杀】还有 " + ((300 - .wait) / 60) + " 分钟开打，想参加的快去报名！", bc_all, "0xFF66CC";
+		initnpctimer;
+		end;
+	}
+	if (.timer_mode != 2)
+		end;
+	.tick++;
+	.radius = 50 - .tick * 3 / 2;
+	if (.radius < 4)
+		.radius = 4;
+	if (.tick % 6 == 0)
+		mapannounce .map$, "安全区缩小到中心周围 " + .radius + " 格以内！", bc_map, "0xFF66CC";
+	donpcevent strnpcinfo(3) + "::OnZone";
+	if (getmapusers(.map$) <= 1 || .tick >= 48) {
+		stopnpctimer;
+		donpcevent strnpcinfo(3) + "::OnFinish";
+		end;
+	}
+	initnpctimer;
+	end;
+
+OnZone:
+	addrid(5, 0, .map$);
+	getmapxy(.@m$, .@x, .@y, BL_PC);
+	if (.@m$ != .map$)
+		end;
+	.@dx = .@x - 50;
+	.@dy = .@y - 50;
+	if (.@dx < 0) .@dx = -.@dx;
+	if (.@dy < 0) .@dy = -.@dy;
+	if (.@dx > .radius || .@dy > .radius) {
+		percentheal -10, 0;
+		dispbottom "你在安全区外面，快往中心跑！";
+	}
+	end;
+
+OnPCDieEvent:
+	if (!$@cz_br_on || strcharinfo(3) != .map$)
+		end;
+	dispbottom "你被淘汰了，回城休息吧。";
+	sleep2 2000;
+	atcommand "@alive";
+	warp "prontera", 156, 185;
+	end;
+
+OnFinish:
+	$@cz_br_on = 0;
+	.timer_mode = 0;
+	.@n = getmapunits(BL_PC, .map$, .@aid);
+	if (.@n == 1) {
+		announce "【大逃杀】冠军是 " + rid2name(.@aid[0]) + "！", bc_all, "0xFF66CC";
+		getitem 617, 1, .@aid[0];
+		getitem 12210, 2, .@aid[0];
+	} else if (.@n > 1) {
+		announce "【大逃杀】时间到，" + .@n + " 名选手并列存活！", bc_all, "0xFF66CC";
+		for (.@i = 0; .@i < .@n; .@i++)
+			getitem 603, 1, .@aid[.@i];
+	} else {
+		announce "【大逃杀】这场没有人活下来……", bc_all, "0xFF66CC";
+	}
+	// 参加奖：所有报名进场的人
+	for (.@i = 0; .@i < getarraysize(.players); .@i++)
+		if (isloggedin(.players[.@i]))
+			getitem 644, 1, .players[.@i];
+	deletearray .players;
+	removemapflag .map$, MF_PVP;
+	mapwarp .map$, "prontera", 156, 185;
+	end;
+
+OnInit:
+	.map$ = "guild_vs3";
+	setarray .sx[0], 72, 42, 49, 78, 75, 63, 21, 57, 42, 74, 23, 34, 30, 50, 57, 41, 51, 64, 29, 66, 42, 18, 39, 52;
+	setarray .sy[0], 49, 60, 83, 30, 27, 45, 72, 49, 34, 73, 63, 25, 56, 63, 63, 67, 26, 49, 22, 68, 35, 54, 33, 82;
+	end;
+}
