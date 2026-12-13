@@ -7,7 +7,7 @@ UNITS.jsonl comes from `i18n.py extract`. Accepted translations are appended to 
 run can be stopped and started again: units already in TM.jsonl are skipped. A unit whose answer
 fails the checks is sent again with the problem spelled out, up to MAX_TRIES times.
 """
-import argparse, json, os, re, subprocess, sys, threading, time
+import argparse, json, os, re, signal, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -60,12 +60,16 @@ CJK = re.compile(r'[㐀-鿿]')
 class Glossary:
     def __init__(self, gdir, core):
         self.terms = {}
+        # single words that are item/monster/skill names but mostly mean something else in
+        # dialogue (Guard is a shield, Monster a monster's name): see terms.py
+        f = Path(gdir) / 'drop_terms.json'
+        drop = set(json.loads(f.read_text(encoding='utf-8'))) if f.exists() else set()
         for name in ('items', 'mobs', 'skills', 'jobs'):
             f = Path(gdir) / f'{name}.json'
             if f.exists():
                 for v in json.loads(f.read_text(encoding='utf-8')).values():
                     en = v['en'].strip()
-                    if len(en) >= 3 and not re.search(r'[\[\]()_]', en):
+                    if len(en) >= 3 and not re.search(r'[\[\]()_]', en) and en not in drop:
                         self.terms.setdefault(en, v['zh'])
         for line in Path(core).read_text(encoding='utf-8').splitlines():
             if line and not line.startswith('#'):
@@ -180,9 +184,18 @@ def _gbk_ok(ch):
 # --- talking to opencode ---------------------------------------------------------------------
 def ask(prompt, title):
     cmd = [OPENCODE, 'run', '--agent', AGENT, '-m', MODEL, '--format', 'json', '--archived', '--title', title, prompt]
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, cwd=AGENT_DIR)
+    # own process group: on a timeout the whole tree goes, or its children keep the pipes open
+    # and communicate() waits for ever
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=AGENT_DIR,
+                         start_new_session=True)
+    try:
+        out, errout = p.communicate(timeout=900)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+        raise RuntimeError('opencode did not answer in 15 minutes')
     texts, err = [], None
-    for line in p.stdout.splitlines():
+    for line in out.splitlines():
         try:
             e = json.loads(line)
         except json.JSONDecodeError:
@@ -193,7 +206,7 @@ def ask(prompt, title):
         if e.get('type') == 'error' or 'error' in e:
             err = json.dumps(e, ensure_ascii=False)[:500]
     if not texts:
-        raise RuntimeError(f'no answer (exit {p.returncode}): {err or p.stderr[-500:]}')
+        raise RuntimeError(f'no answer (exit {p.returncode}): {err or errout[-500:]}')
     text = ''.join(texts)
     a, b = text.find('{'), text.rfind('}')
     if a < 0 or b < a:
