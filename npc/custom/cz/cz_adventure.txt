@@ -341,7 +341,8 @@ OnTimer10000:
 	initnpctimer;
 	addrid(0, 1);	// 1 = 跳过正在和 NPC 对话的玩家
 	.@map$ = strcharinfo(3);
-	if (instance_id(IM_PARTY) <= 0 || !compare(.@map$, "@")) {
+	// 副本地图的名字都带 @（例如 1@tower 复制出来的那份）
+	if (!compare(.@map$, "@")) {
 		@cz_inst_tier = 0;
 		end;
 	}
@@ -415,16 +416,18 @@ OnClock0000:
 			.@on = (.@md >= .@from[.@i] && .@md <= .@to[.@i]);
 		else
 			.@on = (.@md >= .@from[.@i] || .@md <= .@to[.@i]);
-		.@loaded = getd("$@cz_holiday_" + .@i);
-		if (.@on && !.@loaded) {
+		// 不靠变量记“是否已加载”：@reloadscript 会清空 $@ 变量，却会把已加载的文件一起重载。
+		// 已加载的再 @loadnpc、没加载的再 @unloadnpcfile 都什么也不做，所以每次直接按日期执行。
+		if (.@on) {
+			if (!getd("$@cz_holiday_" + .@i))
+				debugmes "cz_holiday: on " + .@file$[.@i];
 			atcommand "@loadnpc " + .@file$[.@i];
-			setd "$@cz_holiday_" + .@i, 1;
-			debugmes "cz_holiday: loaded " + .@file$[.@i];
-		} else if (!.@on && .@loaded) {
+		} else {
+			if (getd("$@cz_holiday_" + .@i))
+				debugmes "cz_holiday: off " + .@file$[.@i];
 			atcommand "@unloadnpcfile " + .@file$[.@i];
-			setd "$@cz_holiday_" + .@i, 0;
-			debugmes "cz_holiday: unloaded " + .@file$[.@i];
 		}
+		setd "$@cz_holiday_" + .@i, .@on;
 	}
 	end;
 }

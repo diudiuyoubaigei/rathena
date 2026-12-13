@@ -161,7 +161,7 @@ prontera,160,189,4	script	新玩法指南::cz_guide	4_F_JOB_HUNTER,{
 		mes "[新玩法指南]";
 		mes "管理员你好，要手动开哪个活动？";
 		next;
-		switch (select("立即召唤世界首领:立即开放大逃杀报名:重新检查节日活动:算了")) {
+		switch (select("立即召唤世界首领:立即开放大逃杀报名:大逃杀立即开打（不等报名结束）:重新检查节日活动:算了")) {
 		case 1:
 			donpcevent "cz_worldboss::OnClock2030";
 			break;
@@ -169,6 +169,9 @@ prontera,160,189,4	script	新玩法指南::cz_guide	4_F_JOB_HUNTER,{
 			donpcevent "cz_battle_royale::OnOpen";
 			break;
 		case 3:
+			donpcevent "cz_battle_royale::OnStart";
+			break;
+		case 4:
 			donpcevent "cz_holiday::OnClock0000";
 			break;
 		}

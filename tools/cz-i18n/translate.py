@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sends translation units to opencode in batches, checks every answer and keeps the good ones.
 
-  translate.py UNITS.jsonl TM.jsonl GLOSSARY_DIR [--workers N] [--limit N] [--only PATTERN]
+  translate.py UNITS.jsonl TM.jsonl GLOSSARY_DIR [--workers N] [--limit N] [--only PATTERN] [--learn OTHER_TM]
 
 UNITS.jsonl comes from `i18n.py extract`. Accepted translations are appended to TM.jsonl, so the
 run can be stopped and started again: units already in TM.jsonl are skipped. A unit whose answer
@@ -74,8 +74,11 @@ class Glossary:
         self.maxw = max(len(t.split()) for t in self.terms)
         self.learned = {}
 
-    def learn(self, src, zh):
+    def learn(self, src, zh, kind=None):
         """Speaker names seen in accepted pages, so a name stays the same everywhere."""
+        if kind == 'name' and src and zh:
+            self.learned.setdefault(src[0].strip(), zh[0].strip())
+            return
         if src and zh and re.fullmatch(r'\[[^\[\]{}^]+\]', src[0]) and re.fullmatch(r'\[[^\[\]{}^]+\]', zh[0]):
             name = src[0][1:-1].strip()
             if len(name) > 2 and name not in self.terms:
@@ -240,6 +243,7 @@ def main():
     ap.add_argument('--limit', type=int, default=0, help='stop after this many batches')
     ap.add_argument('--only', default='', help='regex on file path')
     ap.add_argument('--log', default=None)
+    ap.add_argument('--learn', action='append', default=[], help='another TM to learn speaker names from')
     args = ap.parse_args()
 
     gloss = Glossary(args.glossary, Path(__file__).with_name('glossary_core.tsv'))
@@ -249,7 +253,12 @@ def main():
             if line.strip():
                 r = json.loads(line)
                 done[r['key']] = r
-                gloss.learn(r['src'], r['zh'])
+                gloss.learn(r['src'], r['zh'], r.get('kind'))
+    for path in args.learn:
+        for line in open(path, encoding='utf-8'):
+            if line.strip():
+                r = json.loads(line)
+                gloss.learn(r['src'], r['zh'], r.get('kind'))
     seen, todo = set(done), []
     for line in open(args.units, encoding='utf-8'):
         u = json.loads(line)
@@ -307,7 +316,7 @@ def main():
                 with lock:
                     tm_fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
                     stats['ok'] += 1
-                    gloss.learn(u['src'], zh)
+                    gloss.learn(u['src'], zh, u['kind'])
             else:
                 with lock:
                     tries[u['key']] = tries.get(u['key'], 0) + 1

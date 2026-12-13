@@ -4,7 +4,8 @@
 //= 棋盘状态放在角色临时变量（@ms_ @mm_ @sd_ @sk_）里，
 //= 这样子程序（callsub）也能读到，玩家之间互不影响。
 //= 每天前 10 次获胜有奖励。
-//= 大逃杀：每周三、六 21:00 开放报名，21:05 开打，地图 guild_vs3，
+//= 大逃杀：每周三、六 21:00 开放报名，21:05 开打，地图 guild_vs5（平时没有入口；
+//= guild_vs3 被自定义战场 bg_pvp 占用），
 //= 安全区每 10 秒缩小一次，圈外每次掉 10% 血。
 //=============================================================
 
@@ -484,12 +485,18 @@ OnOpen:
 	deletearray $@cz_br_cid;
 	deletearray $@cz_br_aid;
 	$@cz_br_open = 1;
+	.wait = 0;
 	announce "【大逃杀】报名开始了！到普隆德拉的游戏厅老板那里报名，5 分钟后开打。", bc_all, "0xFF66CC";
 	.timer_mode = 1;
 	initnpctimer;
 	end;
 
 OnStart:
+	stopnpctimer;
+	.wait = 0;
+	.timer_mode = 0;
+	if ($@cz_br_on)
+		end;
 	$@cz_br_open = 0;
 	.@n = 0;
 	for (.@i = 0; .@i < getarraysize($@cz_br_cid); .@i++) {
@@ -503,7 +510,10 @@ OnStart:
 		announce "【大逃杀】在线报名的人不到 2 个，这场取消了。", bc_all, "0xFF66CC";
 		end;
 	}
+	removemapflag .map$, MF_GVG;	// 公会战标记和 PvP 不能同时开，结束后再加回来
 	setmapflag .map$, MF_PVP;
+	setmapflag .map$, MF_PVP_NOPARTY;	// 各自为战：同队、同公会也能互相攻击
+	setmapflag .map$, MF_PVP_NOGUILD;
 	setmapflag .map$, MF_NOTELEPORT;
 	setmapflag .map$, MF_NOWARP;
 	setmapflag .map$, MF_NOMEMO;
@@ -517,7 +527,7 @@ OnStart:
 	copyarray .players[0], .@okaid[0], .@n;
 	$@cz_br_on = 1;
 	.tick = 0;
-	.radius = 50;
+	.radius = .r0;
 	announce "【大逃杀】" + .@n + " 名选手进场！安全区会越来越小，活到最后的就是赢家。", bc_all, "0xFF66CC";
 	.timer_mode = 2;
 	initnpctimer;
@@ -542,9 +552,9 @@ OnTimer10000:
 	if (.timer_mode != 2)
 		end;
 	.tick++;
-	.radius = 50 - .tick * 3 / 2;
-	if (.radius < 4)
-		.radius = 4;
+	.radius = .r0 - .tick;
+	if (.radius < 3)
+		.radius = 3;
 	if (.tick % 6 == 0)
 		mapannounce .map$, "安全区缩小到中心周围 " + .radius + " 格以内！", bc_map, "0xFF66CC";
 	donpcevent strnpcinfo(3) + "::OnZone";
@@ -557,17 +567,23 @@ OnTimer10000:
 	end;
 
 OnZone:
-	addrid(5, 0, .map$);
+	addrid(5, 1, .map$);
 	getmapxy(.@m$, .@x, .@y, BL_PC);
 	if (.@m$ != .map$)
 		end;
-	.@dx = .@x - 50;
-	.@dy = .@y - 50;
+	.@dx = .@x - .cx;
+	.@dy = .@y - .cy;
 	if (.@dx < 0) .@dx = -.@dx;
 	if (.@dy < 0) .@dy = -.@dy;
 	if (.@dx > .radius || .@dy > .radius) {
-		percentheal -10, 0;
-		dispbottom "你在安全区外面，快往中心跑！";
+		// percentheal 扣血不会把人扣死，所以血量见底时直接淘汰
+		if (Hp <= MaxHp / 10) {
+			dispbottom "你被安全区外的毒雾吞没了……";
+			unitkill getcharid(3);
+		} else {
+			percentheal -10, 0;
+			dispbottom "你在安全区外面，快往中心跑！";
+		}
 	}
 	end;
 
@@ -601,12 +617,20 @@ OnFinish:
 			getitem 644, 1, .players[.@i];
 	deletearray .players;
 	removemapflag .map$, MF_PVP;
+	removemapflag .map$, MF_PVP_NOPARTY;
+	removemapflag .map$, MF_PVP_NOGUILD;
+	setmapflag .map$, MF_GVG;
 	mapwarp .map$, "prontera", 156, 185;
 	end;
 
 OnInit:
-	.map$ = "guild_vs3";
-	setarray .sx[0], 72, 42, 49, 78, 75, 63, 21, 57, 42, 74, 23, 34, 30, 50, 57, 41, 51, 64, 29, 66, 42, 18, 39, 52;
-	setarray .sy[0], 49, 60, 83, 30, 27, 45, 72, 49, 34, 73, 63, 25, 56, 63, 63, 67, 26, 49, 22, 68, 35, 54, 33, 82;
+	// 圆形场地，安全区中心 (50,46)，起始半径 30 格（盖住整个场地），每 10 秒缩 1 格，最小 3 格
+	.map$ = "guild_vs5";
+	.cx = 50;
+	.cy = 46;
+	.r0 = 30;
+	// 出生点：离中心约 20 格，绕一圈
+	setarray .sx[0], 70, 69, 67, 64, 60, 55, 50, 45, 40, 36, 33, 31, 30, 31, 33, 35, 40, 45, 50, 55, 59, 64, 67, 69;
+	setarray .sy[0], 46, 51, 56, 60, 63, 67, 67, 65, 63, 60, 56, 51, 46, 41, 36, 32, 29, 27, 26, 28, 29, 33, 36, 41;
 	end;
 }
