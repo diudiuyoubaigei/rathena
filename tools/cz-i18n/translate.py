@@ -54,6 +54,7 @@ TAG = re.compile(r'</?[A-Za-z]+[^>]*>')
 INFO = re.compile(r'<INFO>(.*?)</INFO>')
 FMT = re.compile(r'%[-+ 0#]*\d*(?:\.\d+)?[sdiufxXc%]')
 CJK = re.compile(r'[㐀-鿿]')
+KEEP_EN = re.compile(r'\b(?:Zeny|GM|BGM|MVP|PvP|GvG|WoE|HP|SP|EXP|NPC|OK|VIP)\b', re.I)
 
 
 # --- glossary --------------------------------------------------------------------------------
@@ -162,6 +163,7 @@ def check(unit, zh):
         return None, '第一行是说话人，必须单独一行写成 [中文名字]'
     # something was translated
     plain = COLOR.sub('', PH.sub('', TAG.sub('', s_all)))
+    plain = KEEP_EN.sub('', plain)   # words that stay English in Chinese text too
     if re.search(r'[A-Za-z]{3,}', plain) and not CJK.search(z_all):
         if not unit.get('typed'):
             return None, '没有翻译成中文'
