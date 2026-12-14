@@ -1,0 +1,63 @@
+
+// cz: monsters show their Chinese name (JapaneseName, from db/import/mob_db.yml)
+override_mob_names: 2
+
+// 倍率（100 = 1 倍）（2026-12-14 调整）
+// 经验 15 倍；任务经验 10 倍
+base_exp_rate: 1500
+job_exp_rate: 1500
+mvp_exp_rate: 1500
+quest_exp_rate: 1000
+// 掉落：材料、药水、消耗品 5 倍；装备 10 倍（MVP 掉的装备 5 倍）
+item_rate_common: 500
+item_rate_common_boss: 500
+item_rate_common_mvp: 500
+item_rate_heal: 500
+item_rate_heal_boss: 500
+item_rate_heal_mvp: 500
+item_rate_use: 500
+item_rate_use_boss: 500
+item_rate_use_mvp: 500
+item_rate_equip: 1000
+item_rate_equip_boss: 1000
+item_rate_equip_mvp: 500
+// 卡片：普通怪 15 倍（0.01% 变 0.15%），首领和 MVP 的卡 3 倍
+item_rate_card: 1500
+item_rate_card_boss: 300
+item_rate_card_mvp: 300
+// 打倒 MVP 时直接给的奖励物品
+item_rate_mvp: 500
+
+// 减负
+// 死了不掉经验
+death_penalty_type: 0
+// 箭、子弹、苦无、炮弹这些弹药不消耗
+arrow_decrement: 0
+// 离线摆摊（@autotrade）的角色不会被怪物攻击
+at_monsterignore: yes
+// 负重和精炼成功率改在镜像的 db/import（job_stats.yml、refine.yml），由 tools/cz-qol/make_imports.py 生成
+
+// 上限放开（2026-12-14）
+// 属性不设上限：所有职业的六项基础属性和四转特性素质都设成 rAthena 允许的最大值 32767
+// （真正的限制是素质点：275 级一共 4099 点，全加一项最多到 177）
+max_parameter: 32767
+max_trans_parameter: 32767
+max_third_parameter: 32767
+max_third_trans_parameter: 32767
+max_baby_parameter: 32767
+max_baby_third_parameter: 32767
+max_extended_parameter: 32767
+max_summoner_parameter: 32767
+max_fourth_parameter: 32767
+max_trait_parameter: 32767
+// 攻速上限 197（原来一转二转 190、其他 193；rAthena 最高 199）
+// 出手间隔 = (200 - 攻速) x 20 毫秒：193 每秒 7 下，197 每秒 17 下，199 每秒 50 下
+max_aspd: 197
+max_third_aspd: 197
+max_extended_aspd: 197
+max_summoner_aspd: 197
+// 移速上限 4 倍（原来 3 倍）
+max_walk_speed: 400
+
+// 登录时不显示“无法读取 SVN/Git 版本信息”
+display_version: no
