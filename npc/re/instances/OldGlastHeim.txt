@@ -23,58 +23,58 @@
 
 glast_01,204,273,5	script	Hugin	4_M_SAGE_C,{
 	if (BaseLevel < 130) {
-		mes "[Hugin]";
-		mes "Why don't you come back after becoming stronger?";
-		mes "Maybe, level 130.";
+		mes "[修根]";
+		mes "你现在还不够强。";
+		mes "基础等级达到 130 级再来吧。";
 		close;
 	}
 	if (isbegin_quest(12316) == 0) {
-		mes "[Hugin]";
-		mes "A long time ago, this castle did not look like this.";
+		mes "[修根]";
+		mes "很久以前，这座城堡可不是现在这副模样。";
 		next;
-		mes "[Hugin]";
-		mes "Ah, I'm sorry. I'm muttering in front of a stranger.";
+		mes "[修根]";
+		mes "抱歉，我竟然在陌生人面前自言自语。";
 		next;
-		mes "[Hugin]";
-		mes "My name is Hugin. I'm studying the dimensional gap between time and space.";
+		mes "[修根]";
+		mes "我是修根，正在研究时空之间的次元裂缝。";
 		next;
-		select("There's something like that here?");
-		mes "[Hugin]";
-		mes "Have you ever wondered about the history of Glast Heim?";
+		select("这里也有次元裂缝？");
+		mes "[修根]";
+		mes "你有没有好奇过古城的过去？";
 		next;
-		mes "[Hugin]";
-		mes "There was a King named Shumiche who was known as a tyrant in the history of the Rune-Midgarts Kingdom.";
+		mes "[修根]";
+		mes "卢恩王国的历史上，有一位以暴虐闻名的国王，名叫舒米兹。";
 		next;
-		mes "[Hugin]";
-		mes "Time will reveal the true answers if we look in the right places.";
+		mes "[修根]";
+		mes "只要找对地方，时间自会揭晓真相。";
 		next;
-		if (select("I don't care about history","That is interesting. Did you find anything?") == 1) {
-			mes "[Hugin]";
-			mes "Really? Hmm, please come back later when you are interested then.";
+		if (select("暂不听故事","继续听，发现了什么？") == 1) {
+			mes "[修根]";
+			mes "这样啊，等你感兴趣了再来吧。";
 			close;
 		}
-		mes "[Hugin]";
-		mes "Actually, dimensional time travel is possible but I'm too afraid to go there.";
+		mes "[修根]";
+		mes "其实我们可以穿越时空，可我实在没有勇气亲自前往。";
 		next;
-		mes "[Hugin]";
-		mes "It might be possible for you!";
+		mes "[修根]";
+		mes "也许你可以！";
 		next;
-		mes "[Hugin]";
-		mes "Do you want to time travel?";
+		mes "[修根]";
+		mes "你愿意穿越时空吗？";
 		next;
-		if (select("No, thanks.","Yes, of course I do!") == 1) {
-			mes "[Hugin]";
-			mes "Really? But, jumping gigawatts, this is such a great opportunity.";
+		if (select("暂时不去","愿意，继续") == 1) {
+			mes "[修根]";
+			mes "真的吗？这可是千载难逢的机会。";
 			close;
 		}
-		mes "[Hugin]";
-		mes "I knew that you would understand what I said. Well, please tell me what you want to do.";
+		mes "[修根]";
+		mes "我就知道你能理解。说说看，你想怎么做？";
 		setquest 12316;// Meeting Hugin
 		completequest 12316;
 	}
 	else {
-		mes "[Hugin]";
-		mes "Umm? Did you see me at another place? I don't think so. What about this time?";
+		mes "[修根]";
+		mes "嗯？你在别处见过我？不太可能吧。这次你想怎么做？";
 		if (isbegin_quest(12322) == 1)
 			erasequest 12322;
 	}
@@ -86,51 +86,53 @@ glast_01,204,273,5	script	Hugin	4_M_SAGE_C,{
 		.@md_name$ = "Old Glast Heim";
 
 		if (!instance_check_party(.@party_id)) {
-			mes "[Hugin]";
-			mes "Why don't you make a party with more than 1 person and talk to me again?";
+			mes "[修根]";
+			mes "请先组队，单人也要先建队。";
 			close;
 		}
 		if (is_party_leader() == true)
-			.@menu$ = "Generate Time Gap";
+			.@menu$ = "队长开启时空裂缝";
 		else {
-			mes "[Hugin]";
-			mes "Have we met before? No way. It's my first time seeing you. What do you want?";
+			mes "[修根]";
+			mes "我们见过吗？我可没印象。你想做什么？";
 		}
 		if (isbegin_quest(12318) == 0)
 			setquest 12318;// Corrupted Soul Hunt
-		switch( select( .@menu$, "Enter Old Glast Heim", "Cancel" ) ) {
+		switch( select( .@menu$, "进入古城副本", "取消" ) ) {
 		case 1:
-			switch( instance_create(.@md_name$) ) {
+			.@instance = instance_create(.@md_name$);
+			switch( .@instance ) {
 			case -3:
-				dispbottom "Memorial Dungeon, 'Old Glast Heim' is already in progress.",0xFFFFFF;
+				dispbottom "古城副本正在进行中。",0xFFFFFF;
 				close;
 			case -4:
 			case -2:
 			case -1:
-				mes "Party Name: " + getpartyname( getcharid(1) );
-				mes "Party Leader: " + strcharinfo(0);
-				mes "^0000ff" + .@md_name$ + "^000000 - time gap generation failed.";
+				mes "队名：" + getpartyname( getcharid(1) );
+				mes "队长：" + strcharinfo(0);
+				mes "^0000ff" + .@md_name$ + "^000000 裂缝开启失败。";
 				close;
 			}
-			mes "[Hugin]";
-			mes "After the time gap opens, please tell me again.";
+			callfunc "F_CzInstanceMode", .@instance, 1;
+			mes "[修根]";
+			mes "裂缝开启后，请大家各自再和我说话。";
 			close;
 		case 2:
 			switch( instance_enter(.@md_name$) ) {
 			case IE_OTHER:
-				mes "[Hugin]";
-				mes "An unknown error has occurred.";
+				mes "[修根]";
+				mes "入场失败，请稍后再试。";
 				close;
 			case IE_NOINSTANCE:
-				mes "[Hugin]";
-				mes "The time gap is not yet open.";
+				mes "[修根]";
+				mes "裂缝尚未开启。";
 				close;
 			case IE_NOMEMBER:
-				mes "[Hugin]";
-				mes "Your body is not fit to enter the time gap. You won't be able to get in if you're not in a party.";
+				mes "[修根]";
+				mes "请确认你是创建副本时登记的队员。";
 				close;
 			case IE_OK:
-				mapannounce "glast_01", "" + getpartyname( getcharid(1) ) + " party member " + strcharinfo(0) + " enters the " + .@md_name$ + ".", bc_map,0x00FF99;
+				mapannounce "glast_01", "" + getpartyname( getcharid(1) ) + " 队的成员 " + strcharinfo(0) + " 正进入古城副本（" + .@md_name$ + "）。", bc_map,0x00FF99;
 				setquest 12317;// Trace of Time Travel
 				// warp "1@gl_k",150,20;
 				end;
@@ -140,15 +142,15 @@ glast_01,204,273,5	script	Hugin	4_M_SAGE_C,{
 		}
 	case 0:
 	case 1:
-		mes "[Hugin]";
-		mes "Oh, my...";
-		mes "You still have after-effects of time travel. You can't travel again with this condition.";
+		mes "[修根]";
+		mes "哎呀……";
+		mes "你还没从上次时空旅行中恢复，仍在冷却中。";
 		next;
-		mes "[Hugin]";
-		mes "Staying healthy is important, so please take a break and come back again later.";
+		mes "[修根]";
+		mes "先休息一下，冷却到期后再来。";
 		close;
 	case 2:
-		mes "^0000ffAll traces of access to Old Glast Heim have been removed. Now you can talk with Hugin again.^000000";
+		mes "^0000ff冷却记录已清除。请再次与修根对话。^000000";
 		if (isbegin_quest(12318) == 0)
 			setquest 12318;// Corrupted Soul Hunt
 		erasequest 12317;
@@ -177,20 +179,20 @@ glast_01,204,273,5	script	Hugin	4_M_SAGE_C,{
 //============================================================
 1@gl_k,149,41,5	script	Varmundt#0	4_M_BARMUND,{
 	if (is_party_leader() == false) {
-		mes "[Varmundt]";
-		mes "Where's your leader? I need his help.";
+		mes "[巴尔蒙德]";
+		mes "你们队长呢？我需要队长的帮助。";
 		cutin "gl_barmund2",2;
 		close3;
 	}
 	// If the instance has already been completed once, the player can skip sector 1,2,3 and starts from the 1st boss MG_CORRUPTION_ROOT
 	if (isbegin_quest(12321) == 2) {
-		mes "You have a previous clear record. You can skip the scenario and proceed accordingly.";
+		mes "你已有通关记录，可以跳过部分剧情。要用已选的亲友模式，请选完整剧情。";
 		next;
-		if (select( "Omit moderately.", "Appreciate everything." ) == 1) {
+		if (select( "快速路线（原难度）", "完整剧情" ) == 1) {
 			cutin "GL_BARMUND1.bmp",2;
-			mes "[Varmundt]";
-			mes "I've seen you, " + strcharinfo(0) + ".";
-			mes "I'm sure I can trust you. Let's leave right away.";
+			mes "[巴尔蒙德]";
+			mes "我记得你，" + strcharinfo(0) + "。";
+			mes "我信得过你。走这条近路就进不了宝库了。请队长先去北边找海因里希团长（149,100）。";
 			close2;
 			cutin "",255;
 			if ('step == 0) {
@@ -206,43 +208,43 @@ glast_01,204,273,5	script	Hugin	4_M_SAGE_C,{
 	}
 	.@account_id = getcharid(3);
 	.@player_name$ = strcharinfo(0);
-	mes "[Varmundt]";
-	mes "Are you the one ^0000ffHerico^000000 sent to help me?";
-	npctalk "Varmundt: Are you the one Herico sent to help me?";
+	mes "[巴尔蒙德]";
+	mes "你就是^0000ff赫里科^000000派来帮我的人吗？";
+	npctalk "巴尔蒙德：你就是赫里科派来帮我的人吗？";
 	cutin "gl_barmund1",2;
 	next;
-	select("Oh. Well I...");
+	select("这个……我……");
 	mes "[" + .@player_name$ + "]";
-	mes "Ah yes, I am. Herico told me to meet you.";
-	unittalk .@account_id, .@player_name$ + " : Ah yes, I am. Herico told me to meet you.";
+	mes "啊，对，是我。赫里科让我来找你。";
+	unittalk .@account_id, .@player_name$ + "：啊，对，是我。赫里科让我来找你。";
 	next;
-	mes "[Varmundt]";
-	mes "We don't have much time. We must report to Sir Heinrich about Himelmez's invasion.";
-	npctalk "Varmundt: We don't have much time. We must report to Sir Heinrich about Himelmez's invasion.";
+	mes "[巴尔蒙德]";
+	mes "时间不多了。希梅尔梅兹要攻打古城，得赶快禀报海因里希团长。";
+	npctalk "巴尔蒙德：时间不多了。希梅尔梅兹要攻打古城，得赶快禀报海因里希团长。";
 	cutin "gl_barmund2",2;
 	next;
-	select("Himelmez...");
+	select("希梅尔梅兹……");
 	mes "[" + .@player_name$ + "]";
-	mes "Who is Himelmez?";
-	unittalk .@account_id, .@player_name$ + " : Who is Himelmez?";
+	mes "希梅尔梅兹是谁？";
+	unittalk .@account_id, .@player_name$ + "：希梅尔梅兹是谁？";
 	next;
-	mes "[Varmundt]";
-	mes "Herico didn't tell you?";
-	npctalk "Varmundt: Herico didn't tell you?";
+	mes "[巴尔蒙德]";
+	mes "赫里科没告诉你吗？";
+	npctalk "巴尔蒙德：赫里科没告诉你吗？";
 	cutin "gl_barmund3",2;
 	next;
-	mes "[Varmundt]";
-	mes "She is the Ruler of Death, Dead man's Valkyrie. Himelmez is looking to take the heart of Ymir from us.";
-	npctalk "Varmundt: She is the Ruler of Death, Dead man's Valkyrie. Himelmez is looking to take the heart of Ymir from us.";
+	mes "[巴尔蒙德]";
+	mes "她是执掌死亡的亡者女武神。希梅尔梅兹这次来，是要夺走伊米尔之心。";
+	npctalk "巴尔蒙德：她是执掌死亡的亡者女武神。希梅尔梅兹这次来，是要夺走伊米尔之心。";
 	cutin "gl_barmund2",2;
 	next;
-	mes "[Varmundt]";
-	mes "She might even destroy this whole castle if she wanted to.";
-	npctalk "Varmundt: She might even destroy this whole castle if she wanted to.";
+	mes "[巴尔蒙德]";
+	mes "只要她愿意，连整座城堡都能毁掉。";
+	npctalk "巴尔蒙德：只要她愿意，连整座城堡都能毁掉。";
 	next;
-	mes "[Varmundt]";
-	mes "Hurry! Report to Sir. Heinrich about Himelmez. I must check the defense barrier here!";
-	npctalk "Varmundt: Hurry! Report to Sir. Heinrich about Himelmez. I must check the defense barrier here!";
+	mes "[巴尔蒙德]";
+	mes "快！请队长去北边找海因里希团长（149,100），把消息告诉他！我得留下检查防御结界。";
+	npctalk "巴尔蒙德：快！请队长去北边找海因里希团长（149,100），把消息告诉他！我得留下检查防御结界。";
 	close2;
 	cutin "",255;
 	if ('step == 0) {
@@ -256,102 +258,102 @@ glast_01,204,273,5	script	Hugin	4_M_SAGE_C,{
 }
 
 1@gl_k,145,104,6	script	Khalitzburg Knightage#1	4_F_KHALITZBURG,{
-	mes "[Khalitzburg Knightage]";
-	mes "My work shift will be over soon, but the next crew is not coming.";
+	mes "[卡利斯格骑士]";
+	mes "都快换班了，怎么还没人来接岗？";
 	close;
 }
 
 1@gl_k,154,104,3	script	Khalitzburg Knightage#2	4_F_KHALITZBURG,{
-	mes "[Khalitzburg Knightage]";
-	mes "Something you want to tell me?";
+	mes "[卡利斯格骑士]";
+	mes "有话要跟我说吗？";
 	close;
 }
 
 1@gl_k,145,99,6	script	White Knight#3	4_WHITEKNIGHT,{
-	mes "[White Knight]";
-	mes "Are you with Varmundt? Commander is waiting for you.";
+	mes "[白色骑士]";
+	mes "你跟巴尔蒙德一起来的吧？团长正等着你呢。";
 	close;
 }
 
 1@gl_k,154,99,3	duplicate(Khalitzburg Knightage#1)	White Knight#4	4_WHITEKNIGHT
 
 1@gl_k,145,94,6	script	Khalitzburg Knightage#5	4_F_KHALITZBURG,{
-	mes "[Khalitzburg Knightage]";
-	mes "I had a weird dream last night. My mom was in it... Wonder if she is ok...";
+	mes "[卡利斯格骑士]";
+	mes "昨晚做了个怪梦，梦见我娘了……也不知道她过得好不好。";
 	close;
 }
 
 1@gl_k,154,94,3	duplicate(White Knight#3)	Khalitzburg Knightage#6	4_F_KHALITZBURG
 
 1@gl_k,145,89,6	script	White Knight#7	4_WHITEKNIGHT,{
-	mes "[White Knight]";
-	mes "Please do not make a mess here.";
+	mes "[白色骑士]";
+	mes "这里可不是胡闹的地方。";
 	close;
 }
 1@gl_k,154,89,3	duplicate(White Knight#7)	White Knight#8	4_WHITEKNIGHT
 
 1@gl_k,145,84,6	script	Khalitzburg Knightage#9	4_F_KHALITZBURG,{
-	mes "[Khalitzburg Knightage]";
-	mes "Orders please.";
+	mes "[卡利斯格骑士]";
+	mes "请下令！";
 	close;
 }
 1@gl_k,154,84,3	duplicate(Khalitzburg Knightage#9)	Khalitzburg Knightage#10	4_F_KHALITZBURG
 
 1@gl_k,145,79,6	script	White Knight#11	4_WHITEKNIGHT,{
-	mes "[White Knight]";
-	mes "How do you know Varmundt? I heard that he's not really a friendly man...";
+	mes "[白色骑士]";
+	mes "你怎么认识巴尔蒙德的？听说他可不太好相处……";
 	close;
 }
 1@gl_k,154,79,3	duplicate(White Knight#11)	White Knight#12	4_WHITEKNIGHT
 
 1@gl_k,145,74,6	script	Khalitzburg Knightage#13	4_F_KHALITZBURG,{
-	mes "[Khalitzburg Knightage]";
-	mes "Doesn't this castle seem weird all of a sudden? Something's not quite right.";
+	mes "[卡利斯格骑士]";
+	mes "你有没有觉得，城堡里突然变得怪怪的？总觉得哪儿不对劲。";
 	close;
 }
 1@gl_k,154,74,3	duplicate(Khalitzburg Knightage#13)	Khalitzburg Knightage#14	4_F_KHALITZBURG
 
 1@gl_k,145,69,6	script	White Knight#15	4_WHITEKNIGHT,{
-	mes "[White Knight]";
-	mes "I do not like to chat during work.";
+	mes "[白色骑士]";
+	mes "我当值时不喜欢闲聊。";
 	close;
 }
 1@gl_k,154,69,3	duplicate(White Knight#15)	White Knight#16	4_WHITEKNIGHT
 
 1@gl_k,145,64,6	script	Khalitzburg Knightage#17	4_F_KHALITZBURG,{
-	mes "[Khalitzburg Knightage]";
-	mes "...";
+	mes "[卡利斯格骑士]";
+	mes "……";
 	close;
 }
 1@gl_k,154,64,3	duplicate(Khalitzburg Knightage#17)	Khalitzburg Knightage#18	4_F_KHALITZBURG
 
 1@gl_k,145,59,6	script	White Knight#19	4_WHITEKNIGHT,{
-	mes "[White Knight]";
-	mes "What can I do for you?";
+	mes "[白色骑士]";
+	mes "有什么能帮你的吗？";
 	close;
 }
 1@gl_k,154,59,3	duplicate(White Knight#19)	White Knight#20	4_WHITEKNIGHT
 
 1@gl_k,145,54,6	script	Khalitzburg Knightage#21	4_F_KHALITZBURG,{
-	mes "[Khalitzburg Knightage]";
-	mes "Is there something you need?";
+	mes "[卡利斯格骑士]";
+	mes "你需要什么吗？";
 	close;
 }
 1@gl_k,154,54,3	duplicate(Khalitzburg Knightage#21)	Khalitzburg Knightage#22	4_F_KHALITZBURG
 
 1@gl_k,149,100,5	script	Heinrich#1	4_M_HEINRICH,{
 	if (is_party_leader() == false || 'step != 1) {
-		mes "[Heinrich]";
-		mes "Where is your leader? I must talk to him.";
+		mes "[海因里希]";
+		mes "你们队长呢？我得和队长谈谈。";
 		cutin "gl_heinrich2",2;
 		close3;
 	}
 	if ('mode == 2) {
 		cutin "GL_HEINRICH2.bmp",2;
-		select( "Heinrich, you are in the castle now..." );
-		mes "[Heinrich]";
-		mes "Ohh " + strcharinfo(0) + "";
-		mes "I guess I can trust you. Let's leave right away.";
+		select( "海因里希团长，城里出事了！" );
+		mes "[海因里希]";
+		mes "哦，是你啊，" + strcharinfo(0) + "";
+		mes "好，我相信你。等南边的传送门（149,96）一开，就点击它追过去！";
 		close2;
 		cutin "",255;
 		if ('step == 1) {
@@ -363,52 +365,52 @@ glast_01,204,273,5	script	Hugin	4_M_SAGE_C,{
 	.@account_id = getcharid(3);
 	.@player_name$ = strcharinfo(0);
 	cutin "gl_heinrich2",2;
-	select("Sir Heinrich. Varmundt...");
+	select("海因里希团长，巴尔蒙德他……");
 	mes "[" + .@player_name$ + "]";
-	mes "Sir Heinrich. Do you know what is happening in the castle now?";
-	unittalk .@account_id, .@player_name$ + " : Sir Heinrich. Do you know what is happening in the castle now?";
+	mes "海因里希团长，您知道城里出了什么事吗？";
+	unittalk .@account_id, .@player_name$ + "：海因里希团长，您知道城里出了什么事吗？";
 	next;
-	mes "[Heinrich]";
-	mes "Aren't you the adventurer that came along with Varmundt?";
-	npctalk "Heinrich: Aren't you the adventurer that came along with Varmundt?";
+	mes "[海因里希]";
+	mes "你不是跟巴尔蒙德一起来的那位冒险者吗？";
+	npctalk "海因里希：你不是跟巴尔蒙德一起来的那位冒险者吗？";
 	next;
-	mes "[Heinrich]";
-	mes "What is it? Something wrong with the castle?";
-	npctalk "Heinrich: What is it? Something wrong with the castle?";
+	mes "[海因里希]";
+	mes "怎么，城里出了什么岔子？";
+	npctalk "海因里希：怎么，城里出了什么岔子？";
 	next;
-	select("Himelmez's invasion...");
+	select("希梅尔梅兹要攻城了……");
 	mes "[" + .@player_name$ + "]";
-	mes "Dead man's Valkyrie, Himelmez is coming to take the Ymir's Heart piece hidden inside this castle!";
-	unittalk .@account_id, .@player_name$ + " : Dead man's Valkyrie, Himelmez is coming to take the Ymir's Heart piece hidden inside this castle!";
+	mes "亡者女武神希梅尔梅兹就要来了！她要夺走藏在城里的伊米尔之心碎片！";
+	unittalk .@account_id, .@player_name$ + "：亡者女武神希梅尔梅兹就要来了！她要夺走藏在城里的伊米尔之心碎片！";
 	next;
-	mes "[Heinrich]";
-	mes "Haha. Funny. Do you really think that is possible?";
-	npctalk "Heinrich: Haha. Funny. Do you really think that is possible?";
+	mes "[海因里希]";
+	mes "哈哈，真有意思。你真觉得这有可能吗？";
+	npctalk "海因里希：哈哈，真有意思。你真觉得这有可能吗？";
 	cutin "gl_heinrich1",2;
 	next;
-	mes "[Varmundt]";
-	mes "I'm not kidding, Sir Heinrich. If I'm correct, then she will be here very soon.";
-	npctalk "Varmundt: I'm not kidding, Sir Heinrich. If I'm correct, then she will be here very soon.", instance_npcname("Varmundt#1");
+	mes "[巴尔蒙德]";
+	mes "海因里希团长，这可不是玩笑。要是我没算错，她很快就会到。";
+	npctalk "巴尔蒙德：海因里希团长，这可不是玩笑。要是我没算错，她很快就会到。", instance_npcname("Varmundt#1");
 	cutin "gl_barmund2",2;
 	next;
-	mes "[Varmundt]";
-	mes "We must hide the heart piece in a safe place before Himelmez's attack starts!";
-	npctalk "Varmundt: We must hide the heart piece in a safe place before Himelmez's attack starts!", instance_npcname("Varmundt#1");
+	mes "[巴尔蒙德]";
+	mes "趁希梅尔梅兹还没攻进来，得赶紧把碎片转移到安全的地方！";
+	npctalk "巴尔蒙德：趁希梅尔梅兹还没攻进来，得赶紧把碎片转移到安全的地方！", instance_npcname("Varmundt#1");
 	next;
-	select("Even if you don't believe me...");
+	select("就算您不相信我……");
 	mes "[" + .@player_name$ + "]";
-	mes "I can't make you believe me, but there's no time to argue!";
-	unittalk .@account_id, .@player_name$ + " : I can't make you believe me, but there's no time to argue!";
+	mes "您不信我，我也没办法。可现在真的没时间争论了！";
+	unittalk .@account_id, .@player_name$ + "：您不信我，我也没办法。可现在真的没时间争论了！";
 	cutin "",255;
 	next;
-	mes "[Heinrich]";
-	mes "Thank you for the help. But we don't even have our king with us right now.";
-	npctalk "Heinrich: Thank you for the help. But we don't even have our king with us right now.";
+	mes "[海因里希]";
+	mes "多谢你来报信。但眼下，连国王陛下都不在城里。";
+	npctalk "海因里希：多谢你来报信。但眼下，连国王陛下都不在城里。";
 	cutin "gl_heinrich1",2;
 	next;
-	mes "[Heinrich]";
-	mes "We cannot risk moving the heart just because some stranger says so.";
-	npctalk "Heinrich: We cannot risk moving the heart just because some stranger says so.";
+	mes "[海因里希]";
+	mes "我们不能只凭一个陌生人的几句话，就冒险转移碎片。";
+	npctalk "海因里希：我们不能只凭一个陌生人的几句话，就冒险转移碎片。";
 	close2;
 	cutin "",255;
 	if ('step == 1) {
@@ -431,7 +433,7 @@ OnEnable:
 	disablenpc instance_npcname("Heinrich#1");
 	enablenpc instance_npcname("Heinrich#2");
 	enablenpc instance_npcname("Himelmez#1");
-	mapannounce 'map_name$[0], "????'s: Muahahahaha~!", bc_map,0xFFFF00,FW_NORMAL,18;
+	mapannounce 'map_name$[0], "？？？：哈哈哈哈哈！", bc_map,0xFFFF00,FW_NORMAL,18;
 	initnpctimer;
 	'npc_himelmez1$ = instance_npcname("Himelmez#1");
 	'npc_varmundt1$ = instance_npcname("Varmundt#1");
@@ -439,53 +441,53 @@ OnEnable:
 	'npc_heinrich3$ = instance_npcname("Heinrich#3");
 	end;
 OnTimer1500:
-	npctalk "Heinrich: Who are you?", 'npc_heinrich2$;
+	npctalk "海因里希：你是谁？", 'npc_heinrich2$;
 	end;
 OnTimer4500:
-	npctalk "Himelmez: Well well~ Am I interrupting you? Weren't you expecting me?", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：哎呀，打扰各位了？你们不是正等着我吗？", 'npc_himelmez1$;
 	end;
 OnTimer10000:
-	npctalk "Varmundt: Himelmez!! Already!", 'npc_varmundt1$;
+	npctalk "巴尔蒙德：希梅尔梅兹！这么快就来了！", 'npc_varmundt1$;
 	end;
 OnTimer17500:
-	npctalk "Himelmez: My name is Lisa Kahn Himelmez. Master of Dullahan, Dead man's Valkyrie, that's what they call me.", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：我叫莉莎·卡恩·希梅尔梅兹。人们称我为无头骑士之主、亡者女武神。", 'npc_himelmez1$;
 	end;
 OnTimer22000:
-	npctalk "Heinrich: Aren't you a little too feminine to be the Ruler of death? We are not afraid of you...", 'npc_heinrich2$;
+	npctalk "海因里希：死亡的主宰竟是这么个娇滴滴的女人？你可吓不倒我们。", 'npc_heinrich2$;
 	end;
 OnTimer28500:
-	npctalk "Himelmez: Let's see if you can relax like that after you find out where your king is.", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：等你知道你们的国王在哪儿，看你还能不能这么镇定。", 'npc_himelmez1$;
 	end;
 OnTimer36000:
-	npctalk "Heinrich: What?", 'npc_heinrich2$;
+	npctalk "海因里希：你说什么？", 'npc_heinrich2$;
 	end;
 OnTimer41000:
-	npctalk "Himelmez: Hmm, now I have your attention do I not?", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：哎呀，这下肯听我说话了？", 'npc_himelmez1$;
 	end;
 OnTimer47000:
-	npctalk "Himelmez: You don't want the king's position, just wait for him to come back. I like your purity.", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：你不贪图王位，一心盼着国王回来。这份赤诚，我很喜欢。", 'npc_himelmez1$;
 	end;
 OnTimer54000:
-	npctalk "Himelmez: It's a pity to meet you in a situation like this.", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：可惜，我们偏偏在这种时候相遇。", 'npc_himelmez1$;
 	end;
 OnTimer59000:
-	npctalk "Heinrich: My king is visiting the Rune-Midgarts royal family. He's not back yet.", 'npc_heinrich2$;
+	npctalk "海因里希：陛下去拜访卢恩王国的王室了，至今未归。", 'npc_heinrich2$;
 	end;
 OnTimer66500:
-	npctalk "Heinrich: And now you are trying to trick me, what has happened to him?!", 'npc_heinrich2$;
+	npctalk "海因里希：别跟我耍花招！陛下到底怎么了？", 'npc_heinrich2$;
 	end;
 OnTimer71500:
-	npctalk "Himelmez: Well~ I would love to sit down and explain for you, but I'm kind of busy today~", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：我倒想坐下来慢慢说给你听，可惜今天没空呢。", 'npc_himelmez1$;
 	end;
 OnTimer78000:
-	npctalk "Himelmez: I have business to take care of. My minions will treat you well enough for me~", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：我还有正事要办，就让手下替我好好招待你们吧。", 'npc_himelmez1$;
 	end;
 OnTimer84500:
-	npctalk "Heinrich: She probably already knows where the Ymir's heart piece is.", 'npc_heinrich2$;
+	npctalk "海因里希：她恐怕已经知道伊米尔之心的碎片藏在哪里了。", 'npc_heinrich2$;
 	disablenpc 'npc_himelmez1$;
 	end;
 OnTimer90500:
-	npctalk "Heinrich: All Khalitzburg and White Knights should follow me now...", 'npc_heinrich2$;
+	npctalk "海因里希：卡利斯格骑士、白色骑士，全体跟我走！", 'npc_heinrich2$;
 	end;
 OnTimer92000:
 	for (.@i = 1; .@i <= 20; .@i += 4) {
@@ -498,59 +500,59 @@ OnTimer92000:
 	hideonnpc instance_npcname("Khalitzburg Knightage#22");
 
 	.@label$ = instance_npcname("#talkinstance1") + "::OnMyMobDead";
-	monster 'map_name$[0],145,59,"Abysmal Knight",2470,1,.@label$;// MG_KNIGHT_OF_ABYSS
-	monster 'map_name$[0],154,59,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],145,69,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],154,69,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],145,79,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],154,79,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],145,89,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],154,89,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],145,99,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],154,99,"Abysmal Knight",2470,1,.@label$;
+	monster 'map_name$[0],145,59,"深渊骑士",2470,1,.@label$;// MG_KNIGHT_OF_ABYSS
+	monster 'map_name$[0],154,59,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],145,69,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],154,69,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],145,79,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],154,79,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],145,89,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],154,89,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],145,99,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],154,99,"深渊骑士",2470,1,.@label$;
 
-	monster 'map_name$[0],145,54,"Khalitzburg",2471,1,.@label$;// G_MG_KHALITZBURG
-	unittalk $@mobid[0],"Water... Someone give me water...";
-	monster 'map_name$[0],154,54,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Kkkrrrruughgh...";
-	monster 'map_name$[0],145,64,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Sir Heinrich. Save me...";
-	monster 'map_name$[0],154,64,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"I miss my sister...";
-	monster 'map_name$[0],145,74,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Don't leave me alone, help me.";
-	monster 'map_name$[0],154,74,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Aaarrrrrhhhh";
-	monster 'map_name$[0],145,84,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"I am so thirsty.";
-	monster 'map_name$[0],154,84,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Oh...No...I can't die yet...";
-	monster 'map_name$[0],145,94,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"I feel sick to my stomach urrgg";
-	monster 'map_name$[0],154,94,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Can someone...";
-	monster 'map_name$[0],145,104,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Arrgg... My body";
-	monster 'map_name$[0],154,104,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"My throat is burning!";
+	monster 'map_name$[0],145,54,"卡利斯格骑士",2471,1,.@label$;// G_MG_KHALITZBURG
+	unittalk $@mobid[0],"水……谁给我点水……";
+	monster 'map_name$[0],154,54,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"咯……呃啊……";
+	monster 'map_name$[0],145,64,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"海因里希团长，救救我……";
+	monster 'map_name$[0],154,64,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"我想见我妹妹……";
+	monster 'map_name$[0],145,74,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"别丢下我，救救我……";
+	monster 'map_name$[0],154,74,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"啊啊啊！";
+	monster 'map_name$[0],145,84,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"好渴……";
+	monster 'map_name$[0],154,84,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"不……我还不能死……";
+	monster 'map_name$[0],145,94,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"胃里好难受……呕……";
+	monster 'map_name$[0],154,94,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"有没有人……";
+	monster 'map_name$[0],145,104,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"呃啊……我的身体……";
+	monster 'map_name$[0],154,104,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"我的喉咙像火烧一样！";
 	end;
 OnTimer94000:
-	npctalk "Heinrich: My men... This can't be happening!", 'npc_heinrich2$;
+	npctalk "海因里希：我的部下……不，这不可能！", 'npc_heinrich2$;
 	end;
 OnTimer96500:
-	npctalk "Varmundt: Sir Heinrich, they're all monsters. You need to give them rest!", 'npc_varmundt1$;
+	npctalk "巴尔蒙德：团长，他们都变成魔物了。让他们安息吧！", 'npc_varmundt1$;
 	end;
 OnTimer100000:
-	npctalk "Heinrich: I'm so sorry...", 'npc_heinrich2$;
+	npctalk "海因里希：对不起……", 'npc_heinrich2$;
 	end;
 OnTimer103000:
-	npctalk "Heinrich: I am sorry, my knights! Forgive me!", 'npc_heinrich2$;
+	npctalk "海因里希：我的骑士们，对不起！原谅我！", 'npc_heinrich2$;
 	end;
 OnTimer106000:
-	mapannounce 'map_name$[0], "Sir Heinrich: Death to all!", bc_map,0xFFFF33,FW_NORMAL,15;
+	mapannounce 'map_name$[0], "海因里希团长：赐予尔等死亡！", bc_map,0xFFFF33,FW_NORMAL,15;
 	end;
 OnTimer109000:
-	mapannounce 'map_name$[0], "Sir Heinrich: Go back to the darkness!", bc_map,0xFFFF33,FW_NORMAL,15;
+	mapannounce 'map_name$[0], "海因里希团长：回归黑暗吧！", bc_map,0xFFFF33,FW_NORMAL,15;
 	end;
 OnTimer109500:
 	specialeffect EF_GRANDCROSS,AREA, instance_npcname("Khalitzburg Knightage#1");
@@ -612,34 +614,34 @@ OnTimer112000:
 	killmonster 'map_name$[0], instance_npcname("#talkinstance1") + "::OnMyMobDead";
 	end;
 OnTimer112500:
-	npctalk "Heinrich: I killed my own men...", 'npc_heinrich3$;
+	npctalk "海因里希：我竟然亲手杀了自己的部下……", 'npc_heinrich3$;
 	end;
 OnTimer115500:
-	npctalk "Varmundt: Sir Heinrich! We don't have much time!", 'npc_varmundt1$;
+	npctalk "巴尔蒙德：海因里希团长！时间不多了！", 'npc_varmundt1$;
 	end;
 OnTimer118500:
-	npctalk "Varmundt: If you hurry now, there's a chance!", 'npc_varmundt1$;
+	npctalk "巴尔蒙德：现在追上去，或许还来得及！", 'npc_varmundt1$;
 	end;
 OnTimer121500:
-	npctalk "Heinrich: Varmundt is right. Now is not the time for mourning.", 'npc_heinrich3$;
+	npctalk "海因里希：巴尔蒙德说得对。现在还不是悲伤的时候。", 'npc_heinrich3$;
 	end;
 OnTimer124500:
-	npctalk "Heinrich: I have a request to you followers.", 'npc_heinrich3$;
+	npctalk "海因里希：各位冒险者，我有一事相托。", 'npc_heinrich3$;
 	end;
 OnTimer127500:
-	npctalk "Heinrich: Himelmez can turn living beings into monsters.", 'npc_heinrich3$;
+	npctalk "海因里希：希梅尔梅兹能把活人变成魔物。", 'npc_heinrich3$;
 	end;
 OnTimer130500:
-	npctalk "Heinrich: But, there might still be survivors here.", 'npc_heinrich3$;
+	npctalk "海因里希：但城里也许还有幸存者。", 'npc_heinrich3$;
 	end;
 OnTimer134500:
-	npctalk "Heinrich: Destroy the monsters and find any survivors.", 'npc_heinrich3$;
+	npctalk "海因里希：请消灭魔物，搜救幸存者。找到人后，请队长上前交谈。", 'npc_heinrich3$;
 	end;
 OnTimer138500:
-	npctalk "Heinrich: Varmundt and I will chase Himelmez.", 'npc_heinrich3$;
+	npctalk "海因里希：我和巴尔蒙德去追希梅尔梅兹。", 'npc_heinrich3$;
 	end;
 OnTimer143500:
-	npctalk "Heinrich: Very well, Varmundt. Let's find Himelmez.", 'npc_heinrich3$;
+	npctalk "海因里希：走吧，巴尔蒙德。我们去找她。", 'npc_heinrich3$;
 	end;
 OnTimer147500:
 	disablenpc 'npc_heinrich3$;
@@ -663,7 +665,7 @@ OnEnable:
 	disablenpc instance_npcname("Heinrich#1");
 	enablenpc instance_npcname("Heinrich#2");
 	enablenpc instance_npcname("Himelmez#1");
-	mapannounce 'map_name$[0], "????'s: Muahahahaha~!", bc_map,0xFFFF00,FW_NORMAL,18;
+	mapannounce 'map_name$[0], "？？？：哈哈哈哈哈！", bc_map,0xFFFF00,FW_NORMAL,18;
 	initnpctimer;
 	'npc_himelmez1$ = instance_npcname("Himelmez#1");
 	'npc_varmundt1$ = instance_npcname("Varmundt#1");
@@ -671,19 +673,19 @@ OnEnable:
 	'npc_heinrich3$ = instance_npcname("Heinrich#3");
 	end;
 OnTimer1500:
-	npctalk "Heinrich: Who are you?", 'npc_heinrich2$;
+	npctalk "海因里希：你是谁？", 'npc_heinrich2$;
 	end;
 OnTimer3500:
-	npctalk "Himelmez: Well well~ Am I interrupting you? Weren't you expecting me?", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：哎呀，打扰各位了？你们不是正等着我吗？", 'npc_himelmez1$;
 	end;
 OnTimer7500:
-	npctalk "Himelmez: I have business to take care of. My minions will treat you well enough for me~", 'npc_himelmez1$;
+	npctalk "希梅尔梅兹：我还有正事要办，就让手下替我好好招待你们吧。", 'npc_himelmez1$;
 	end;
 OnTimer11500:
 	disablenpc 'npc_himelmez1$;
 	end;
 OnTimer12500:
-	npctalk "Heinrich: She probably already knows where the Ymir's heart piece is.", 'npc_heinrich2$;
+	npctalk "海因里希：她恐怕已经知道伊米尔之心的碎片藏在哪里了。", 'npc_heinrich2$;
 	end;
 OnTimer16500:
 	for (.@i = 1; .@i <= 20; .@i += 4) {
@@ -696,44 +698,44 @@ OnTimer16500:
 	hideonnpc instance_npcname("Khalitzburg Knightage#22");
 
 	.@label$ = instance_npcname("#talkinstance1") + "::OnMyMobDead";
-	monster 'map_name$[0],145,59,"Abysmal Knight",2470,1,.@label$;// MG_KNIGHT_OF_ABYSS
-	monster 'map_name$[0],154,59,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],145,69,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],154,69,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],145,79,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],154,79,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],145,89,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],154,89,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],145,99,"Abysmal Knight",2470,1,.@label$;
-	monster 'map_name$[0],154,99,"Abysmal Knight",2470,1,.@label$;
+	monster 'map_name$[0],145,59,"深渊骑士",2470,1,.@label$;// MG_KNIGHT_OF_ABYSS
+	monster 'map_name$[0],154,59,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],145,69,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],154,69,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],145,79,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],154,79,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],145,89,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],154,89,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],145,99,"深渊骑士",2470,1,.@label$;
+	monster 'map_name$[0],154,99,"深渊骑士",2470,1,.@label$;
 
-	monster 'map_name$[0],145,54,"Khalitzburg",2471,1,.@label$;// G_MG_KHALITZBURG
-	unittalk $@mobid[0],"Water... Someone give me water...";
-	monster 'map_name$[0],154,54,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Kkkrrrruughgh...";
-	monster 'map_name$[0],145,64,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Sir Heinrich. Save me...";
-	monster 'map_name$[0],154,64,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"I miss my sister...";
-	monster 'map_name$[0],145,74,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Don't leave me alone, help me.";
-	monster 'map_name$[0],154,74,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Aaarrrrrhhhh";
-	monster 'map_name$[0],145,84,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"I am so thirsty.";
-	monster 'map_name$[0],154,84,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Oh...No...I can't die yet...";
-	monster 'map_name$[0],145,94,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"I feel sick to my stomach urrgg";
-	monster 'map_name$[0],154,94,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Can someone...";
-	monster 'map_name$[0],145,104,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"Arrgg... My body";
-	monster 'map_name$[0],154,104,"Khalitzburg",2471,1,.@label$;
-	unittalk $@mobid[0],"My throat is burning!";
+	monster 'map_name$[0],145,54,"卡利斯格骑士",2471,1,.@label$;// G_MG_KHALITZBURG
+	unittalk $@mobid[0],"水……谁给我点水……";
+	monster 'map_name$[0],154,54,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"咯……呃啊……";
+	monster 'map_name$[0],145,64,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"海因里希团长，救救我……";
+	monster 'map_name$[0],154,64,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"我想见我妹妹……";
+	monster 'map_name$[0],145,74,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"别丢下我，救救我……";
+	monster 'map_name$[0],154,74,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"啊啊啊！";
+	monster 'map_name$[0],145,84,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"好渴……";
+	monster 'map_name$[0],154,84,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"不……我还不能死……";
+	monster 'map_name$[0],145,94,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"胃里好难受……呕……";
+	monster 'map_name$[0],154,94,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"有没有人……";
+	monster 'map_name$[0],145,104,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"呃啊……我的身体……";
+	monster 'map_name$[0],154,104,"卡利斯格骑士",2471,1,.@label$;
+	unittalk $@mobid[0],"我的喉咙像火烧一样！";
 	end;
 OnTimer17500:
-	npctalk "The dead go where the dead belong! Everyone go back!", 'npc_heinrich2$;
+	npctalk "亡者自有归处！都回去吧！", 'npc_heinrich2$;
 	end;
 OnTimer18500:
 	specialeffect EF_GRANDCROSS,AREA, instance_npcname("Khalitzburg Knightage#1");
@@ -793,10 +795,10 @@ OnTimer21500:
 	disablenpc 'npc_heinrich2$;
 	enablenpc 'npc_heinrich3$;
 	killmonster 'map_name$[0], instance_npcname("#talkinstance1") + "::OnMyMobDead";
-	npctalk "Heinrich: Very well, Varmundt. Let's find Himelmez.", 'npc_heinrich3$;
+	npctalk "海因里希：走吧，巴尔蒙德。我们去找她。", 'npc_heinrich3$;
 	end;
 OnTimer25500:
-	npctalk "Varmundt: Wait, I don't have time to go around the castle and clear a path. I will open a portal that can be tracked as quickly as possible.", 'npc_varmundt1$;
+	npctalk "巴尔蒙德：不用绕路了！点击传送门（149,96），再往北靠近希梅尔梅兹（150,257）。", 'npc_varmundt1$;
 	end;
 OnTimer27000:
 	specialeffect EF_BEGINSPELL_N5, AREA, 'npc_varmundt1$;
@@ -832,21 +834,21 @@ OnStart:
 	enablenpc instance_npcname("#ghmemorialmob01");
 	enablenpc instance_npcname("#2Control");
 	enablenpc instance_npcname("#2Control2");
-	mapannounce 'map_name$[0], "A portal has opened to the west.", bc_map,0xFFFF00;
+	mapannounce 'map_name$[0], "西侧通道（96,80）已开启。前往西区消灭魔物，直到诅咒减弱。", bc_map,0xFFFF00;
 
 	// note: x17 MG_GHOUL / x17 MG_ZOMBIE / x17 MG_WRAITH
 	.@label$ = instance_npcname("#ghmemorialmob01") + "::OnMyMobDead";
-	areamonster 'map_name$[0],76,99,87,10,"Grand Chamberlain in pain",2466,14,.@label$;
-	areamonster 'map_name$[0],67,39,12, 6,"Corrupted Monk",2465,17,.@label$;
-	areamonster 'map_name$[0],67,39,12, 6,"Grand Chamberlain in pain",2466,3,.@label$;
-	areamonster 'map_name$[0],32,75,51,58,"Corrupted Steward",2464,5,.@label$;
-	areamonster 'map_name$[0],45,84,6,137,"Corrupted Steward",2464,12,.@label$;
+	areamonster 'map_name$[0],76,99,87,10,"痛苦的侍从长",2466,14,.@label$;
+	areamonster 'map_name$[0],67,39,12, 6,"堕落的修道士",2465,17,.@label$;
+	areamonster 'map_name$[0],67,39,12, 6,"痛苦的侍从长",2466,3,.@label$;
+	areamonster 'map_name$[0],32,75,51,58,"腐败的管家",2464,5,.@label$;
+	areamonster 'map_name$[0],45,84,6,137,"腐败的管家",2464,12,.@label$;
 	end;
 OnMyMobDead:
 	.@label$ = instance_npcname("#ghmemorialmob01") + "::OnMyMobDead";
 	.@mob_dead_num = 51 - mobcount('map_name$[0],.@label$);
 	if (.@mob_dead_num > 35) {
-		mapannounce 'map_name$[0], "Himelmez's curse is getting weaker. Find any survivors!", bc_map,0xFFFFFF;
+		mapannounce 'map_name$[0], "希梅尔梅兹的诅咒减弱了！请队长到西南角（17,51）与幸存的侍童多蒙交谈。", bc_map,0xFFFFFF;
 		killmonster 'map_name$[0], .@label$;
 		enablenpc instance_npcname("Altar boy Domun#1");
 		disablenpc instance_npcname("#ghmemorialmob01");
@@ -856,46 +858,46 @@ OnMyMobDead:
 
 1@gl_k,17,51,3	script	Altar boy Domun#1	4_M_KID1,{
 	if (is_party_leader() == false || 'step != 2) {
-		mes "[Altar boy Domun]";
-		mes "Save me, save me, please...";
+		mes "[侍童多蒙]";
+		mes "救救我……求你，快叫你们队长来！";
 		close;
 	}
 	.@account_id = getcharid(3);
 	.@player_name$ = strcharinfo(0);
-	mes "[Altar boy Domun]";
-	mes "Save me! Save me!!!";
-	npctalk "Save me! Save me!!!";
+	mes "[侍童多蒙]";
+	mes "救命！救命啊！";
+	npctalk "救命！救命啊！";
 	next;
-	select("Hold on! Are you the only survivor?");
+	select("撑住！只有你活下来了吗？");
 	mes "[" + .@player_name$ + "]";
-	mes "Hold on! Are you the only survivor?";
-	unittalk .@account_id, .@player_name$ + " : Hold on! Are you the only survivor?";
+	mes "撑住！这里就剩你一个活人了吗？";
+	unittalk .@account_id, .@player_name$ + "：撑住！这里就剩你一个活人了吗？";
 	next;
-	mes "[Altar boy Domun]";
-	mes "Chamberlains... monks... They all turned into monsters. I couldn't do anything.";
-	npctalk "Altar boy Domun: Chamberlains... monks... They all turned into monsters. I couldn't do anything.";
+	mes "[侍童多蒙]";
+	mes "侍从们……修士们……全都变成了魔物。我什么也做不了。";
+	npctalk "侍童多蒙：侍从们……修士们……全都变成了魔物。我什么也做不了。";
 	next;
-	mes "[Altar boy Domun]";
-	mes "All I could do was... Just hide in here... Nothing, nothing I could do...";
-	npctalk "Altar boy Domun: All I could do was... Just hide in here... Nothing, nothing I could do...";
+	mes "[侍童多蒙]";
+	mes "我只能……只能躲在这里……别的什么都做不了……";
+	npctalk "侍童多蒙：我只能……只能躲在这里……别的什么都做不了……";
 	next;
-	select("Pull it together!");
+	select("振作一点！");
 	mes "[" + .@player_name$ + "]";
-	mes "Wake up kid! Go east and find the middle passage to the outside! It is safe there!";
-	unittalk .@account_id, .@player_name$ + " : Wake up kid! Go east and find the middle passage to the outside! It is safe there!";
+	mes "孩子，振作起来！往东走，找到中央通道，从那里就能安全出去了！";
+	unittalk .@account_id, .@player_name$ + "：孩子，振作起来！往东走，找到中央通道，从那里就能安全出去了！";
 	next;
-	mes "[Altar boy Domun]";
-	mes "To the east passage? Alone? How?";
-	npctalk "Altar boy Domun: To the east passage? Alone? How?";
+	mes "[侍童多蒙]";
+	mes "往东边的通道走？我一个人？我怎么过得去呀？";
+	npctalk "侍童多蒙：往东边的通道走？我一个人？我怎么过得去呀？";
 	next;
-	select("I will give you a weapon.");
+	select("我给你一件武器。");
 	mes "[" + .@player_name$ + "]";
-	mes "Here's a weapon. Just close your eye and swing for those monsters.";
-	unittalk .@account_id, .@player_name$ + " : Here's a weapon. Just close your eye and swing for those monsters.";
+	mes "拿着这件武器。碰上魔物，闭上眼睛使劲挥就是了。";
+	unittalk .@account_id, .@player_name$ + "：拿着这件武器。碰上魔物，闭上眼睛使劲挥就是了。";
 	next;
-	mes "[Altar boy Domun]";
-	mes "Ok, I... I'll try.";
-	npctalk "Altar boy Domun: Ok, I... I'll try.";
+	mes "[侍童多蒙]";
+	mes "好，我……我试试。";
+	npctalk "侍童多蒙：好，我……我试试。";
 	if ('step == 2) {
 		'step = 3;
 		disablenpc instance_npcname("Altar boy Domun#1");
@@ -914,20 +916,20 @@ OnStart:
 	enablenpc instance_npcname("#3Control2");
 	for ( .@i = 1; .@i <= 26; .@i++ )
 		enablenpc instance_npcname("A dead man#" + .@i);
-	mapannounce 'map_name$[0], "A portal has opened to the east.", bc_map,0xFFFF00;
+	mapannounce 'map_name$[0], "东侧通道（202,79）已开启。返回中央走廊，去东区消灭魔物。小心，别靠近尸体！", bc_map,0xFFFF00;
 
 	// note: x34 MG_ZOMBIE / x35 MG_GHOUL
 	.@label$ = instance_npcname("#ghmemorialmob02") + "::OnMyMobDead";
-	areamonster 'map_name$[0],236,12,288,52,"Outraged Refiner",2466,18,.@label$;// MG_GHOUL
-	areamonster 'map_name$[0],236,12,288,52,"Decomposed Blacksmith",2464,17,.@label$;// MG_ZOMBIE
-	areamonster 'map_name$[0],242,71,286,145,"Outraged Refiner",2466,17,.@label$;
-	areamonster 'map_name$[0],242,71,286,145,"Decomposed Blacksmith",2464,17,.@label$;
+	areamonster 'map_name$[0],236,12,288,52,"暴怒的精炼师",2466,18,.@label$;// MG_GHOUL
+	areamonster 'map_name$[0],236,12,288,52,"腐烂的铁匠",2464,17,.@label$;// MG_ZOMBIE
+	areamonster 'map_name$[0],242,71,286,145,"暴怒的精炼师",2466,17,.@label$;
+	areamonster 'map_name$[0],242,71,286,145,"腐烂的铁匠",2464,17,.@label$;
 	end;
 OnMyMobDead:
 	.@label$ = instance_npcname("#ghmemorialmob02") + "::OnMyMobDead";
 	.@mob_dead_num = 69 - mobcount('map_name$[0],.@label$);
 	if (.@mob_dead_num > 56) {
-		mapannounce 'map_name$[0], "Himelmez's curse is getting weaker. Find any survivors!", bc_map,0xFFFFFF;
+		mapannounce 'map_name$[0], "希梅尔梅兹的诅咒减弱了！请队长到东侧（291,145）与幸存的霍尔格伦交谈。", bc_map,0xFFFFFF;
 		killmonster 'map_name$[0],.@label$;
 		enablenpc instance_npcname("Holgren the Destroyer#1");
 		disablenpc instance_npcname("#ghmemorialmob02");
@@ -937,43 +939,43 @@ OnMyMobDead:
 
 1@gl_k,291,145,3	script	Holgren the Destroyer#1	4_F_JOB_BLACKSMITH,{
 	if (is_party_leader() == false || 'step != 3) {
-		mes "[Holgren the Destroyer]";
-		mes "You human?";
+		mes "[破坏者霍尔格伦]";
+		mes "你是人类？叫你们队长来跟我说话。";
 		close;
 	}
 	.@account_id = getcharid(3);
 	.@player_name$ = strcharinfo(0);
-	mes "[Holgren the Destroyer]";
-	mes "Die!! You shall die!!!";
-	npctalk "Holgren the Destroyer: Die!! You shall die!!!";
+	mes "[破坏者霍尔格伦]";
+	mes "去死！给我去死！";
+	npctalk "破坏者霍尔格伦：去死！给我去死！";
 	specialeffect EF_CRASHEARTH;
 	next;
-	select("Relax! I'm not a monster!");
+	select("冷静点！我不是魔物！");
 	mes "[" + .@player_name$ + "]";
-	mes "Relax! I am Human. Are you alone? Is anyone else here?";
-	unittalk .@account_id, .@player_name$ + " : Relax! I am Human. Are you alone? Is anyone else here?";
+	mes "别动手！我是人类。就你一个人吗？这里还有别人吗？";
+	unittalk .@account_id, .@player_name$ + "：别动手！我是人类。就你一个人吗？这里还有别人吗？";
 	next;
-	mes "[Holgren the Destroyer]";
-	mes "It's only me.";
-	npctalk "Holgren the Destroyer: It's only me.";
+	mes "[破坏者霍尔格伦]";
+	mes "只剩我了。";
+	npctalk "破坏者霍尔格伦：只剩我了。";
 	next;
-	select("It's dangerous here...");
+	select("这里很危险……");
 	mes "[" + .@player_name$ + "]";
-	mes "It's dangerous here. You know the way to the middle passage? Can you move?";
-	unittalk .@account_id, .@player_name$ + " : It's dangerous here. You know the way to the middle passage? Can you move?";
+	mes "这里很危险。你知道怎么去中央通道吗？还能走吗？";
+	unittalk .@account_id, .@player_name$ + "：这里很危险。你知道怎么去中央通道吗？还能走吗？";
 	next;
-	mes "[Holgren the Destroyer]";
-	mes "Yes, I can move. I need to get out of here.";
-	npctalk "Holgren the Destroyer: Yes, I can move. I need to get out of here.";
+	mes "[破坏者霍尔格伦]";
+	mes "能，我走得动。我得赶紧离开这儿。";
+	npctalk "破坏者霍尔格伦：能，我走得动。我得赶紧离开这儿。";
 	next;
-	select("Be safe...");
+	select("路上小心……");
 	mes "[" + .@player_name$ + "]";
-	mes "Sorry, I can't go with you.";
-	unittalk .@account_id, .@player_name$ + " : Sorry, I can't go with you.";
+	mes "抱歉，我没法陪你一起走。";
+	unittalk .@account_id, .@player_name$ + "：抱歉，我没法陪你一起走。";
 	next;
-	mes "[Holgren the Destroyer]";
-	mes "It's ok. You've already done enough. I can help myself. Good luck to you too.";
-	npctalk "Holgren the Destroyer: It's ok. You've already done enough. I can help myself. Good luck to you too.";
+	mes "[破坏者霍尔格伦]";
+	mes "没事，你已经帮了我大忙。剩下的我能应付。也祝你好运！";
+	npctalk "破坏者霍尔格伦：没事，你已经帮了我大忙。剩下的我能应付。也祝你好运！";
 	if ('step == 3) {
 		'step = 4;
 		disablenpc instance_npcname("Holgren the Destroyer#1");
@@ -995,7 +997,7 @@ OnTouch_:
 	else .@mobs = 7;
 	getmapxy .@map$,.@x,.@y, BL_NPC;
 	specialeffect EF_VENOMDUST;
-	monster .@map$,.@x,.@y,"Maggot",2467,.@mobs;
+	monster .@map$,.@x,.@y,"蛆虫",2467,.@mobs;
 	disablenpc();
 	end;
 }
@@ -1033,16 +1035,16 @@ OnEnable:
 	enablenpc instance_npcname("#ghmemorialmob03");
 	enablenpc instance_npcname("#4Control");
 	enablenpc instance_npcname("#4Control2");
-	mapannounce 'map_name$[0], "A portal has appeared to the northwest.", bc_map,0xFFFF00;
+	mapannounce 'map_name$[0], "西北方向出现了传送门（227,216）。穿过传送门，继续消灭北区的魔物。", bc_map,0xFFFF00;
 
 	// note: x50 MG_RAYDRIC / x50 MG_RAYDRIC_ARCHER
 	.@label$ = instance_npcname("#ghmemorialmob03") + "::OnMyMobDead";
-	areamonster 'map_name$[0],16,186,43,280,"Outraged Archer",2469,25,.@label$;
-	areamonster 'map_name$[0],44,191,89,225,"Hungry Palace Guard",2468,25,.@label$;
-	areamonster 'map_name$[0],115,215,188,273,"Corrupted Palace Guard",2468,20,.@label$;
-	areamonster 'map_name$[0],108,232,193,281,"Corrupted Palace Guard",2468,5,.@label$;
-	areamonster 'map_name$[0],158,236,230,250,"Wandering Archer",2469,12,.@label$;
-	areamonster 'map_name$[0],65,231,155,256,"Wandering Archer",2469,13,.@label$;
+	areamonster 'map_name$[0],16,186,43,280,"暴怒的弓箭手",2469,25,.@label$;
+	areamonster 'map_name$[0],44,191,89,225,"饥饿的近卫兵",2468,25,.@label$;
+	areamonster 'map_name$[0],115,215,188,273,"腐败的近卫兵",2468,20,.@label$;
+	areamonster 'map_name$[0],108,232,193,281,"腐败的近卫兵",2468,5,.@label$;
+	areamonster 'map_name$[0],158,236,230,250,"徘徊的弓箭手",2469,12,.@label$;
+	areamonster 'map_name$[0],65,231,155,256,"徘徊的弓箭手",2469,13,.@label$;
 	end;
 OnMyMobDead:
 	.@label$ = instance_npcname("#ghmemorialmob03") + "::OnMyMobDead";
@@ -1054,12 +1056,12 @@ OnMyMobDead:
 		enablenpc instance_npcname("Varmundt#2");
 		enablenpc instance_npcname("Heinrich#4");
 		disablenpc instance_npcname("#ghmemorialmob03");
-		mapannounce 'map_name$[0], "Himelmez: Not bad. Thought you would be dead by now by my creatures~", bc_map,0xFFFFFF;
+		mapannounce 'map_name$[0], "希梅尔梅兹：有点本事嘛。我还以为你们早就死在我那些宝贝手里了呢。", bc_map,0xFFFFFF;
 		initnpctimer;
 	}
 	end;
 OnTimer5000:
-	mapannounce 'map_name$[0], "Himelmez: I'll wait for you at the north of the castle. I want to see how lucky you are.", bc_map,0xFFFFFF;
+	mapannounce 'map_name$[0], "希梅尔梅兹：我就在城堡北边（150,257）等你们。走近些，让我看看你们还能走多远。", bc_map,0xFFFFFF;
 	stopnpctimer;
 	end;
 }
@@ -1067,8 +1069,8 @@ OnTimer5000:
 // 1st MVP
 //============================================================
 1@gl_k,144,258,6	script	Heinrich#4	4_M_HEINRICH,{
-	mes "[Heinrich]";
-	mes "Himelmez... I will never forget what you've done to my men.";
+	mes "[海因里希]";
+	mes "希梅尔梅兹……你对我的部下做过的事，我绝不会忘。";
 	cutin "gl_heinrich1",2;
 	close3;
 }
@@ -1077,14 +1079,14 @@ OnTimer5000:
 	if ('step < 6)
 		end;
 	if (checkweight(6607,1, 6608,1) == 0) {
-		mes "^ff0000It seems like you have too many types or weights of items. Please organize your inventory.^000000";
+		mes "^ff0000背包种类或负重不足，请先整理背包。^000000";
 		close;
 	}
 	cutin "gl_barmund1",2;
-	mes "[Varmundt]";
+	mes "[巴尔蒙德]";
 	if (checkquest(12318,HUNTING) != 2) {
-		mes "I guess this is it. Is it impossible to stop the time traveler's will?!";
-		mes "A portal seems to have appeared to the north.";
+		mes "到此为止了吗？难道谁也无法阻止那位时空旅人？";
+		mes "北边似乎出现了一道传送门。";
 		close3;
 	}
 	erasequest 12318;
@@ -1095,7 +1097,7 @@ OnTimer5000:
 		completequest 12320;
 		getexp 250000,250000;
 	}
-	mes "This item has an extraordinary aura with it. Can be very useful for someone special.";
+	mes "这件物品有一种非凡的气息。收下奖励，去二层继续狩猎吧。";
 	getitem 6607,1;// Temporal_Crystal
 	getitem 6608,1;// Coagulated_Spell
 	close3;
@@ -1103,8 +1105,8 @@ OnTimer5000:
 
 1@gl_k,150,257,3	script	Himelmez#2	4_F_HIMEL,{
 	cutin "gl_himel2",2;
-	mes "[Himelmez]";
-	mes "Don't look at me nervous like that. It will be over soon...";
+	mes "[希梅尔梅兹]";
+	mes "别这么紧张地盯着我，很快就结束了……";
 	close3;
 }
 
@@ -1130,43 +1132,43 @@ OnStart:
 	'npc_heinrich4$ = instance_npcname("Heinrich#4");
 	end;
 OnTimer3000:
-	npctalk "Himelmez: Guess you are either lucky or powerful to make it this far.", 'npc_himelmez2$;
+	npctalk "希梅尔梅兹：能走到这里，你们不是运气好，就是有点实力。", 'npc_himelmez2$;
 	end;
 OnTimer6000:
-	npctalk "Himelmez: But it doesn't matter.", 'npc_himelmez2$;
+	npctalk "希梅尔梅兹：不过，都无所谓了。", 'npc_himelmez2$;
 	end;
 OnTimer9000:
-	npctalk "Himelmez: You will all die here.", 'npc_himelmez2$;
+	npctalk "希梅尔梅兹：你们全都会死在这里。", 'npc_himelmez2$;
 	end;
 OnTimer12000:
-	npctalk "Heinrich: Himelmez! We will not let you get away from us!", 'npc_heinrich4$;
+	npctalk "海因里希：希梅尔梅兹！这次休想从我们眼皮底下溜走！", 'npc_heinrich4$;
 	end;
 OnTimer15000:
-	npctalk "Himelmez: Ha ha ha, worry about yourself. You think I am alone here?", 'npc_himelmez2$;
+	npctalk "希梅尔梅兹：哈哈哈，还是担心一下自己吧。你以为我是一个人来的？", 'npc_himelmez2$;
 	end;
 OnTimer18000:
-	npctalk "Varmundt: Sir Heinrich! I sense something strange and strong coming!", instance_npcname("Varmundt#2");
+	npctalk "巴尔蒙德：团长！有股异常强大的气息正在逼近！", instance_npcname("Varmundt#2");
 	end;
 OnTimer21000:
-	npctalk "Heinrich: What... These are!", 'npc_heinrich4$;
+	npctalk "海因里希：什么……这是什么东西？！", 'npc_heinrich4$;
 	end;
 OnTimer24000:
-	npctalk "Himelmez: I will go on my way while my new toy entertains you.", 'npc_himelmez2$;
+	npctalk "希梅尔梅兹：我先走一步。你们就陪我的新玩具玩玩吧。", 'npc_himelmez2$;
 	end;
 OnTimer27000:
-	npctalk "Himelmez: Fare well~, hope to see you again sometime, Heinrich.", 'npc_himelmez2$;
+	npctalk "希梅尔梅兹：再见啦，海因里希。但愿我们还有机会见面。", 'npc_himelmez2$;
 	end;
 OnTimer28000:
 	disablenpc 'npc_himelmez2$;
 	end;
 OnTimer31000:
-	npctalk "Heinrich: Sir Varmundt! Help those adventurers. I will go after Himelmez!", 'npc_heinrich4$;
+	npctalk "海因里希：巴尔蒙德，拜托你帮帮这些冒险者！我去追希梅尔梅兹！", 'npc_heinrich4$;
 	end;
 OnTimer32000:
 	disablenpc 'npc_heinrich4$;
 	end;
 OnTimer35000:
-	mapannounce 'map_name$[0], "An echoing comes from deep inside of the knight's shrine.", bc_map,0xFFFFFF;
+	mapannounce 'map_name$[0], "骑士圣殿深处传来一阵回响。准备迎战堕落之魂！", bc_map,0xFFFFFF;
 	end;
 OnTimer38000:
 	donpcevent instance_npcname("#ghmemorialmob04") + "::OnStart";
@@ -1181,19 +1183,19 @@ OnStart:
 	initnpctimer;
 	'npc_himelmez2$ = instance_npcname("Himelmez#2");
 	'npc_heinrich4$ = instance_npcname("Heinrich#4");
-	npctalk "Himelmez: Guess you are either lucky or powerful to make it this far.", 'npc_himelmez2$;
+	npctalk "希梅尔梅兹：能走到这里，你们不是运气好，就是有点实力。", 'npc_himelmez2$;
 	end;
 OnTimer3500:
 	disablenpc 'npc_himelmez2$;
 	end;
 OnTimer4500:
-	npctalk "Heinrich: Sir Varmundt! Help those adventurers. I will go after Himelmez!", 'npc_heinrich4$;
+	npctalk "海因里希：巴尔蒙德，拜托你帮帮这些冒险者！我去追希梅尔梅兹！", 'npc_heinrich4$;
 	end;
 OnTimer6500:
 	disablenpc 'npc_heinrich4$;
 	end;
 OnTimer9500:
-	mapannounce 'map_name$[0], "An echoing comes from deep inside of the knight's shrine.", bc_map,0xFFFFFF;
+	mapannounce 'map_name$[0], "骑士圣殿深处传来一阵回响。准备迎战堕落之魂！", bc_map,0xFFFFFF;
 	end;
 OnTimer14500:
 	stopnpctimer;
@@ -1206,13 +1208,13 @@ OnTimer14500:
 	end;
 OnStart:
 	enablenpc instance_npcname("#ghmemorialmob04");
-	monster 'map_name$[0],150,259,"Corrupted Soul",2475,1, instance_npcname("#ghmemorialmob04") + "::OnMyMobDead";// MG_CORRUPTION_ROOT
-	unittalk $@mobid[0],"Grrrrrrhh~~~";
+	monster 'map_name$[0],150,259,"堕落之魂",2475,1, instance_npcname("#ghmemorialmob04") + "::OnMyMobDead";// MG_CORRUPTION_ROOT
+	unittalk $@mobid[0],"吼……嗷！";
 	end;
 OnMyMobDead:
 	if (mobcount('map_name$[0], instance_npcname("#ghmemorialmob04") + "::OnMyMobDead") < 1) {
-		mapannounce 'map_name$[0], "Opening 2nd floor entrance towards 12 O'clock direction.", bc_map,0xFFFF00;
-		npctalk "Varmundt: I collected some items dropped from its body. You can take it from me.", instance_npcname("Varmundt#2");
+		mapannounce 'map_name$[0], "正北方的二层入口（150,284）已开启。请先找巴尔蒙德（156,258）领取一层奖励。", bc_map,0xFFFF00;
+		npctalk "巴尔蒙德：我捡了些它掉下的东西，来找我领吧！上楼后沿中央走廊往北走，到（150,66）会合。", instance_npcname("Varmundt#2");
 
 		enablenpc instance_npcname("#2F Entrance");
 		enablenpc instance_npcname("#1 Control");
@@ -1230,7 +1232,7 @@ OnMyMobDead:
 	end;
 OnTouch:
 	if (checkquest(12318,HUNTING) == 2) {
-		mes "^0000ffIt seems that you did not receive a reward for clearing the first floor. Talk to Varmundt and receive your reward.^000000";
+		mes "^0000ff你还没领一层奖励。请先找巴尔蒙德（156,258）领奖，再去二层。^000000";
 		close2;
 		warp 'map_name$[0],156,256;
 		end;
@@ -1242,15 +1244,15 @@ OnTouch:
 // Floor 2
 //============================================================
 2@gl_k,148,67,1	script	Heinrich#21	4_M_HEINRICH,{
-	mes "[Heinrich]";
-	mes "Himelmez's closed space covers everywhere...";
+	mes "[海因里希]";
+	mes "希梅尔梅兹的结界把这里封得严严实实……";
 	cutin "gl_heinrich1",2;
 	close3;
 }
 
 2@gl_k,151,71,7	script	Varmundt#21	4_M_BARMUND,{
-	mes "[Varmundt]";
-	mes "How many times have I done this job? In my dream, I did it over and over again...";
+	mes "[巴尔蒙德]";
+	mes "我究竟做过多少次这样的事了？在梦里，我一遍又一遍地做着同样的事……";
 	cutin "gl_barmund2",2;
 	close3;
 }
@@ -1284,74 +1286,74 @@ OnStart:
 	'npc_varmundt$ = instance_npcname("Varmundt#21");
 	end;
 OnTimer3000:
-	npctalk "Heinrich: This structure was not in the castle before!", 'npc_heinrich$;
+	npctalk "海因里希：城堡里原本没有这道墙！", 'npc_heinrich$;
 	end;
 OnTimer6000:
-	npctalk "Varmundt: This is Himelmez's closed space. We blocked each area and aisle.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：这是希梅尔梅兹布下的结界。各个区域和走廊都被隔断了。", 'npc_varmundt$;
 	end;
 OnTimer9000:
-	npctalk "Heinrich: We tried to break it down but it's really strong.", 'npc_heinrich$;
+	npctalk "海因里希：我们试过强行突破，可这结界实在太牢固了。", 'npc_heinrich$;
 	end;
 OnTimer12000:
-	npctalk "Varmundt: Step back. Let me try to dispel the magic.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：退后，让我试试能不能解除魔法。", 'npc_varmundt$;
 	end;
 OnTimer15000:
 	specialeffect EF_LORD,AREA, instance_npcname("#Servanton_effect");
 	disablenpc instance_npcname("#Servanton_effect");
 	end;
 OnTimer18000:
-	npctalk "Varmundt: I think that part of closed space is broken down.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：看来结界已经裂开了一道口子。", 'npc_varmundt$;
 	end;
 OnTimer21000:
-	npctalk "Varmundt: I have never seen this closed space.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：这种结界，我还是头一回见。", 'npc_varmundt$;
 	end;
 OnTimer24000:
-	npctalk "Varmundt: Himelmez hides stone chains in undead people's body.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：希梅尔梅兹在亡灵体内藏了石链。", 'npc_varmundt$;
 	end;
 OnTimer27000:
-	npctalk "Varmundt: Maybe this closed space is maintained with these stone chains.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：维持结界的，恐怕就是这些石链。", 'npc_varmundt$;
 	end;
 OnTimer30000:
-	npctalk "Varmundt: If you want to break it, you have to kill one of those who have a stone chain.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：要破除结界，得先消灭体内藏着石链的亡灵。", 'npc_varmundt$;
 	end;
 OnTimer33000:
-	npctalk "Varmundt: But we can't recognize who has a stone chain so we have to purify everything.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：可我们分辨不出石链藏在谁身上，只能逐个净化了。", 'npc_varmundt$;
 	end;
 OnTimer36000:
-	npctalk "Heinrich: It is inexcusable behavior.", 'npc_heinrich$;
+	npctalk "海因里希：这种事……叫我怎么下得了手？", 'npc_heinrich$;
 	end;
 OnTimer39000:
-	npctalk "Heinrich: I already exterminated all my soldiers and maybe more...", 'npc_heinrich$;
+	npctalk "海因里希：我已经亲手杀了那么多部下，难道还要……", 'npc_heinrich$;
 	end;
 OnTimer42000:
-	npctalk "Varmundt: Commander...", 'npc_varmundt$;
+	npctalk "巴尔蒙德：团长……", 'npc_varmundt$;
 	end;
 OnTimer45000:
-	npctalk "Varmundt: Commander! You need to be strong.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：团长！你得振作起来！", 'npc_varmundt$;
 	end;
 OnTimer48000:
-	npctalk "Varmundt: Our enemy is not human.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：我们面对的已经不是人类了。", 'npc_varmundt$;
 	end;
 OnTimer51000:
-	npctalk "Varmundt: Even though you deny it, they'll never turn back to human.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：再怎么不愿承认，他们也变不回人类了。", 'npc_varmundt$;
 	end;
 OnTimer54000:
-	npctalk "Heinrich: ...", 'npc_heinrich$;
+	npctalk "海因里希：……", 'npc_heinrich$;
 	end;
 OnTimer57000:
-	npctalk "Varmundt: Well, let's go then.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：好了，我们走吧。", 'npc_varmundt$;
 	end;
 OnTimer60000:
-	npctalk "Varmundt: And you guys, just take a break and follow us.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：各位冒险者，稍作休整就跟上来吧。", 'npc_varmundt$;
 	end;
 OnTimer63000:
-	npctalk "Varmundt: It could be hard fighting so stay strong.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：接下来会是一场苦战，千万要撑住。", 'npc_varmundt$;
 	end;
 OnTimer66000:
-	npctalk "Varmundt: Ok, it's time to begin Heinrich.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：海因里希，该动身了。", 'npc_varmundt$;
 	end;
 OnTimer69000:
-	mapannounce 'map_name$[1], "A portal to the west has opened in the central hallway.", bc_map,0xFFFF00;
+	mapannounce 'map_name$[1], "中央走廊的西门（145,123）已开启。到西区各处消灭魔物，直到第一破坏指挥官现身。", bc_map,0xFFFF00;
 	disablenpc 'npc_varmundt$;
 	disablenpc 'npc_heinrich$;
 	stopnpctimer;
@@ -1367,14 +1369,14 @@ OnStart:
 	initnpctimer;
 	'npc_heinrich$ = instance_npcname("Heinrich#21");
 	'npc_varmundt$ = instance_npcname("Varmundt#21");
-	npctalk "Heinrich: This structure was not in the castle before!", 'npc_heinrich$;
+	npctalk "海因里希：城堡里原本没有这道墙！", 'npc_heinrich$;
 	end;
 OnTimer2000:
-	npctalk "Varmundt: Ok, it's time to begin Heinrich.", 'npc_varmundt$;
+	npctalk "巴尔蒙德：海因里希，该动身了。", 'npc_varmundt$;
 	end;
 OnTimer3500:
 	stopnpctimer;
-	mapannounce 'map_name$[1], "A portal to the west has opened in the central hallway.", bc_map,0xFFFF00;
+	mapannounce 'map_name$[1], "中央走廊的西门（145,123）已开启。到西区各处消灭魔物，直到第一破坏指挥官现身。", bc_map,0xFFFF00;
 	disablenpc 'npc_varmundt$;
 	disablenpc 'npc_heinrich$;
 	'npc_varmundt$ = 'npc_heinrich$ = "";
@@ -1398,11 +1400,11 @@ OnTouch_:
 		.@event$ = instance_npcname("#ghmemorialmob06") + "::OnMyMobDead" + .@event_number;	// right side
 	killmonster 'map_name$[1], .@event$;
 	getmapxy .@map$,.@x,.@y, BL_NPC;
-	monster .@map$,.@x,.@y, "Corrupted Palace Guard", 2468,1, .@event$;
-	monster .@map$,.@x,.@y, "Archer of Death", 2469,1, .@event$;
-	monster .@map$,.@x,.@y, "Corrupted Abysmal Knight", 2470,1, .@event$;
-	monster .@map$,.@x,.@y, "Suffered Khalitzburg", 2471,1, .@event$;
-	monster .@map$,.@x,.@y, "Bloody Knight", 2472,1, .@event$;
+	monster .@map$,.@x,.@y, "腐败的近卫兵", 2468,1, .@event$;
+	monster .@map$,.@x,.@y, "死亡弓箭手", 2469,1, .@event$;
+	monster .@map$,.@x,.@y, "堕落的深渊骑士", 2470,1, .@event$;
+	monster .@map$,.@x,.@y, "痛苦的卡利斯格", 2471,1, .@event$;
+	monster .@map$,.@x,.@y, "血腥骑士", 2472,1, .@event$;
 	initnpctimer;
 	end;
 OnTimer30000:
@@ -1452,18 +1454,18 @@ OnMyMobDead7:
 	else
 		.@r = 50;
 	if (rand(.@r) == 0) {
-		mapannounce 'map_name$[1], "Evil Forces are appearing in this area.", bc_map,0xFFFF44,FW_NORMAL,15;
+		mapannounce 'map_name$[1], "西区涌现出一股邪气！第一破坏指挥官已现身，请在西区找到并击败他。", bc_map,0xFFFF44,FW_NORMAL,15;
 		killmonster 'map_name$[1], instance_npcname("#ghmemorialmob05") + "::OnBossDead";
 
 		.@r = rand(4) * 2;
 		setarray .@coord[0], 41,146, 58,44, 122,148, 131,64;
-		monster 'map_name$[1],.@coord[.@r],.@coord[.@r+1], "1st Commander of Destruction",2473,1, instance_npcname("#ghmemorialmob05") + "::OnBossDead";
+		monster 'map_name$[1],.@coord[.@r],.@coord[.@r+1], "第一破坏指挥官",2473,1, instance_npcname("#ghmemorialmob05") + "::OnBossDead";
 	}
 	end;
 
 OnBossDead:
 	disablenpc();
-	mapannounce 'map_name$[1], "A portal has opened to the east in the central hallway.", bc_map,0xFFFF00;
+	mapannounce 'map_name$[1], "中央走廊的东门（154,101）已开启。返回走廊，前往东区消灭魔物，直到第二破坏指挥官现身。", bc_map,0xFFFF00;
 	enablenpc instance_npcname("#23 Control");
 	enablenpc instance_npcname("#23 Control2");
 	donpcevent instance_npcname("#ghmemorialmob06") + "::OnStart";
@@ -1488,50 +1490,50 @@ OnStart:
 
 	// Fix spawn
 	.@label$ = instance_npcname("#ghmemorialmob06") + "::OnMyMobDead";
-	monster 'map_name$[1],252, 75, "Corrupted Palace Guard",2468,1, .@label$;
-	monster 'map_name$[1],253, 76, "Corrupted Palace Guard",2468,1, .@label$;
-	monster 'map_name$[1],247, 77, "Corrupted Palace Guard",2468,1, .@label$;
-	monster 'map_name$[1],248, 80, "Corrupted Palace Guard",2468,1, .@label$;
-	monster 'map_name$[1],236,100, "Corrupted Palace Guard",2468,1, .@label$;
-	monster 'map_name$[1],240,100, "Corrupted Palace Guard",2468,1, .@label$;
-	monster 'map_name$[1],242,100, "Corrupted Palace Guard",2468,1, .@label$;
-	monster 'map_name$[1],244,100, "Corrupted Palace Guard",2468,1, .@label$;
-	monster 'map_name$[1],199,111, "Corrupted Palace Guard",2468,1, .@label$;
-	monster 'map_name$[1],181,107, "Wandering Archer",2469,1, .@label$;
-	monster 'map_name$[1],177,110, "Wandering Archer",2469,1, .@label$;
-	monster 'map_name$[1],236, 27, "Wandering Archer",2469,1, .@label$;
-	monster 'map_name$[1],242, 27, "Wandering Archer",2469,1, .@label$;
-	monster 'map_name$[1],252, 26, "Wandering Archer",2469,1, .@label$;
-	monster 'map_name$[1],172,130, "Wandering Archer",2469,1, .@label$;
-	monster 'map_name$[1],171,127, "Wandering Archer",2469,1, .@label$;
-	monster 'map_name$[1],173,127, "Wandering Archer",2469,1, .@label$;
-	monster 'map_name$[1],177, 69, "Corrupted Abysmal Knight",2470,1, .@label$;
-	monster 'map_name$[1],186, 66, "Corrupted Abysmal Knight",2470,1, .@label$;
-	monster 'map_name$[1],189, 67, "Corrupted Abysmal Knight",2470,1, .@label$;
-	monster 'map_name$[1],190, 68, "Corrupted Abysmal Knight",2470,1, .@label$;
-	monster 'map_name$[1],257,157, "Corrupted Abysmal Knight",2470,1, .@label$;
-	monster 'map_name$[1],246,159, "Corrupted Abysmal Knight",2470,1, .@label$;
-	monster 'map_name$[1],237,158, "Corrupted Abysmal Knight",2470,1, .@label$;
-	monster 'map_name$[1],206,159, "Corrupted Abysmal Knight",2470,1, .@label$;
-	monster 'map_name$[1],172,120, "Corrupted Abysmal Knight",2470,1, .@label$;
-	monster 'map_name$[1],226, 30, "Suffered Khalitzburg",2471,1, .@label$;
-	monster 'map_name$[1],226, 38, "Suffered Khalitzburg",2471,1, .@label$;
-	monster 'map_name$[1],228, 29, "Suffered Khalitzburg",2471,1, .@label$;
-	monster 'map_name$[1],226, 63, "Suffered Khalitzburg",2471,1, .@label$;
-	monster 'map_name$[1],268,137, "Suffered Khalitzburg",2471,1, .@label$;
-	monster 'map_name$[1],263,138, "Suffered Khalitzburg",2471,1, .@label$;
-	monster 'map_name$[1],259,138, "Suffered Khalitzburg",2471,1, .@label$;
-	monster 'map_name$[1],259,138, "Suffered Khalitzburg",2471,1, .@label$;
-	monster 'map_name$[1],187,121, "Suffered Khalitzburg",2471,1, .@label$;
-	monster 'map_name$[1],265, 52, "Bloody Knight",2472,1, .@label$;
-	monster 'map_name$[1],265, 55, "Bloody Knight",2472,1, .@label$; 
-	monster 'map_name$[1],264, 79, "Bloody Knight",2472,1, .@label$; 
-	monster 'map_name$[1],225, 92, "Bloody Knight",2472,1, .@label$; 
-	monster 'map_name$[1],237, 92, "Bloody Knight",2472,1, .@label$; 
-	monster 'map_name$[1],249, 92, "Bloody Knight",2472,1, .@label$; 
-	monster 'map_name$[1],256, 93, "Bloody Knight",2472,1, .@label$; 
-	monster 'map_name$[1],264,100, "Bloody Knight",2472,1, .@label$;
-	monster 'map_name$[1],181,120, "Bloody Knight",2472,1, .@label$;
+	monster 'map_name$[1],252, 75, "腐败的近卫兵",2468,1, .@label$;
+	monster 'map_name$[1],253, 76, "腐败的近卫兵",2468,1, .@label$;
+	monster 'map_name$[1],247, 77, "腐败的近卫兵",2468,1, .@label$;
+	monster 'map_name$[1],248, 80, "腐败的近卫兵",2468,1, .@label$;
+	monster 'map_name$[1],236,100, "腐败的近卫兵",2468,1, .@label$;
+	monster 'map_name$[1],240,100, "腐败的近卫兵",2468,1, .@label$;
+	monster 'map_name$[1],242,100, "腐败的近卫兵",2468,1, .@label$;
+	monster 'map_name$[1],244,100, "腐败的近卫兵",2468,1, .@label$;
+	monster 'map_name$[1],199,111, "腐败的近卫兵",2468,1, .@label$;
+	monster 'map_name$[1],181,107, "徘徊的弓箭手",2469,1, .@label$;
+	monster 'map_name$[1],177,110, "徘徊的弓箭手",2469,1, .@label$;
+	monster 'map_name$[1],236, 27, "徘徊的弓箭手",2469,1, .@label$;
+	monster 'map_name$[1],242, 27, "徘徊的弓箭手",2469,1, .@label$;
+	monster 'map_name$[1],252, 26, "徘徊的弓箭手",2469,1, .@label$;
+	monster 'map_name$[1],172,130, "徘徊的弓箭手",2469,1, .@label$;
+	monster 'map_name$[1],171,127, "徘徊的弓箭手",2469,1, .@label$;
+	monster 'map_name$[1],173,127, "徘徊的弓箭手",2469,1, .@label$;
+	monster 'map_name$[1],177, 69, "堕落的深渊骑士",2470,1, .@label$;
+	monster 'map_name$[1],186, 66, "堕落的深渊骑士",2470,1, .@label$;
+	monster 'map_name$[1],189, 67, "堕落的深渊骑士",2470,1, .@label$;
+	monster 'map_name$[1],190, 68, "堕落的深渊骑士",2470,1, .@label$;
+	monster 'map_name$[1],257,157, "堕落的深渊骑士",2470,1, .@label$;
+	monster 'map_name$[1],246,159, "堕落的深渊骑士",2470,1, .@label$;
+	monster 'map_name$[1],237,158, "堕落的深渊骑士",2470,1, .@label$;
+	monster 'map_name$[1],206,159, "堕落的深渊骑士",2470,1, .@label$;
+	monster 'map_name$[1],172,120, "堕落的深渊骑士",2470,1, .@label$;
+	monster 'map_name$[1],226, 30, "痛苦的卡利斯格",2471,1, .@label$;
+	monster 'map_name$[1],226, 38, "痛苦的卡利斯格",2471,1, .@label$;
+	monster 'map_name$[1],228, 29, "痛苦的卡利斯格",2471,1, .@label$;
+	monster 'map_name$[1],226, 63, "痛苦的卡利斯格",2471,1, .@label$;
+	monster 'map_name$[1],268,137, "痛苦的卡利斯格",2471,1, .@label$;
+	monster 'map_name$[1],263,138, "痛苦的卡利斯格",2471,1, .@label$;
+	monster 'map_name$[1],259,138, "痛苦的卡利斯格",2471,1, .@label$;
+	monster 'map_name$[1],259,138, "痛苦的卡利斯格",2471,1, .@label$;
+	monster 'map_name$[1],187,121, "痛苦的卡利斯格",2471,1, .@label$;
+	monster 'map_name$[1],265, 52, "血腥骑士",2472,1, .@label$;
+	monster 'map_name$[1],265, 55, "血腥骑士",2472,1, .@label$; 
+	monster 'map_name$[1],264, 79, "血腥骑士",2472,1, .@label$; 
+	monster 'map_name$[1],225, 92, "血腥骑士",2472,1, .@label$; 
+	monster 'map_name$[1],237, 92, "血腥骑士",2472,1, .@label$; 
+	monster 'map_name$[1],249, 92, "血腥骑士",2472,1, .@label$; 
+	monster 'map_name$[1],256, 93, "血腥骑士",2472,1, .@label$; 
+	monster 'map_name$[1],264,100, "血腥骑士",2472,1, .@label$;
+	monster 'map_name$[1],181,120, "血腥骑士",2472,1, .@label$;
 	end;
 
 OnMyMobDead:
@@ -1549,18 +1551,18 @@ OnMyMobDead7:
 	else
 		.@r = 50;
 	if (rand(.@r) == 0) {
-		mapannounce 'map_name$[1], "An evil presence has teleported into this area.", bc_map,0xFFFF44,FW_NORMAL,15;
+		mapannounce 'map_name$[1], "东区涌现出一股邪气！第二破坏指挥官已现身，请在东区找到并击败他。", bc_map,0xFFFF44,FW_NORMAL,15;
 		killmonster 'map_name$[1], instance_npcname("#ghmemorialmob06") + "::OnBossDead";
 
 		.@r = rand(4) * 2;
 		setarray .@coord[0], 166,119, 211,45, 227,139, 245,74;
-		monster 'map_name$[1],.@coord[.@r],.@coord[.@r+1], "2nd Commander of Destruction",2474,1, instance_npcname("#ghmemorialmob06") + "::OnBossDead";
+		monster 'map_name$[1],.@coord[.@r],.@coord[.@r+1], "第二破坏指挥官",2474,1, instance_npcname("#ghmemorialmob06") + "::OnBossDead";
 	}
 	end;
 
 OnBossDead:
 	disablenpc();
-	mapannounce 'map_name$[1], "A new portal has appeared at the end of the central corridor.", bc_map,0xFFFF00;
+	mapannounce 'map_name$[1], "中央走廊尽头的北门（150,163）已开启。穿过北门，避开腐尸，靠近希梅尔梅兹（158,252）。", bc_map,0xFFFF00;
 	enablenpc instance_npcname("#24 Control");
 	enablenpc instance_npcname("#24 Control2");
 	enablenpc instance_npcname("#Geron");
@@ -1583,7 +1585,7 @@ OnBossDead:
 		 88,214, 108,214, 128,214, 180,219, 200,219, 220,219, 240,219;
 	.@size = getarraysize(.@coord);
 	for ( .@i = 0; .@i < .@size; .@i += 2 )
-		monster 'map_name$[1], .@coord[.@i], .@coord[.@i+1], "Flame of destruction",2337,1;// HIDDEN_MOB
+		monster 'map_name$[1], .@coord[.@i], .@coord[.@i+1], "破坏之焰",2337,1;// HIDDEN_MOB
 	end;
 }
 
@@ -1595,7 +1597,7 @@ OnTouch_:
 		end;
 	'step = 8;
 	disablenpc instance_npcname("#Geron");
-	mapannounce 'map_name$[1], "???: Do not come here! It's a trap... Kkkkah!!!", bc_map,0xFF7777,FW_NORMAL,15;
+	mapannounce 'map_name$[1], "？？？：别过来！这是陷阱……呃啊！", bc_map,0xFF7777,FW_NORMAL,15;
 	enablenpc instance_npcname("Himelmez#22");
 	enablenpc instance_npcname("Varmundt#23");
 	enablenpc instance_npcname("Heinrich#23");
@@ -1617,7 +1619,7 @@ OnTouch_:
 	killmonster 'map_name$[1], .@event$;
 	getmapxy .@map$,.@x,.@y, BL_NPC;
 	specialeffect EF_VENOMDUST;
-	monster .@map$,.@x,.@y,"Maggot",2467,.@mobs, .@event$;
+	monster .@map$,.@x,.@y,"蛆虫",2467,.@mobs, .@event$;
 	initnpctimer;
 	end;
 OnTimer45000:
@@ -1665,28 +1667,28 @@ OnMobDead:
 // Amdarais Spawn
 2@gl_k,153,250,8	script	Heinrich#23	4_M_HEINRICH,{
 	cutin "gl_heinrich1",2;
-	mes "[Heinrich]";
-	mes "What are you putting on Himelmez!";
+	mes "[海因里希]";
+	mes "希梅尔梅兹，你对他施了什么法术！";
 	close3;
 }
 
 2@gl_k,162,250,1	script	Varmundt#23	4_M_BARMUND,{
-	mes "[Varmundt]";
-	mes "Can't take off this bridle...";
+	mes "[巴尔蒙德]";
+	mes "这道束缚……怎么也解不开……";
 	cutin "gl_barmund2",2;
 	close3;
 }
 
 2@gl_k,158,255,1	script	Gerhalt#23	4_LEVITATEMAN,{
-	mes "[Gerhalt]";
-	mes "Uuuuu... Khhhah! Just run away with the commander.";
+	mes "[格哈特]";
+	mes "呜……啊！快带着团长逃啊！";
 	close;
 }
 
 2@gl_k,158,252,1	script	Himelmez#22	4_F_HIMEL,3,3,{
 	cutin "gl_himel2",2;
-	mes "[Himelmez]";
-	mes "That is amazing ~ you made it all the way here. May I say thank you?";
+	mes "[希梅尔梅兹]";
+	mes "真了不起，居然一路追到了这里。要我说声谢谢吗？";
 	close3;
 OnTouch_:
 	if ('step != 8)
@@ -1711,58 +1713,58 @@ OnStart:
 	'npc_varmundt$ = instance_npcname("Varmundt#23");
 	end;
 OnTimer3000:
-	npctalk "Himelmez: Amazing~ I thought that you were not even close to getting here...", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：真了不起，我还以为你们连这里的边都摸不着呢……", 'npc_himelmez$;
 	end;
 OnTimer6000:
-	npctalk "Gerhalt: Kkkkah! Run away! I can't endure anymore!", 'npc_gerhalt$;
+	npctalk "格哈特：呃啊！快逃！我撑不住了！", 'npc_gerhalt$;
 	end;
 OnTimer9000:
-	npctalk "Heinrich: Gerhalt!", 'npc_heinrich$;
+	npctalk "海因里希：格哈特！", 'npc_heinrich$;
 	end;
 OnTimer15000:
-	npctalk "Heinrich: What are you doing to my soldier Himelmez!", 'npc_heinrich$;
+	npctalk "海因里希：希梅尔梅兹！你对我的部下做了什么？！", 'npc_heinrich$;
 	end;
 OnTimer18000:
-	npctalk "Himelmez: Hoo hoo, I already found a piece of Ymir's heart, Heinrich.", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：呵呵，海因里希，伊米尔之心的碎片已经到手了。", 'npc_himelmez$;
 	end;
 OnTimer21000:
-	npctalk "Himelmez: If he did not bother me it would have been faster.", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：要不是他碍事，我早就拿到了。", 'npc_himelmez$;
 	end;
 OnTimer24000:
-	npctalk "Gerhalt: Commandant... Come on, you need to run away from here... Ugh.", 'npc_gerhalt$;
+	npctalk "格哈特：团长……快走，快离开这里……呃……", 'npc_gerhalt$;
 	end;
 OnTimer27000:
-	npctalk "Himelmez: Really? What makes you think so?", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：哦？为什么要走呢？", 'npc_himelmez$;
 	end;
 OnTimer30000:
-	npctalk "Heinrich: Himelmez! You already made what you wanted so there is no more need for a sacrifice!", 'npc_heinrich$;
+	npctalk "海因里希：希梅尔梅兹！你已经得到了想要的东西，没必要再牺牲谁了！", 'npc_heinrich$;
 	end;
 OnTimer33000:
-	npctalk "Heinrich: Let him go! I don't need to see anyone else suffer!", 'npc_heinrich$;
+	npctalk "海因里希：放了他！我不想再看着任何人受苦了！", 'npc_heinrich$;
 	end;
 OnTimer36000:
-	npctalk "Himelmez: Let him go? I think... No...", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：放了他？让我想想……不行。", 'npc_himelmez$;
 	end;
 OnTimer39000:
-	npctalk "Himelmez: Besides, this is your last surviving soldier, Heinrich.", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：海因里希，他可是你手下最后一个活着的士兵了。", 'npc_himelmez$;
 	end;
 OnTimer42000:
-	npctalk "Himelmez: He made life difficult for me.", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：他着实让我吃了不少苦头。", 'npc_himelmez$;
 	end;
 OnTimer45000:
-	npctalk "Himelmez: He is perfectly fit for my new creation Amdarais.", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：用他来打造我的新作品阿姆达莱斯，真是再合适不过了。", 'npc_himelmez$;
 	end;
 OnTimer48000:
-	npctalk "Heinrich: I'll never forgive you.", 'npc_heinrich$;
+	npctalk "海因里希：我绝不原谅你！", 'npc_heinrich$;
 	end;
 OnTimer51000:
-	npctalk "Himelmez: Uh uh~ I'm so scared.", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：哎呀，我好怕呀。", 'npc_himelmez$;
 	end;
 OnTimer54000:
-	npctalk "Himelmez: Anyway, we will have a chance to see because we need to talk more.", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：不过，我们还有不少话要谈，以后总有机会再见的。", 'npc_himelmez$;
 	end;
 OnTimer57000:
-	npctalk "Himelmez: So long boys.", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：各位，后会有期。", 'npc_himelmez$;
 	end;
 OnTimer60000:
 	specialeffect EF_BARRIER, AREA, 'npc_gerhalt$;
@@ -1771,28 +1773,28 @@ OnTimer63000:
 	disablenpc 'npc_himelmez$;
 	end;
 OnTimer65000:
-	npctalk "Gerhalt: You can make my body but you can't take my soul, Himelmez!", 'npc_gerhalt$;
+	npctalk "格哈特：希梅尔梅兹！你可以扭曲我的身体，却夺不走我的灵魂！", 'npc_gerhalt$;
 	end;
 OnTimer66000:
 	specialeffect EF_CHAINCOMBO, AREA, 'npc_gerhalt$;
 	end;
 OnTimer67000:
-	npctalk "Heinrich: I'll never let you get away Himelmez!!", 'npc_heinrich$;
+	npctalk "海因里希：希梅尔梅兹，我绝不会放过你！", 'npc_heinrich$;
 	specialeffect EF_MAPPILLAR, AREA, 'npc_gerhalt$;
 	end;
 OnTimer70000:
 	specialeffect EF_MAPPILLAR2, AREA, 'npc_gerhalt$;
 	specialeffect EF_MAPPILLAR, AREA, 'npc_gerhalt$;
 	disablenpc 'npc_heinrich$;
-	npctalk "Varmundt: We have no choice. We have to fight against Amdarais!", 'npc_varmundt$;
+	npctalk "巴尔蒙德：别无选择了。我们必须迎战阿姆达莱斯！", 'npc_varmundt$;
 	end;
 OnTimer73000:
-	mapannounce 'map_name$[1], "Gerhalt's body is changing.", bc_map,0xFFFFFF;
+	mapannounce 'map_name$[1], "格哈特的身体正在扭曲变形……", bc_map,0xFFFFFF;
 	end;
 OnTimer76000:
 	specialeffect EF_LORD, AREA, 'npc_gerhalt$;
 	disablenpc 'npc_varmundt$;
-	mapannounce 'map_name$[1], "Varmundt: Let me help this battle with my illusion. Just follow the illusion's orders.", bc_map,0xFFFF00;
+	mapannounce 'map_name$[1], "巴尔蒙德：我会派幻影助战。听到呼唤就靠近幻影！战胜阿姆达莱斯后，去找修根（158,241）领奖。", bc_map,0xFFFF00;
 	end;
 OnTimer80000:
 	disablenpc 'npc_gerhalt$;
@@ -1812,7 +1814,7 @@ OnStart:
 	'npc_heinrich$ = instance_npcname("Heinrich#23");
 	'npc_varmundt$ = instance_npcname("Varmundt#23");
 
-	npctalk "Himelmez: Amazing~ I thought that you were not even close to getting here...", 'npc_himelmez$;
+	npctalk "希梅尔梅兹：真了不起，我还以为你们连这里的边都摸不着呢……", 'npc_himelmez$;
 	end;
 OnTimer1500:
 	specialeffect EF_BARRIER, AREA, 'npc_gerhalt$;
@@ -1830,22 +1832,22 @@ OnTimer7000:
 	specialeffect EF_CHAINCOMBO, AREA, 'npc_gerhalt$;
 	end;
 OnTimer10000:
-	npctalk "Heinrich: I'll never let you get away Himelmez!!", 'npc_heinrich$;
+	npctalk "海因里希：希梅尔梅兹，我绝不会放过你！", 'npc_heinrich$;
 	end;
 OnTimer11000:
 	disablenpc 'npc_heinrich$;
-	npctalk "Varmundt: We have no choice. We have to fight against Amdarais!", 'npc_varmundt$;
+	npctalk "巴尔蒙德：别无选择了。我们必须迎战阿姆达莱斯！", 'npc_varmundt$;
 	end;
 OnTimer14000:
 	specialeffect EF_MAPPILLAR2, AREA, 'npc_gerhalt$;
 	specialeffect EF_MAPPILLAR, AREA, 'npc_gerhalt$;
 	end;
 OnTimer14500:
-	mapannounce 'map_name$[1], "Gerhalt's body is changing.", bc_map,0xFFFFFF;
+	mapannounce 'map_name$[1], "格哈特的身体正在扭曲变形……", bc_map,0xFFFFFF;
 	end;
 OnTimer15500:
 	disablenpc 'npc_varmundt$;
-	mapannounce 'map_name$[1], "Varmundt: Let me help this battle with my illusion. Just follow the illusion's orders.", bc_map,0xFFFF00;
+	mapannounce 'map_name$[1], "巴尔蒙德：我会派幻影助战。听到呼唤就靠近幻影！战胜阿姆达莱斯后，去找修根（158,241）领奖。", bc_map,0xFFFF00;
 	end;
 OnTimer17500:
 	specialeffect EF_LORD, AREA, 'npc_gerhalt$;
@@ -1860,8 +1862,8 @@ OnTimer20500:
 
 2@gl_k,158,252,4	script	Himelmez#23	4_F_HIMEL,{
 	cutin "gl_himel2",2;
-	mes "[Himelmez]";
-	mes "That is amazing ~ you made it all the way here. May I say thank you?";
+	mes "[希梅尔梅兹]";
+	mes "真了不起，居然一路追到了这里。要我说声谢谢吗？";
 	close3;
 }
 
@@ -1869,22 +1871,22 @@ OnTimer20500:
 	end;
 OnStart:
 	enablenpc instance_npcname("#ghmemorialmob07");
-	monster 'map_name$[1],158,255,"Amdarais",2476,1,instance_npcname("#ghmemorialmob07") + "::OnMyMobDead";// MG_AMDARAIS
+	monster 'map_name$[1],158,255,"阿姆达莱斯",2476,1,instance_npcname("#ghmemorialmob07") + "::OnMyMobDead";// MG_AMDARAIS
 	'boss_id = $@mobid[0];
-	unittalk 'boss_id, "Run away... run away from me...";
+	unittalk 'boss_id, "快逃……离我远点……";
 	initnpctimer;
 	end;
 OnTimer5000:
-	unittalk 'boss_id, "I don't want... I don't want to kill anyone. Uhuuuuuh";
+	unittalk 'boss_id, "我不想……我不想杀人啊……呜……";
 	end;
 OnTimer10000:
-	unittalk 'boss_id, "Please kill me! Please!";
+	unittalk 'boss_id, "杀了我吧！求求你们！";
 	end;
 OnTimer16000:
-	unittalk 'boss_id, "Eeeeee...eee...die... die...";
+	unittalk 'boss_id, "呃啊……啊……死吧……去死吧……";
 	end;
 OnTimer22000:
-	unittalk 'boss_id, "Demolition... Death!...";
+	unittalk 'boss_id, "毁灭……死亡……";
 	end;
 OnTimer55000:
 	donpcevent instance_npcname("#ghmemorialmob08") + "::OnStart";// Varmundt buffs and additionnal monsters
@@ -1919,7 +1921,7 @@ OnTimer5000:
 	}
 	getunitdata 'boss_id, .@data;
 	.@percent_hp = (.@data[UMOB_HP] * 100) / .@data[UMOB_MAXHP];
-	mapannounce 'map_name$[1], "Amdarais HP " + .@percent_hp + "% reach!", bc_map,0x70DBDB;
+	mapannounce 'map_name$[1], "阿姆达莱斯的剩余生命值：" + .@percent_hp + "%。", bc_map,0x70DBDB;
 
 	// event type every 10%
 	switch( .@percent_hp / 10 ) {
@@ -1930,38 +1932,38 @@ OnTimer5000:
 		break;
 	case 8:
 		donpcevent instance_npcname("Varmundt's Ghost#Buff3") + "::OnEvent";
-		areamonster 'map_name$[1],140,220,175,255,"Suffered Khalitzburg",2471,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
+		areamonster 'map_name$[1],140,220,175,255,"痛苦的卡利斯格",2471,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
 		break;
 	case 7:
 		donpcevent instance_npcname("Varmundt's Ghost#Buff3") + "::OnEvent";
-		areamonster 'map_name$[1],140,220,175,255,"Abysmal Knight",2470,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
+		areamonster 'map_name$[1],140,220,175,255,"深渊骑士",2470,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
 		break;
 	case 6:
 		donpcevent instance_npcname("Varmundt's Ghost#Buff3") + "::OnEvent";
-		areamonster 'map_name$[1],140,220,175,255,"Bloody Knight",2472,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
+		areamonster 'map_name$[1],140,220,175,255,"血腥骑士",2472,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
 		break;
 	case 5:
 		donpcevent instance_npcname("Varmundt's Ghost#Buff2") + "::OnEvent";
 		break;
 	case 4:
 		donpcevent instance_npcname("Varmundt's Ghost#Buff3") + "::OnEvent";
-		areamonster 'map_name$[1],140,220,175,255,"Wandering Archer",2469,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
+		areamonster 'map_name$[1],140,220,175,255,"徘徊的弓箭手",2469,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
 		break;
 	case 3:
 		donpcevent instance_npcname("Varmundt's Ghost#Buff1") + "::OnEvent";
 		donpcevent instance_npcname("Varmundt's Ghost#Buff3") + "::OnEvent";
-		areamonster 'map_name$[1],140,220,175,255,"Bloody Knight",2472,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
+		areamonster 'map_name$[1],140,220,175,255,"血腥骑士",2472,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
 		break;
 	case 2:
 		donpcevent instance_npcname("Varmundt's Ghost#Buff1") + "::OnEvent";
 		donpcevent instance_npcname("Varmundt's Ghost#Buff3") + "::OnEvent";
-		areamonster 'map_name$[1],140,220,175,255,"Abysmal Knight",2470,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
+		areamonster 'map_name$[1],140,220,175,255,"深渊骑士",2470,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
 		break;
 	case 1:
 	case 0:
 		donpcevent instance_npcname("Varmundt's Ghost#Buff1") + "::OnEvent";
 		donpcevent instance_npcname("Varmundt's Ghost#Buff4") + "::OnEvent";
-		areamonster 'map_name$[1],140,220,175,255,"Wandering Archer",2469,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
+		areamonster 'map_name$[1],140,220,175,255,"徘徊的弓箭手",2469,6, instance_npcname("#ghmemorialmob08") + "::OnMobDead";
 		break;
 	}
 	end;
@@ -1996,13 +1998,13 @@ OnEvent:
 	enablenpc();
 	.@num = atoi( replacestr(strnpcinfo(2), "Buff", "") );
 	if (.@num == 1)
-		npctalk "Varmundt's Ghost: Amdarais may use a strong magic shield! Stay close to me and I'll protect you!";
+		npctalk "巴尔蒙德的幻影：阿姆达莱斯可能会张开强力魔法盾！快靠近我（150,247），我来保护你！";
 	else if (.@num == 2)
-		npctalk "Varmundt's Ghost: Now's a chance to attack! Come closer to me and strike!";
+		npctalk "巴尔蒙德的幻影：进攻的机会来了！快靠近我（165,247），再发起攻击！";
 	else if (.@num == 3)
-		npctalk "Varmundt's Ghost: If you don't want to be attacked by Amdarais' zombie, come to me and get more power!";
+		npctalk "巴尔蒙德的幻影：小心阿姆达莱斯召来的僵尸！快到我身边（150,232）来恢复体力！";
 	else
-		npctalk "Varmundt's Ghost: If you don't want to be attacked by Amdarais's power, come to me and get more power!";
+		npctalk "巴尔蒙德的幻影：阿姆达莱斯要发动猛攻了！快靠近我（165,232），增强防御！";
 	end;
 OnTimer10000:
 	stopnpctimer;
@@ -2019,11 +2021,11 @@ OnTimer10000:
 		end;
 	if (checkquest(12319,HUNTING) == 2) {// note: complete hunting 'Corrupted Soul Hunt' prerequis
 		if (checkweight(6607,5, 6608,5) == 0) {
-			mes "^ff0000It seems like you have too many types or weights of items. Please organize your inventory.^000000";
+			mes "^ff0000背包空间或负重不足。请整理后再来领最终奖励。^000000";
 			close;
 		}
-		mes "[Hugin]";
-		mes "Hm, you are very well. First of all, let me give you some loot from Amdarais.";
+		mes "[修根]";
+		mes "干得好！先收下这份击败阿姆达莱斯的战利品吧。";
 		erasequest 12319;
 		setquest 12322;// Space Distortion
 		if (isbegin_quest(12321) == 0) {
@@ -2037,37 +2039,38 @@ OnTimer10000:
 			getitem 6607,1;// Temporal_Crystal
 			getitem 6608,1;// Coagulated_Spell
 		}
+		if (cz_day_instance) callfunc "F_CzDayClear", 4;
 		next;
-		mes "[Hugin]";
-		mes "Varmundt's time is stopped by me.";
-		mes "And your time will be distorted soon.";
+		mes "[修根]";
+		mes "我已让巴尔蒙德的时间停了下来。";
+		mes "你的时间也即将扭曲。";
 		specialeffect2 EF_BLIND;
 		soundeffect "_blind.wav",0;
 		next;
-		mes "[Hugin]";
-		mes "Maybe this poor time traveler will try to stop Glast Heim's tragedy from happening.";
+		mes "[修根]";
+		mes "或许这可怜的时空旅人还想阻止古城的悲剧。";
 		next;
-		mes "[Hugin]";
-		mes "However, we will never overlook his behavior now and forever...";
+		mes "[修根]";
+		mes "然而，无论现在还是将来，我们都不会对他的行为视而不见……";
 		next;
-		mes "[Hugin]";
-		mes "Now let me remove your memory. If you see me again it will be someone new.";
+		mes "[修根]";
+		mes "让我抹去你的记忆。下次相见，你会把我当成陌生人。再和我说话就能离开。";
 		specialeffect2 EF_FREEZE;
 		close2;
 		warp 'map_name$[1],158,244;
 		end;
 	}
-	mes "[Hugin]";
-	mes "Oops. I almost distorted the time gap. Come over here. We need to go out!";
+	mes "[修根]";
+	mes "糟了，差点扭曲了时空裂缝。快来，该出去了！";
 	next;
-	select("You were just with me...");
-	mes "[Hugin]";
-	mes "What did you say just before?";
-	mes "Anyway, that is not important. The gap of time will be closed so we need to get out of here.";
+	select("你刚刚还跟我在一起……");
+	mes "[修根]";
+	mes "你刚才说了什么？";
+	mes "算了，那不重要。裂缝就要关闭了，我们得离开。";
 	next;
-	if (select("Let me look around more:Please let me out") == 1) {
-		mes "[Hugin]";
-		mes "Really? This place will be break down soon. Please look around quickly.";
+	if (select("再看看，暂不离开:请带我离开古城") == 1) {
+		mes "[修根]";
+		mes "这里很快就要崩塌了。快去快回！";
 		close;
 	}
 	close2;
@@ -2081,7 +2084,7 @@ OnTimer10000:
 	if ('step != 9)
 		end;
 	if (isbegin_quest(12322) == 0) {// Space Distortion
-		mes "The crack looks suspicious but nothing more to check.";
+		mes "这道裂缝有些可疑。先去二层找修根（158,241）领取最终奖励，再来查看吧。";
 		close;
 	}
 	specialeffect EF_SPELLBREAKER;
@@ -2153,7 +2156,7 @@ OnTimer10000:
 
 1@gl_k,269,267,3	script	Strange crack#1	CLEAR_NPC,{
 	if (isbegin_quest(12322) == 0) {// Space Distortion
-		mes "The crack looks suspicious but nothing more to check.";
+		mes "这道裂缝有些可疑，眼下还看不出什么。击败阿姆达莱斯、向修根领奖后再来吧。";
 		close;
 	}
 	warp 'map_name$[0],149,198;

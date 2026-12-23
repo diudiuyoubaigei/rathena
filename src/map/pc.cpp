@@ -39,6 +39,7 @@
 #include "chrif.hpp"
 #include "clan.hpp"
 #include "clif.hpp"
+#include "cz_progression.hpp"
 #include "date.hpp" // is_day_of_*()
 #include "duel.hpp"
 #include "elemental.hpp"
@@ -1177,6 +1178,10 @@ TIMER_FUNC(pc_inventory_rental_end){
 		return 0;
 	}
 
+	if (sd->checkpoint.frozen()) {
+		sd->rental_timer = add_timer(gettick()+1000,pc_inventory_rental_end,sd->id,0);
+		return 1;
+	}
 	pc_inventory_rentals(sd);
 	return 1;
 }
@@ -1317,7 +1322,8 @@ bool pc_can_sell_item( const map_session_data* sd, const item* item, enum npc_su
  * Determines if player can give / drop / trade / vend items
  */
 bool pc_can_give_items( const map_session_data* sd ){
-	return (pc_has_permission(sd, PC_PERM_TRADE) || pc_has_permission(sd, PC_PERM_TRADE_UNCONDITIONAL));
+	return !sd->checkpoint.frozen() && sd->checkpoint.initialised() &&
+		(pc_has_permission(sd, PC_PERM_TRADE) || pc_has_permission(sd, PC_PERM_TRADE_UNCONDITIONAL));
 }
 
 /**
@@ -2088,12 +2094,17 @@ bool pc_authok(map_session_data *sd, uint32 login_id2, time_t expiration_time, i
 	/* load user permissions */
 	pc_group_pc_load(sd);
 
-	memcpy(&sd->status, st, sizeof(*st));
-
-	if (st->sex != sd->status.sex) {
+	// Current clients support per-character sex; take it from the character server.
+	if (!sd->checkpoint.session.epoch || st->account_id != sd->status.account_id || st->char_id != sd->status.char_id ||
+		st->inventory_slots != MAX_INVENTORY || (st->sex != SEX_MALE && st->sex != SEX_FEMALE)
+#if PACKETVER < 20141016
+		|| st->sex != sd->status.sex
+#endif
+	) {
 		clif_authfail_fd(sd->fd, 0);
 		return false;
 	}
+	memcpy(&sd->status, st, sizeof(*st));
 
 	//Set the map-server used job id. [Skotlex]
 	uint64 class_ = pc_jobid2mapid(sd->status.class_);
@@ -2379,8 +2390,11 @@ void pc_reg_received(map_session_data *sd)
 		sd->mission_count = static_cast<unsigned char>(pc_readglobalreg(sd, add_str(TKMISSIONCOUNT_VAR)));
 	}
 
-	if (battle_config.feature_banking)
-		sd->bank_vault = static_cast<int32>(pc_readreg2(sd, BANK_VAULT_VAR));
+	if (battle_config.feature_banking && !sd->state.active) {
+		const auto balance = pc_readreg2(sd,BANK_VAULT_VAR);
+		if (balance < 0 || balance > MAX_BANK_ZENY) sd->checkpoint.session.bank_enabled = 0;
+		else sd->bank_vault = static_cast<int32>(balance);
+	}
 
 	if (battle_config.feature_roulette) {
 		sd->roulette_point.bronze = static_cast<int32>(pc_readreg2(sd, ROULETTE_BRONZE_VAR));
@@ -3013,7 +3027,7 @@ uint16 pc_getpercentweight(const map_session_data& sd, uint32 weight)
 {
 	if (weight == 0)
 		weight = sd.weight;
-	return static_cast<uint16>(weight * 100 / std::max<uint32>(sd.max_weight, 1));
+	return static_cast<uint16>(std::min<uint64>(UINT16_MAX, uint64(weight) * 100 / std::max<uint32>(sd.max_weight, 1)));
 }
 
 /*==========================================
@@ -5718,49 +5732,122 @@ int32 pc_modifysellvalue( const map_session_data* sd, int32 orig_value )
 	return val;
 }
 
-/*==========================================
- * Checking if we have enough place on inventory for new item
- * Make sure to take 30k as limit (for client I guess)
- * @param sd
- * @param nameid
- * @param amount
- * @return e_chkitem_result
- *------------------------------------------*/
-char pc_checkadditem( const map_session_data* sd, t_itemid nameid, int32 amount )
+// Row IDs and display/equip state belong to a location, not the item's stack identity.
+bool pc_same_stack(const item& a, const item& b)
 {
-	int32 i;
-	struct item_data* data;
+	return cz_save::same_stack(a,b);
+}
 
-	nullpo_ret(sd);
-
-	if(amount > MAX_AMOUNT)
-		return CHKADDITEM_OVERAMOUNT;
-
-	data = itemdb_search(nameid);
-
-	if(!itemdb_isstackable2(data))
-		return CHKADDITEM_NEW;
-
-	if( data->stack.inventory && amount > data->stack.amount )
-		return CHKADDITEM_OVERAMOUNT;
-
-	if (data->flag.guid)
-		return CHKADDITEM_NEW;
-
-	for(i=0;i<MAX_INVENTORY;i++){
-		// FIXME: This does not consider the checked item's cards, thus could check a wrong slot for stackability.
-		if(sd->inventory.u.items_inventory[i].nameid == nameid){
-			if( amount > MAX_AMOUNT - sd->inventory.u.items_inventory[i].amount || ( data->stack.inventory && amount > data->stack.amount - sd->inventory.u.items_inventory[i].amount ) )
-				return CHKADDITEM_OVERAMOUNT;
-			// If the item is in the inventory already, but the player is not allowed to use that many slots anymore
-			if( i >= sd->status.inventory_slots ){
-				return CHKADDITEM_OVERAMOUNT;
-			}
-			return CHKADDITEM_EXIST;
+// One placement rule for a real add, a single check and an entire purchase/trade.
+e_additem_result pc_inventory_destination(const item* items, uint16 capacity, const item& incoming,
+	int32 amount, item_data* data, int16& slot)
+{
+	slot = -1;
+	if (!data || !incoming.nameid || amount <= 0 || capacity > MAX_INVENTORY)
+		return ADDITEM_INVALID;
+	if (amount > MAX_AMOUNT)
+		return ADDITEM_OVERAMOUNT;
+	if (data->stack.inventory && amount > data->stack.amount)
+		return ADDITEM_STACKLIMIT;
+	const bool stack = itemdb_isstackable2(data) && !incoming.expire_time && !data->flag.guid;
+	for (uint16 i = 0; i < capacity; ++i) {
+		if (!items[i].nameid) {
+			if (slot == -1)
+				slot = i;
+			continue;
 		}
+		if (!stack || !pc_same_stack(items[i], incoming))
+			continue;
+		if (amount > MAX_AMOUNT - items[i].amount ||
+			(data->stack.inventory && amount > data->stack.amount - items[i].amount))
+			return ADDITEM_OVERAMOUNT;
+		slot = i;
+		return ADDITEM_SUCCESS;
 	}
+	return slot == -1 ? ADDITEM_OVERITEM : ADDITEM_SUCCESS;
+}
 
-	return CHKADDITEM_NEW;
+char pc_checkadditem(const map_session_data* sd, const item& incoming, int32 amount)
+{
+	if (!sd)
+		return CHKADDITEM_OVERAMOUNT;
+	int16 slot;
+	const auto result = pc_inventory_destination(sd->inventory.u.items_inventory, sd->status.inventory_slots,
+		incoming, amount, item_db.find(incoming.nameid).get(), slot);
+	// Legacy callers count new slots and reserve them separately, including a full inventory.
+	if (result == ADDITEM_OVERITEM)
+		return CHKADDITEM_NEW;
+	if (result != ADDITEM_SUCCESS)
+		return CHKADDITEM_OVERAMOUNT;
+	return sd->inventory.u.items_inventory[slot].nameid ? CHKADDITEM_EXIST : CHKADDITEM_NEW;
+}
+
+char pc_checkadditem(const map_session_data* sd, t_itemid nameid, int32 amount)
+{
+	item incoming{};
+	incoming.nameid = nameid;
+	incoming.identify = 1;
+	return pc_checkadditem(sd, incoming, amount);
+}
+
+pc_inventory_plan::pc_inventory_plan(const map_session_data& sd)
+	: weight(sd.weight), maximum(sd.max_weight), slots(sd.inventory.u.items_inventory,
+		sd.inventory.u.items_inventory + std::min<uint16>(sd.status.inventory_slots, MAX_INVENTORY)) {}
+
+e_additem_result pc_inventory_plan::add(const item& incoming, int32 amount)
+{
+	auto data = item_db.find(incoming.nameid);
+	int16 slot;
+	auto result = pc_inventory_destination(slots.data(), static_cast<uint16>(slots.size()), incoming, amount, data.get(), slot);
+	if (result != ADDITEM_SUCCESS)
+		return result;
+	const uint64 added = uint64(data->weight) * amount;
+	if (added + weight > maximum)
+		return ADDITEM_OVERWEIGHT;
+	weight += added;
+	if (!slots[slot].nameid) {
+		slots[slot] = incoming;
+		slots[slot].amount = 0;
+		++new_slots;
+	}
+	slots[slot].amount += amount;
+	return ADDITEM_SUCCESS;
+}
+
+bool pc_inventory_plan::remove(int16 index, const item& expected, int32 amount)
+{
+	if (index < 0 || size_t(index) >= slots.size() || amount <= 0 || amount > slots[index].amount ||
+		!pc_same_stack(slots[index], expected))
+		return false;
+	auto data = item_db.find(expected.nameid);
+	if (!data || uint64(data->weight) * amount > weight)
+		return false;
+	weight -= uint64(data->weight) * amount;
+	slots[index].amount -= amount;
+	if (!slots[index].amount)
+		slots[index] = {};
+	return true;
+}
+
+e_additem_result pc_inventory_plan::give(t_itemid nameid, int32 quantity, uint8 bound)
+{
+	auto data = item_db.find(nameid);
+	if (!data || quantity <= 0 || quantity > MAX_AMOUNT)
+		return ADDITEM_INVALID;
+	item incoming{};
+	incoming.nameid = nameid;
+	incoming.identify = 1;
+	incoming.bound = bound;
+	if (itemdb_isstackable2(data.get()) && !data->flag.guid)
+		return add(incoming, quantity);
+	if (quantity > static_cast<int32>(slots.size()))
+		return ADDITEM_OVERITEM;
+	while (quantity-- > 0) {
+		auto result = add(incoming, 1);
+		if (result != ADDITEM_SUCCESS)
+			return result;
+	}
+	return ADDITEM_SUCCESS;
 }
 
 /*==========================================
@@ -5769,14 +5856,13 @@ char pc_checkadditem( const map_session_data* sd, t_itemid nameid, int32 amount 
  * @param sd
  * @return Number of empty slots
  *------------------------------------------*/
-uint8 pc_inventoryblank( const map_session_data* sd )
+uint16 pc_inventoryblank( const map_session_data* sd )
 {
-	uint16 i;
-	uint8 b;
+	uint16 i, b;
 
 	nullpo_ret(sd);
 
-	for(i = 0, b = 0; i < sd->status.inventory_slots; i++){
+	for(i = 0, b = 0; i < sd->status.inventory_slots && i < MAX_INVENTORY; i++){
 		if(sd->inventory.u.items_inventory[i].nameid == 0)
 			b++;
 	}
@@ -5795,6 +5881,7 @@ uint8 pc_inventoryblank( const map_session_data* sd )
 char pc_payzeny(map_session_data *sd, int32 zeny, enum e_log_pick_type type, uint32 log_charid)
 {
 	nullpo_retr(2,sd);
+	if (sd->checkpoint.frozen()) return 1;
 
 	zeny = cap_value(zeny,-MAX_ZENY,MAX_ZENY); //prevent command UB
 	if( zeny < 0 )
@@ -5829,6 +5916,7 @@ char pc_payzeny(map_session_data *sd, int32 zeny, enum e_log_pick_type type, uin
 char pc_getzeny(map_session_data *sd, int32 zeny, enum e_log_pick_type type, uint32 log_charid)
 {
 	nullpo_retr(-1,sd);
+	if (sd->checkpoint.frozen()) return 1;
 
 	zeny = cap_value(zeny,-MAX_ZENY,MAX_ZENY); //prevent command UB
 	if( zeny < 0 )
@@ -5991,61 +6079,29 @@ int16 pc_search_inventory( const map_session_data* sd, t_itemid nameid) {
 enum e_additem_result pc_additem(map_session_data *sd,struct item *item,int32 amount,e_log_pick_type log_type, bool favorite) {
 	struct item_data *id;
 	int16 i;
-	uint32 w;
 
 	nullpo_retr(ADDITEM_INVALID, sd);
 	nullpo_retr(ADDITEM_INVALID, item);
 
-	if( item->nameid == 0 || amount <= 0 )
+	if (sd->checkpoint.frozen() || !(sd->checkpoint.loaded & 1) || item->nameid == 0 || amount <= 0)
 		return ADDITEM_INVALID;
 	if( amount > MAX_AMOUNT )
 		return ADDITEM_OVERAMOUNT;
 
-	id = itemdb_search(item->nameid);
-
-	if( id->stack.inventory && amount > id->stack.amount )
-	{// item stack limitation
-		return ADDITEM_STACKLIMIT;
-	}
-
-	w = id->weight*amount;
-	if(sd->weight + w > sd->max_weight)
+	id = item_db.find(item->nameid).get();
+	auto placement = pc_inventory_destination(sd->inventory.u.items_inventory, sd->status.inventory_slots, *item, amount, id, i);
+	if (placement != ADDITEM_SUCCESS)
+		return placement;
+	const uint64 w = uint64(id->weight) * amount;
+	if (sd->weight + w > sd->max_weight)
 		return ADDITEM_OVERWEIGHT;
 
-	if (id->flag.guid && !item->unique_id)
-		item->unique_id = pc_generate_unique_id(sd);
-
-	// Stackable | Non Rental
-	if( itemdb_isstackable2(id) && item->expire_time == 0 ) {
-		for( i = 0; i < MAX_INVENTORY; i++ ) {
-			if( sd->inventory.u.items_inventory[i].nameid == item->nameid &&
-				sd->inventory.u.items_inventory[i].bound == item->bound &&
-				sd->inventory.u.items_inventory[i].expire_time == 0 &&
-				sd->inventory.u.items_inventory[i].unique_id == item->unique_id &&
-				memcmp(&sd->inventory.u.items_inventory[i].card, &item->card, sizeof(item->card)) == 0 ) {
-				if( amount > MAX_AMOUNT - sd->inventory.u.items_inventory[i].amount || ( id->stack.inventory && amount > id->stack.amount - sd->inventory.u.items_inventory[i].amount ) )
-					return ADDITEM_OVERAMOUNT;
-				// If the item is in the inventory already, but the player is not allowed to use that many slots anymore
-				if( i >= sd->status.inventory_slots ){
-					return ADDITEM_OVERAMOUNT;
-				}
-				sd->inventory.u.items_inventory[i].amount += amount;
-				clif_additem(sd,i,amount,0);
-				break;
-			}
-		}
-	}else{
-		i = MAX_INVENTORY;
- 	}
-
-	if (i >= MAX_INVENTORY) {
-		i = pc_search_inventory(sd,0);
-		if( i < 0 )
-			return ADDITEM_OVERITEM;
-		if( i >= sd->status.inventory_slots ){
-			return ADDITEM_OVERITEM;
-		}
-
+	if (sd->inventory.u.items_inventory[i].nameid) {
+		sd->inventory.u.items_inventory[i].amount += amount;
+		clif_additem(sd, i, amount, 0);
+	} else {
+		if (id->flag.guid && !item->unique_id)
+			item->unique_id = pc_generate_unique_id(sd);
 		memcpy(&sd->inventory.u.items_inventory[i], item, sizeof(sd->inventory.u.items_inventory[0]));
 		// clear equip and equip switch fields first, just in case
 		if( item->equip )
@@ -6104,7 +6160,7 @@ char pc_delitem(map_session_data *sd,int32 n,int32 amount,int32 type, int16 reas
 {
 	nullpo_retr(1, sd);
 
-	if(n < 0 || sd->inventory.u.items_inventory[n].nameid == 0 || amount <= 0 || sd->inventory.u.items_inventory[n].amount<amount || sd->inventory_data[n] == nullptr)
+	if (sd->checkpoint.frozen() || n < 0 || n >= MAX_INVENTORY || sd->inventory.u.items_inventory[n].nameid == 0 || amount <= 0 || sd->inventory.u.items_inventory[n].amount<amount || sd->inventory_data[n] == nullptr)
 		return 1;
 
 	log_pick_pc(sd, log_type, -amount, &sd->inventory.u.items_inventory[n]);
@@ -6138,7 +6194,7 @@ bool pc_dropitem(map_session_data *sd,int32 n,int32 amount)
 {
 	nullpo_retr(1, sd);
 
-	if(n < 0 || n >= MAX_INVENTORY)
+	if(sd->checkpoint.frozen() || !sd->checkpoint.initialised() || n < 0 || n >= MAX_INVENTORY)
 		return false;
 
 	if(amount <= 0)
@@ -6194,6 +6250,7 @@ bool pc_takeitem(map_session_data *sd,flooritem_data *fitem)
 	nullpo_ret(sd);
 	nullpo_ret(fitem);
 
+	if (sd->checkpoint.frozen() || !sd->checkpoint.initialised()) return false;
 	if (!check_distance_bl(fitem, sd, 2) && sd->ud.skill_id!=BS_GREED)
 		return false;	// Distance is too far
 
@@ -6458,7 +6515,7 @@ int32 pc_useitem(map_session_data *sd,int32 n)
 
 	nullpo_ret(sd);
 
-	if (sd->state.mail_writing)
+	if (sd->checkpoint.frozen() || !sd->checkpoint.initialised() || n < 0 || n >= sd->status.inventory_slots || sd->state.mail_writing)
 		return 0;
 
 	if (sd->npc_id) {
@@ -6586,12 +6643,12 @@ int32 pc_useitem(map_session_data *sd,int32 n)
 enum e_additem_result pc_cart_additem(map_session_data *sd,struct item *item,int32 amount,e_log_pick_type log_type)
 {
 	struct item_data *data;
-	int32 i,w;
+	int32 i;
 
 	nullpo_retr(ADDITEM_INVALID, sd);
 	nullpo_retr(ADDITEM_INVALID, item);
 
-	if(item->nameid == 0 || amount <= 0)
+	if (sd->checkpoint.frozen() || sd->checkpoint.cart_reload || !(sd->checkpoint.loaded & 2) || !item->nameid || amount <= 0)
 		return ADDITEM_INVALID;
 
 	if (itemdb_ishatched_egg(item))
@@ -6610,18 +6667,17 @@ enum e_additem_result pc_cart_additem(map_session_data *sd,struct item *item,int
 		return ADDITEM_INVALID;
 	}
 
-	if( (w = data->weight*amount) + sd->cart_weight > sd->cart_weight_max )
+	if (amount > MAX_AMOUNT)
+		return ADDITEM_OVERAMOUNT;
+	const int64 w = int64(data->weight) * amount;
+	if (w + sd->cart_weight > sd->cart_weight_max)
 		return ADDITEM_OVERWEIGHT;
 
 	i = MAX_CART;
 	if( itemdb_isstackable2(data) && !item->expire_time )
 	{
 		for (i = 0; i < MAX_CART; i++) {
-			if (sd->cart.u.items_cart[i].nameid == item->nameid
-				&& sd->cart.u.items_cart[i].bound == item->bound
-				&& sd->cart.u.items_cart[i].unique_id == item->unique_id
-				&& memcmp(sd->cart.u.items_cart[i].card, item->card, sizeof(item->card)) == 0
-				)
+			if (pc_same_stack(sd->cart.u.items_cart[i], *item))
 				break;
 		}
 	}
@@ -6663,7 +6719,7 @@ void pc_cart_delitem(map_session_data *sd,int32 n,int32 amount,int32 type,e_log_
 {
 	nullpo_retv(sd);
 
-	if(sd->cart.u.items_cart[n].nameid == 0 ||
+	if(sd->checkpoint.frozen() || sd->checkpoint.cart_reload || n < 0 || n >= MAX_CART || amount <= 0 || sd->cart.u.items_cart[n].nameid == 0 ||
 		sd->cart.u.items_cart[n].amount < amount)
 		return;
 
@@ -6930,6 +6986,8 @@ bool pc_steal_item(map_session_data *sd,block_list *bl, uint16 skill_lv)
 enum e_setpos pc_setpos(map_session_data* sd, uint16 mapindex, int32 x, int32 y, clr_type clrtype)
 {
 	nullpo_retr(SETPOS_OK,sd);
+	if (sd->state.active && sd->checkpoint.busy()) return SETPOS_NO_MAPSERVER;
+	if (sd->state.active) cz_map::cancel_view(*sd);
 
 	if( !mapindex || !mapindex_id2name(mapindex) ) {
 		ShowDebug("pc_setpos: Passed mapindex(%d) is invalid!\n", mapindex);
@@ -7069,8 +7127,10 @@ enum e_setpos pc_setpos(map_session_data* sd, uint16 mapindex, int32 x, int32 y,
 		sd->x=x;
 		sd->y=y;
 		pc_clean_skilltree(sd);
+		sd->checkpoint.changing = true;
+		sd->checkpoint.ip = ip;
+		sd->checkpoint.port = port;
 		chrif_save(sd, CSAVE_CHANGE_MAPSERV|CSAVE_INVENTORY|CSAVE_CART);
-		chrif_changemapserver(sd, ip, (int16)port);
 
 		//Free session data from this map server [Kevin]
 		unit_free_pc(sd);
@@ -8241,18 +8301,16 @@ int32 pc_follow(map_session_data *sd,int32 target_id)
 	return 0;
 }
 
-int32 pc_checkbaselevelup(map_session_data *sd) {
+static bool pc_apply_base_levels(map_session_data *sd, bool training) {
 	t_exp next = pc_nextbaseexp(sd);
 
 	if (!next || sd->status.base_exp < next || pc_is_maxbaselv(sd))
-		return 0;
-
-	uint32 base_level = sd->status.base_level;
+		return false;
 
 	do {
 		sd->status.base_exp -= next;
 		//Kyoki pointed out that the max overcarry exp is the exp needed for the previous level -1. [Skotlex]
-		if( ( !battle_config.multi_level_up || ( battle_config.multi_level_up_base > 0 && sd->status.base_level >= battle_config.multi_level_up_base ) ) && sd->status.base_exp > next-1 )
+		if( !training && ( !battle_config.multi_level_up || ( battle_config.multi_level_up_base > 0 && sd->status.base_level >= battle_config.multi_level_up_base ) ) && sd->status.base_exp > next-1 )
 			sd->status.base_exp = next-1;
 
 		sd->status.status_point += statpoint_db.pc_gets_status_point(sd->status.base_level);
@@ -8265,6 +8323,10 @@ int32 pc_checkbaselevelup(map_session_data *sd) {
 		}
 	} while ((next=pc_nextbaseexp(sd)) > 0 && sd->status.base_exp >= next);
 
+	return true;
+}
+
+static void pc_notify_base_levels(map_session_data *sd, uint32 base_level, uint32 last) {
 	if (battle_config.pet_lv_rate && sd->pd)	//<Skotlex> update pet's level
 		status_calc_pet(sd->pd,SCO_NONE);
 
@@ -8296,10 +8358,18 @@ int32 pc_checkbaselevelup(map_session_data *sd) {
 		party_send_levelup(sd);
 
 	pc_baselevelchanged(sd);
-	for (; base_level <= sd->status.base_level; base_level++) {
+	for (; base_level <= last; base_level++) {
 		achievement_update_objective(sd, AG_GOAL_LEVEL, 1, base_level);
 		achievement_update_objective(sd, AG_GOAL_STATUS, 2, base_level, sd->status.class_);
 	}
+}
+
+int32 pc_checkbaselevelup(map_session_data *sd) {
+	nullpo_ret(sd);
+	const uint32 previous = sd->status.base_level;
+	if (!pc_apply_base_levels(sd, false))
+		return 0;
+	pc_notify_base_levels(sd, previous, sd->status.base_level);
 	return 1;
 }
 
@@ -8314,20 +8384,16 @@ void pc_baselevelchanged(map_session_data *sd) {
 	pc_show_questinfo(sd);
 }
 
-int32 pc_checkjoblevelup(map_session_data *sd)
-{
+static bool pc_apply_job_levels(map_session_data *sd, bool training) {
 	t_exp next = pc_nextjobexp(sd);
 
-	nullpo_ret(sd);
-	if(!next || sd->status.job_exp < next || pc_is_maxjoblv(sd))
-		return 0;
-
-	uint32 job_level = sd->status.job_level;
+	if (!next || sd->status.job_exp < next || pc_is_maxjoblv(sd))
+		return false;
 
 	do {
 		sd->status.job_exp -= next;
 		//Kyoki pointed out that the max overcarry exp is the exp needed for the previous level -1. [Skotlex]
-		if( ( !battle_config.multi_level_up || ( battle_config.multi_level_up_job > 0 && sd->status.job_level >= battle_config.multi_level_up_job ) ) && sd->status.job_exp > next-1 )
+		if( !training && ( !battle_config.multi_level_up || ( battle_config.multi_level_up_job > 0 && sd->status.job_level >= battle_config.multi_level_up_job ) ) && sd->status.job_exp > next-1 )
 			sd->status.job_exp = next-1;
 
 		sd->status.job_level ++;
@@ -8339,21 +8405,35 @@ int32 pc_checkjoblevelup(map_session_data *sd)
 		}
 	} while ((next=pc_nextjobexp(sd)) > 0 && sd->status.job_exp >= next);
 
+	return true;
+}
+
+static void pc_notify_job_levels(map_session_data *sd, uint32 job_level, uint32 last, bool base_updated) {
 	clif_updatestatus(*sd,SP_JOBLEVEL);
 	clif_updatestatus(*sd,SP_JOBEXP);
 	clif_updatestatus(*sd,SP_NEXTJOBEXP);
 	clif_updatestatus(*sd,SP_SKILLPOINT);
-	status_calc_pc(sd,SCO_FORCE);
+	if (!base_updated)
+		status_calc_pc(sd,SCO_FORCE);
 	clif_misceffect( *sd, NOTIFYEFFECT_JOB_LEVEL_UP );
 	if (pc_checkskill(sd, SG_DEVIL) && ((sd->class_&MAPID_THIRDMASK) == MAPID_STAR_EMPEROR || pc_is_maxjoblv(sd)) )
 		clif_status_change(sd, EFST_DEVIL1, 1, 0, 0, 0, 1); //Permanent blind effect from SG_DEVIL.
 
 	npc_script_event( *sd, NPCE_JOBLVUP );
 
-	for (; job_level <= sd->status.job_level; job_level++)
+	for (; job_level <= last; job_level++)
 		achievement_update_objective(sd, AG_GOAL_LEVEL, 1, job_level);
 
-	pc_show_questinfo(sd);
+	if (!base_updated)
+		pc_show_questinfo(sd);
+}
+
+int32 pc_checkjoblevelup(map_session_data *sd) {
+	nullpo_ret(sd);
+	const uint32 previous = sd->status.job_level;
+	if (!pc_apply_job_levels(sd, false))
+		return 0;
+	pc_notify_job_levels(sd, previous, sd->status.job_level, false);
 	return 1;
 }
 
@@ -8440,16 +8520,130 @@ void pc_gainexp_disp(map_session_data *sd, t_exp base_exp, t_exp next_base_exp, 
 	clif_messagecolor(sd, color_table[COLOR_LIGHT_GREEN], output, false, SELF);
 }
 
+// Whitelist actual character jobs, not alternate sprites, costumes or a guessed next route.
+static cz_progression::Stage pc_training_stage(const map_session_data& sd) {
+	using cz_progression::Stage;
+	if ((sd.class_ & JOBL_BABY) || pc_is_trait_job(sd.class_))
+		return Stage::none;
+
+	const int16 id = sd.status.class_;
+	if (id >= JOB_SWORDMAN && id <= JOB_THIEF)
+		return Stage::regular_first;
+	if ((id >= JOB_KNIGHT && id <= JOB_ASSASSIN) || (id >= JOB_CRUSADER && id <= JOB_DANCER))
+		return Stage::regular_second;
+	if (id >= JOB_SWORDMAN_HIGH && id <= JOB_THIEF_HIGH)
+		return Stage::high_first;
+	if ((id >= JOB_LORD_KNIGHT && id <= JOB_ASSASSIN_CROSS) || (id >= JOB_PALADIN && id <= JOB_GYPSY))
+		return Stage::high_second;
+	if ((id >= JOB_RUNE_KNIGHT_T && id <= JOB_GUILLOTINE_CROSS_T) || (id >= JOB_ROYAL_GUARD_T && id <= JOB_SHADOW_CHASER_T))
+		return Stage::high_third;
+	switch (id) {
+		case JOB_NOVICE: return Stage::regular_novice;
+		case JOB_NOVICE_HIGH: return Stage::high_novice;
+		case JOB_TAEKWON: return Stage::taekwon;
+		case JOB_STAR_GLADIATOR: return Stage::star_gladiator;
+		case JOB_SOUL_LINKER: return Stage::soul_linker;
+		case JOB_STAR_EMPEROR: return Stage::star_emperor;
+		case JOB_SOUL_REAPER: return Stage::soul_reaper;
+		case JOB_GUNSLINGER: return Stage::gunslinger;
+		case JOB_REBELLION: return Stage::rebellion;
+		case JOB_NINJA: return Stage::ninja;
+		case JOB_KAGEROU: return Stage::kagerou;
+		case JOB_OBORO: return Stage::oboro;
+		case JOB_SUPER_NOVICE: return Stage::super_novice;
+		case JOB_SUPER_NOVICE_E: return Stage::super_novice_e;
+		case JOB_SUMMONER: return Stage::summoner;
+		default: return Stage::none;
+	}
+}
+
+static const cz_progression::Rule* pc_training_rule(const map_session_data& sd) {
+	const auto stage = pc_training_stage(sd);
+	if (stage == cz_progression::Stage::none)
+		return nullptr;
+	const auto* rule = cz_progression::lookup(stage);
+	if (!rule || !cz_progression::valid(*rule) || rule->base_cap != pc_maxbaselv(&sd) || rule->job_cap != pc_maxjoblv(&sd)) {
+		ShowWarning("pc_training_rule: %s missing or inconsistent for job %hd; using ordinary EXP.\n", cz_progression::version, sd.status.class_);
+		return nullptr;
+	}
+	if (sd.status.base_level >= rule->base_cap && sd.status.job_level >= rule->job_cap)
+		return nullptr;
+	return rule;
+}
+
+// Commission eligibility and kill credit must follow the very same class table.
+bool pc_can_train(const map_session_data& sd) {
+	return pc_training_rule(sd) != nullptr;
+}
+
+// Called only after the mob/party training check and the original PENALTY_EXP lookup.
+uint16 pc_training_penalty(map_session_data* sd, mob_data* md, uint16 original) {
+#ifdef RENEWAL_EXP
+	if (sd && md && original && !map_getmapflag(sd->m, MF_NORENEWALEXPPENALTY) &&
+		penalty_db.find(PENALTY_EXP) && pc_training_rule(*sd))
+		return cz_progression::penalty(static_cast<int32>(md->level) - static_cast<int32>(sd->status.base_level), original);
+#endif
+	return original;
+}
+
+static bool pc_training_exp(map_session_data& sd, block_list* src, uint8 exp_flag, e_exp_source source,
+	uint8 participants, t_exp& base_exp, t_exp& job_exp) {
+	if (exp_flag || !src || src->type != BL_MOB || sd.m != src->m || !sd.state.active || sd.state.autotrade ||
+		!session_isActive(sd.fd) || (!base_exp && !job_exp) ||
+		(source != e_exp_source::regular_kill && source != e_exp_source::shared_kill))
+		return false;
+
+	const auto* rule = pc_training_rule(sd);
+	if (!rule)
+		return false;
+	const auto& st = sd.status;
+	const auto job = job_db.find(st.class_);
+	const unsigned base_single = battle_config.multi_level_up ? battle_config.multi_level_up_base : 1;
+	const unsigned job_single = battle_config.multi_level_up ? battle_config.multi_level_up_job : 1;
+	cz_progression::Award award;
+	if (!job || !cz_progression::quote(*rule,
+		{st.base_level, job->max_base_level, st.base_exp, base_exp, MAX_LEVEL_BASE_EXP, job->base_exp, base_single},
+		{st.job_level, job->max_job_level, st.job_exp, job_exp, MAX_LEVEL_JOB_EXP, job->job_exp, job_single},
+		source == e_exp_source::shared_kill, participants, MAX_EXP, battle_config.max_exp_gain_rate, award)) {
+		ShowWarning("pc_training_exp: %s invalid progression data for job %hd; using ordinary EXP.\n", cz_progression::version, st.class_);
+		return false;
+	}
+	base_exp = award.base;
+	job_exp = award.job;
+	return true;
+}
+
+// Commit both balances before a level-up event can run a script. Use the normal per-level
+// deductions and point awards, but publish each effect just once for this kill.
+static void pc_apply_training_exp(map_session_data* sd, t_exp base_exp, t_exp job_exp) {
+	auto& st = sd->status;
+	const uint32 previous_base = st.base_level, previous_job = st.job_level;
+	st.base_exp += base_exp; // quote() already bounded each grant by MAX_EXP - held.
+	st.job_exp += job_exp;
+	const bool base_up = base_exp && pc_apply_base_levels(sd, true);
+	const bool job_up = job_exp && pc_apply_job_levels(sd, true);
+	const uint32 final_job = st.job_level;
+	if (base_up)
+		pc_notify_base_levels(sd, previous_base + 1, st.base_level);
+	else if (base_exp)
+		clif_updatestatus(*sd, SP_BASEEXP);
+	if (job_up)
+		pc_notify_job_levels(sd, previous_job + 1, final_job, base_up);
+	else if (job_exp)
+		clif_updatestatus(*sd, SP_JOBEXP);
+}
+
 /**
  * Give Base or Job EXP to player, then calculate remaining exp for next lvl
  * @param sd Player
  * @param src EXP source
  * @param base_exp Base EXP gained
- * @param base_exp Job EXP gained
+ * @param job_exp Job EXP gained
  * @param exp_flag 1: Quest EXP; 2: Param Exp (Ignore Guild EXP tax, EXP adjustments)
- * @return
+ * @param source Only verified regular and shared kills qualify for training.
+ * @param participants Effective participants including this player (shared kills only).
  **/
-void pc_gainexp(map_session_data *sd, block_list *src, t_exp base_exp, t_exp job_exp, uint8 exp_flag)
+void pc_gainexp(map_session_data *sd, block_list *src, t_exp base_exp, t_exp job_exp, uint8 exp_flag, e_exp_source source, uint8 participants)
 {
 	t_exp nextb = 0, nextj = 0;
 	uint8 flag = 0; ///< 1: Base EXP given, 2: Job EXP given, 4: Max Base level, 8: Max Job Level
@@ -8476,8 +8670,45 @@ void pc_gainexp(map_session_data *sd, block_list *src, t_exp base_exp, t_exp job
 	if (!(exp_flag&2))
 		pc_calcexp(sd, &base_exp, &job_exp, src);
 
+	const bool training = pc_training_exp(*sd, src, exp_flag, source, participants, base_exp, job_exp);
+	// The adventurers' board follows the same kill provenance as training. In
+	// particular, party.cpp has already excluded inactive members from shared_kill.
+	// Counters only: no second EXP calculation, NPC call or inventory change here.
+	if (!exp_flag && (source == e_exp_source::regular_kill || source == e_exp_source::shared_kill) &&
+		src && src->type == BL_MOB && src->m == sd->m && (base_exp || job_exp) &&
+		sd->state.active && !sd->state.autotrade && session_isActive(sd->fd)) {
+		const int64 order = pc_readreg2(sd, "cz_trail_job");
+		const int64 day = pc_readreg2(sd, "cz_day_hunt");
+		if (order || day) {
+			const auto* monster = BL_CAST(BL_MOB, src);
+			const int32 gap = static_cast<int32>(monster->level) - sd->status.base_level;
+			if (gap >= -15 && gap <= 15) {
+				if (training && order == sd->status.class_ + 1) {
+					const int64 count = pc_readreg2(sd, "cz_trail_hits");
+					if (count < 12)
+						pc_setreg2(sd, "cz_trail_hits", count + 1);
+				}
+				if (day && day == date_get(DT_YYYYMMDD)) {
+					const int64 count = pc_readreg2(sd, "cz_day_hits");
+					if (count < 12)
+						pc_setreg2(sd, "cz_day_hits", count + 1);
+				}
+			}
+		}
+	}
 	nextb = pc_nextbaseexp(sd);
 	nextj = pc_nextjobexp(sd);
+
+	if (training) {
+		pc_apply_training_exp(sd, base_exp, job_exp);
+		if (base_exp)
+			clif_displayexp(sd, base_exp, SP_BASEEXP, false, false);
+		if (job_exp)
+			clif_displayexp(sd, job_exp, SP_JOBEXP, false, false);
+		if (sd->state.showexp && (base_exp || job_exp))
+			pc_gainexp_disp(sd, base_exp, nextb, job_exp, nextj, false);
+		return;
+	}
 
 	if (flag&4){
 		if( sd->status.base_exp >= MAX_LEVEL_BASE_EXP )
@@ -10458,6 +10689,7 @@ bool pc_setparam(map_session_data *sd,int64 type,int64 val_tmp)
 		sd->status.trait_point = val;
 		break;
 	case SP_ZENY:
+		if (sd->checkpoint.frozen()) return false;
 		if( val < 0 )
 			return false;// can't set negative zeny
 		log_zeny(*sd, LOG_TYPE_SCRIPT, sd->status.char_id, -(sd->status.zeny - cap_value(val, 0, MAX_ZENY)));
@@ -10468,14 +10700,14 @@ bool pc_setparam(map_session_data *sd,int64 type,int64 val_tmp)
 		if (val_tmp < sd->status.base_exp) // Lost
 			pc_lostexp(sd, sd->status.base_exp - val_tmp, 0);
 		else // Gained
-			pc_gainexp(sd, nullptr, val_tmp - sd->status.base_exp, 0, 2);
+			pc_gainexp(sd, nullptr, val_tmp - sd->status.base_exp, 0, 2, e_exp_source::manual);
 		return true;
 	case SP_JOBEXP:
 		val_tmp = cap_value(val_tmp, 0, pc_is_maxjoblv(sd) ? MAX_LEVEL_JOB_EXP : MAX_EXP);
 		if (val_tmp < sd->status.job_exp) // Lost
 			pc_lostexp(sd, 0, sd->status.job_exp - val_tmp);
 		else // Gained
-			pc_gainexp(sd, nullptr, 0, val_tmp - sd->status.job_exp, 2);
+			pc_gainexp(sd, nullptr, 0, val_tmp - sd->status.job_exp, 2, e_exp_source::manual);
 		return true;
 	case SP_SEX:
 		sd->status.sex = val ? SEX_MALE : SEX_FEMALE;
@@ -10597,12 +10829,8 @@ bool pc_setparam(map_session_data *sd,int64 type,int64 val_tmp)
 		clif_font(sd);
 		return true;
 	case SP_BANK_VAULT:
-		if (val < 0)
-			return false;
-		log_zeny(*sd, LOG_TYPE_BANK, sd->status.char_id, -(sd->bank_vault - cap_value(val, 0, MAX_BANK_ZENY)));
-		sd->bank_vault = cap_value(val, 0, MAX_BANK_ZENY);
-		pc_setreg2(sd, BANK_VAULT_VAR, sd->bank_vault);
-		return true;
+		// Only the bank transaction can move funds. Scripts may still read the balance.
+		return false;
 	case SP_ROULETTE_BRONZE:
 		sd->roulette_point.bronze = val;
 		pc_setreg2(sd, ROULETTE_BRONZE_VAR, sd->roulette_point.bronze);
@@ -10910,6 +11138,8 @@ bool pc_jobchange(map_session_data *sd,int32 job, char upper)
 		pc_resethate(sd);
 	}
 
+	if (sd->status.party_id)
+		party_clear_participation(*sd);
 	sd->status.class_ = job;
 	// Reset body style before changing job to avoid errors since not every job has a alternate outfit.
 	sd->status.body = sd->status.class_;
@@ -11508,6 +11738,7 @@ bool pc_setregistry(map_session_data *sd, int64 reg, int64 val)
 	const char *regname = get_str(script_getvarid(reg));
 	uint32 index = script_getvaridx(reg);
 
+	if (!reg_load && (!strcmpi(regname,BANK_VAULT_VAR) || sd->checkpoint.frozen())) return false;
 	if ( !reg_load && !sd->vars_ok ) {
 		ShowError("pc_setregistry : refusing to set %s until vars are received.\n", regname);
 		return false;
@@ -11543,8 +11774,10 @@ bool pc_setregistry(map_session_data *sd, int64 reg, int64 val)
 		}
 	}
 
-	if (!reg_load && p)
+	if (!reg_load && p) {
+		++sd->checkpoint.registry_stamp;
 		sd->vars_dirty = true;
+	}
 
 	return true;
 }
@@ -11562,6 +11795,7 @@ bool pc_setregistry_str(map_session_data *sd, int64 reg, const char *val)
 	uint32 index = script_getvaridx(reg);
 	size_t vlen = 0;
 
+	if (!reg_load && sd->checkpoint.frozen()) return false;
 	if (!reg_load && !sd->vars_ok) {
 		ShowError("pc_setregistry_str : refusing to set %s until vars are received.\n", regname);
 		return false;
@@ -11610,8 +11844,10 @@ bool pc_setregistry_str(map_session_data *sd, int64 reg, const char *val)
 		}
 	}
 
-	if( !reg_load && p )
+	if (!reg_load && p) {
+		++sd->checkpoint.registry_stamp;
 		sd->vars_dirty = true;
+	}
 
 	return true;
 }
@@ -12019,6 +12255,7 @@ bool pc_equipitem(map_session_data *sd,int16 n,int32 req_pos,bool equipswitch)
 	int16* equip_index;
 
 	nullpo_retr(false,sd);
+	if (sd->checkpoint.frozen()) return false;
 
 	if( n < 0 || n >= MAX_INVENTORY ) {
 		if( equipswitch ){
@@ -12399,6 +12636,7 @@ bool pc_unequipitem(map_session_data *sd, int32 n, int32 flag) {
 	int32 i, pos;
 
 	nullpo_retr(false,sd);
+	if (sd->checkpoint.frozen()) return false;
 
 	if (n < 0 || n >= MAX_INVENTORY) {
 		clif_unequipitemack(*sd,0,0,false);
@@ -12498,6 +12736,7 @@ bool pc_unequipitem(map_session_data *sd, int32 n, int32 flag) {
 }
 
 int32 pc_equipswitch( map_session_data* sd, int32 index ){
+	if (!sd || sd->checkpoint.frozen() || index < 0 || index >= MAX_INVENTORY) return 0;
 	// Get the target equip mask
 	int32 position = sd->inventory.u.items_inventory[index].equipSwitch;
 
@@ -12578,6 +12817,7 @@ int32 pc_equipswitch( map_session_data* sd, int32 index ){
 }
 
 void pc_equipswitch_remove( map_session_data* sd, int32 index ){
+	if (!sd || sd->checkpoint.frozen() || index < 0 || index >= MAX_INVENTORY) return;
 	struct item* item = &sd->inventory.u.items_inventory[index];
 
 	if( !item->equipSwitch ){
@@ -14910,56 +15150,20 @@ void pc_expire_check(map_session_data *sd) {
 * @param money Amount of money to deposit
 **/
 enum e_BANKING_DEPOSIT_ACK pc_bank_deposit(map_session_data *sd, int32 money) {
-	if (battle_config.feature_banking_state_enforce && !sd->state.banking) {
-		return BDA_ERROR;
-	}
-
-	uint32 limit_check = money + sd->bank_vault;
-	if( money <= 0 || limit_check > MAX_BANK_ZENY ) {
-		return BDA_OVERFLOW;
-	} else if ( money > sd->status.zeny ) {
-		return BDA_NO_MONEY;
-	}
-
-	if( pc_payzeny(sd, money, LOG_TYPE_BANK) )
-		return BDA_NO_MONEY;
-
-	sd->bank_vault += money;
-	pc_setreg2(sd, BANK_VAULT_VAR, sd->bank_vault);
-	if( save_settings&CHARSAVE_BANK )
-		chrif_save(sd, CSAVE_NORMAL);
-	return BDA_SUCCESS;
+	if (!sd || (battle_config.feature_banking_state_enforce && !sd->state.banking)) return BDA_ERROR;
+	if (money <= 0 || int64(sd->bank_vault) + money > MAX_BANK_ZENY) return BDA_OVERFLOW;
+	if (money > sd->status.zeny) return BDA_NO_MONEY;
+	return cz_map::bank(*sd,money) ? BDA_PENDING : BDA_ERROR;
 }
 
-/**
-* Withdraw money from bank
-* @param sd
-* @param money Amount of money that will be withdrawn
-**/
 enum e_BANKING_WITHDRAW_ACK pc_bank_withdraw(map_session_data *sd, int32 money) {
-	if (battle_config.feature_banking_state_enforce && !sd->state.banking) {
+	if (!sd || money <= 0 || (battle_config.feature_banking_state_enforce && !sd->state.banking)) return BWA_UNKNOWN_ERROR;
+	if (money > sd->bank_vault) return BWA_NO_MONEY;
+	if (int64(sd->status.zeny) + money > MAX_ZENY) {
+		clif_messagecolor(sd,color_table[COLOR_RED],msg_txt(sd,1495),false,SELF);
 		return BWA_UNKNOWN_ERROR;
 	}
-
-	uint32 limit_check = money + sd->status.zeny;
-	if( money <= 0 ) {
-		return BWA_UNKNOWN_ERROR;
-	} else if ( money > sd->bank_vault ) {
-		return BWA_NO_MONEY;
-	} else if ( limit_check > MAX_ZENY ) {
-		/* no official response for this scenario exists. */
-		clif_messagecolor(sd,color_table[COLOR_RED],msg_txt(sd,1495),false,SELF); //You can't withdraw that much money
-		return BWA_UNKNOWN_ERROR;
-	}
-	
-	if( pc_getzeny(sd,money, LOG_TYPE_BANK) )
-		return BWA_NO_MONEY;
-	
-	sd->bank_vault -= money;
-	pc_setreg2(sd, BANK_VAULT_VAR, sd->bank_vault);
-	if( save_settings&CHARSAVE_BANK )
-		chrif_save(sd, CSAVE_NORMAL);
-	return BWA_SUCCESS;
+	return cz_map::bank(*sd,-money) ? BWA_PENDING : BWA_UNKNOWN_ERROR;
 }
 
 /**
@@ -15625,9 +15829,8 @@ void pc_attendance_claim_reward( map_session_data* sd ){
 		return;
 	}
 
-	int32 attendance_counter = static_cast<int32>(pc_readreg2( sd, ATTENDANCE_COUNT_VAR ));
-
-	attendance_counter += 1;
+	// A claim can arrive across a period boundary without a fresh calendar query.
+	int32 attendance_counter = pc_attendance_counter( sd ) / 10 + 1;
 
 	std::shared_ptr<s_attendance_period> period = pc_attendance_period();
 
@@ -15638,12 +15841,6 @@ void pc_attendance_claim_reward( map_session_data* sd ){
 	if( period->rewards.size() < attendance_counter ){
 		return;
 	}
-
-	pc_setreg2( sd, ATTENDANCE_DATE_VAR, date_get(DT_YYYYMMDD) );
-	pc_setreg2( sd, ATTENDANCE_COUNT_VAR, attendance_counter );
-
-	if( save_settings&CHARSAVE_ATTENDANCE )
-		chrif_save(sd, CSAVE_NORMAL);
 
 	std::shared_ptr<s_attendance_reward> reward = period->rewards[attendance_counter - 1];
 
@@ -15661,10 +15858,20 @@ void pc_attendance_claim_reward( map_session_data* sd ){
 	msg.item[0].identify = 1;
 
 	msg.status = MAIL_NEW;
-	msg.type = MAIL_INBOX_NORMAL;
+	// RODEX system tab. Keep dest_id bound to the character that signed in.
+	msg.type = MAIL_INBOX_ACCOUNT;
 	msg.timestamp = time(nullptr);
 
-	intif_Mail_send(0, &msg);
+	// Do not consume today's stamp if the character server is disconnected.
+	if( !intif_Mail_send(0, &msg) ){
+		return;
+	}
+
+	pc_setreg2( sd, ATTENDANCE_DATE_VAR, date_get(DT_YYYYMMDD) );
+	pc_setreg2( sd, ATTENDANCE_COUNT_VAR, attendance_counter );
+
+	if( save_settings&CHARSAVE_ATTENDANCE )
+		chrif_save(sd, CSAVE_NORMAL);
 
 	clif_attendence_response( *sd, attendance_counter );
 }

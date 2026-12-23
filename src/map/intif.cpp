@@ -22,6 +22,7 @@
 #include "guild.hpp"
 #include "homunculus.hpp"
 #include "log.hpp"
+#include "itemdb.hpp"
 #include "mail.hpp"
 #include "map.hpp"
 #include "mercenary.hpp"
@@ -30,6 +31,9 @@
 #include "pc_groups.hpp"
 #include "pet.hpp"
 #include "quest.hpp"
+#include "npc.hpp"
+#include "script.hpp"
+#include <common/cz_life_rules.hpp>
 #include "status.hpp"
 #include "storage.hpp"
 
@@ -43,9 +47,9 @@ static const int32 packet_len_table[] = {
 	-1,-1, 7, 7,  7,11, 8,-1,  0, 0, 0, 0,  0, 0,  0, 0, //0x3850  Auctions [Zephyrus] itembound[Akinari]
 	-1, 7,-1, 7, 14, 0, 0, 0,  0, 0, 0, 0,  0, 0,  0, 0, //0x3860  Quests [Kevin] [Inkfish] / Achievements [Aleos]
 	-1, 3, 3, 0,  0, 0, 0, 0,  0, 0, 0, 0, -1, 3,  3, 0, //0x3870  Mercenaries [Zephyrus] / Elemental [pakpil]
-	12,-1, 7, 3,  0, 0, 0, 0,  0, 0,-1, 9, -1, 0,  0, 0, //0x3880  Pet System,  Storages
+	12,-1, 7, 3,  0, 0, 0, 0,  0, 0, 0, 0, -1,-1, -1,-1, //0x3880  Pet System,  Storages
 	-1,-1, 7, 3,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0,  0, 0, //0x3890  Homunculus [albator]
-	-1,-1, 8, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0,  0, 0, //0x38A0  Clans
+	-1,-1, 8, 0, -1,-1,-1, 0,  0, 0, 0, 0,  0, 0,  0, 0, //0x38A0  Clans, farm, market, home
 };
 
 extern int32 char_fd; // inter server Fd used for char_fd
@@ -393,7 +397,14 @@ int32 intif_wis_message_to_gm(char *wisp_name, int32 permission, char *mes)
  * @param sd : Player to save registry
  * @return 1=msg sent, -1=error
  */
-int32 intif_saveregistry(map_session_data *sd)
+int32 intif_saveregistry(map_session_data *sd) {
+	if (!sd || !sd->vars_ok || !sd->checkpoint.session.epoch) return -1;
+	if (sd->state.active && sd->checkpoint.initialised()) pc_makesavestatus(sd);
+	return cz_map::save(*sd,CSAVE_NORMAL) ? 0 : -1;
+}
+
+// Only login-server-owned variables still use 0x3004. Local flags are cleared on checkpoint ACK.
+static int32 intif_save_login_registry(map_session_data *sd)
 {
 	DBIterator *iter;
 	DBKey key;
@@ -424,7 +435,7 @@ int32 intif_saveregistry(map_session_data *sd)
 
 		varname = get_str(script_getvarid(key.i64));
 
-		if( varname[0] == '@' ) // @string$ can get here, so we skip
+		if (varname[0] != '#' || varname[1] != '#')
 			continue;
 
 		src = (struct script_reg_state *)db_data2ptr(data);
@@ -507,10 +518,10 @@ int32 intif_saveregistry(map_session_data *sd)
 	}
 	dbi_destroy(iter);
 
-	WFIFOW(inter_fd, 2) = plen;
-	WFIFOSET(inter_fd, plen);
-
-	sd->vars_dirty = false;
+	if (plen > 14) {
+		WFIFOW(inter_fd, 2) = plen;
+		WFIFOSET(inter_fd, plen);
+	}
 
 	return 0;
 }
@@ -3417,67 +3428,9 @@ void intif_parse_itembound_store2gstorage(int32 fd) {
 }
 #endif
 
-/**
- * Receive inventory/cart/storage data for player
- * IZ 0x388a <size>.W <type>.B <account_id>.L <result>.B <storage>.?B
- * @param fd
- */
-static bool intif_parse_StorageReceived(int32 fd)
-{
-	char type =  RFIFOB(fd,4);
-	uint32 account_id = RFIFOL(fd, 5);
-	map_session_data *sd = map_id2sd(account_id);
-	struct s_storage *stor, *p; //storage
-	size_t sz_stor = sizeof(struct s_storage);
-
-	if (!sd) {
-		ShowError("intif_parse_StorageReceived: No player online for receiving inventory/cart/storage data (AID: %d)\n", account_id);
-		return false;
-	}
-
-	if (!RFIFOB(fd, 9)) {
-		ShowError("intif_parse_StorageReceived: Failed to load! (AID: %d, type: %d)\n", account_id, type);
-		return false;
-	}
-
-	p = (struct s_storage *)RFIFOP(fd,10);
-
-	switch (type) { 
-		case TABLE_INVENTORY:
-			stor = &sd->inventory;
-			break;
-		case TABLE_STORAGE:
-			if (p->stor_id == 0)
-				stor = &sd->storage;
-			else
-				stor = &sd->premiumStorage;
-			break;
-		case TABLE_CART:
-			stor = &sd->cart;
-			break;
-		default:
-			return false;
-	}
-
-	if (stor->stor_id == p->stor_id) {
-		if (stor->status) { // Already open.. lets ignore this update
-			ShowWarning("intif_parse_StorageReceived: storage received for a client already open (User %d:%d)\n", sd->status.account_id, sd->status.char_id);
-			return false;
-		}
-		if (stor->dirty) { // Already have storage, and it has been modified and not saved yet! Exploit!
-			ShowWarning("intif_parse_StorageReceived: received storage for an already modified non-saved storage! (User %d:%d)\n", sd->status.account_id, sd->status.char_id);
-			return false;
-		}
-	}
-	if (RFIFOW(fd,2)-10 != sz_stor) {
-		ShowError("intif_parse_StorageReceived: data size error %d %" PRIuPTR "\n",RFIFOW(fd,2)-10 , sz_stor);
-		stor->status = false;
-		return false;
-	}
-
-	memcpy(stor, p, sz_stor); //copy the items data to correct destination
-
-	switch (type) {
+// Run native login and vending initialisation only on validated, complete snapshots.
+static void intif_apply_container(map_session_data* sd, s_storage* stor) {
+	switch (stor->type) {
 		case TABLE_INVENTORY: {
 #ifdef BOUND_ITEMS
 			int32 j, idxlist[MAX_INVENTORY];
@@ -3528,69 +3481,13 @@ static bool intif_parse_StorageReceived(int32 fd)
 			if (stor->stor_id)
 				storage_premiumStorage_open(sd);
 			else {
-#ifdef VIP_ENABLE
-				if (!pc_isvip(sd))
-					stor->max_amount = MIN_STORAGE;
-#endif
 				pc_check_available_item(sd, ITMCHK_STORAGE);
 			}
 			break;
 	}
-	return true;
 }
 
-/**
- * Save inventory/cart/storage data for a player
- * IZ 0x388b <account_id>.L <result>.B <type>.B <storage_id>.B
- * @param fd
- */
-static void intif_parse_StorageSaved(int32 fd)
-{
-	if (RFIFOB(fd, 6)) {
-		switch (RFIFOB(fd, 7)) {
-			case TABLE_INVENTORY: //inventory
-				//ShowInfo("Inventory has been saved (AID: %d).\n", RFIFOL(fd, 2));
-				break;
-			case TABLE_STORAGE: //storage
-				{
-					map_session_data *sd = map_id2sd( RFIFOL( fd, 2 ) );
-					struct s_storage* stor = nullptr;
-
-					if( RFIFOB( fd, 8 ) ){
-						// ShowInfo("Storage %d has been saved (AID: %d).\n", RFIFOL(fd, 2), RFIFOB(fd, 8) );
-
-						if( sd ){
-							stor = &sd->premiumStorage;
-						}
-					}else{
-						// ShowInfo("Storage has been saved (AID: %d).\n", RFIFOL(fd, 2));
-
-						if( sd ){
-							stor = &sd->storage;
-						}
-					}
-
-					if( stor ){
-						stor->dirty = false;
-					}
-				}
-				break;
-			case TABLE_CART: // cart
-				//ShowInfo("Cart has been saved (AID: %d).\n", RFIFOL(fd, 2));
-				{
-					map_session_data *sd = map_id2sd(RFIFOL(fd, 2));
-
-					if( sd && sd->state.prevend ){
-						intif_storage_request(sd,TABLE_CART,0,STOR_MODE_ALL);
-					}
-				}
-				break;
-			default:
-				break;
-		}
-	} else
-		ShowError("Failed to save inventory/cart/storage data (AID: %d, type: %d).\n", RFIFOL(fd, 2), RFIFOB(fd, 7));
-}
+#include "cz_checkpoint.inc"
 
 /**
  * IZ 0x388c <len>.W { <storage_table>.? }*?
@@ -3617,57 +3514,14 @@ void intif_parse_StorageInfo_recv(int32 fd) {
 		ShowInfo("Received '" CL_WHITE PRIdPTR CL_RESET "' storage info from inter-server.\n", storage_db.size());
 }
 
-/**
- * Request inventory/cart/storage data for a player
- * ZI 0x308a <type>.B <account_id>.L <char_id>.L <storage_id>.B
- * @param sd: Player data
- * @param type: Storage type
- * @param stor_id: Storage ID
- * @param mode: Storage mode
- * @return false - error, true - message sent
- */
-bool intif_storage_request( const map_session_data* sd, enum storage_type type, uint8 stor_id, uint8 mode )
-{
-	if (CheckForCharServer())
-		return false;
-
-	WFIFOHEAD(inter_fd, 13);
-	WFIFOW(inter_fd, 0) = 0x308a;
-	WFIFOB(inter_fd, 2) = type;
-	WFIFOL(inter_fd, 3) = sd->status.account_id;
-	WFIFOL(inter_fd, 7) = sd->status.char_id;
-	WFIFOB(inter_fd, 11) = stor_id;
-	WFIFOB(inter_fd, 12) = mode;
-	WFIFOSET(inter_fd, 13);
-	return true;
+bool intif_storage_request(map_session_data* sd, storage_type type, uint8 stor_id, uint8 mode) {
+	return sd && cz_map::request(*sd,type,stor_id,mode);
 }
 
-/**
- * Request to save inventory/cart/storage data from player
- * ZI 0x308b <size>.W <type>.B <account_id>.L <char_id>.L <entries>.?B
- * @param sd: Player data
- * @param stor: Storage data
- * @ return false - error, true - message sent
- */
-bool intif_storage_save( const map_session_data* sd, const s_storage* stor )
-{
-	int32 stor_size = sizeof(struct s_storage);
-
-	nullpo_retr(false, sd);
-	nullpo_retr(false, stor);
-
-	if (CheckForCharServer())
-		return false;
-
-	WFIFOHEAD(inter_fd, stor_size+13);
-	WFIFOW(inter_fd, 0) = 0x308b;
-	WFIFOW(inter_fd, 2) = stor_size+13;
-	WFIFOB(inter_fd, 4) = stor->type;
-	WFIFOL(inter_fd, 5) = sd->status.account_id;
-	WFIFOL(inter_fd, 9) = sd->status.char_id;
-	memcpy(WFIFOP(inter_fd, 13), stor, stor_size);
-	WFIFOSET(inter_fd, stor_size+13);
-	return true;
+bool intif_storage_save(map_session_data* sd, const s_storage* stor) {
+	if (!sd || !stor || (stor != &sd->cart && stor != &sd->inventory && stor != &sd->storage && stor != &sd->premiumStorage)) return false;
+	if (sd->state.active) pc_makesavestatus(sd);
+	return cz_map::save(*sd,CSAVE_INVENTORY | CSAVE_CART);
 }
 
 int32 intif_clan_requestclans(){
@@ -3776,6 +3630,7 @@ int32 intif_parse(int32 fd)
 		if(RFIFOREST(fd)<4)
 			return 2;
 		packet_len = RFIFOW(fd,2);
+		if (packet_len < 4) return 0;
 	}
 	if((int32)RFIFOREST(fd)<packet_len){
 		return 2;
@@ -3873,8 +3728,12 @@ int32 intif_parse(int32 fd)
 	case 0x3883:	intif_parse_DeletePetOk(fd); break;
 
 	// Storage
-	case 0x388a:	intif_parse_StorageReceived(fd); break;
-	case 0x388b:	intif_parse_StorageSaved(fd); break;
+	case cz_house::result: if (!cz_map::home_received(fd)) return 0; break;
+	case cz_desk::result: if (!cz_map::desk_received(fd)) return 0; break;
+	case cz_save::farm_result: if (!cz_map::farm_received(fd)) return 0; break;
+	case cz_save::load_result: if (!cz_map::store_received(fd)) return 0; break;
+	case cz_save::save_result: if (!cz_map::saved(fd)) return 0; break;
+	case cz_save::index_result: if (!cz_map::index_received(fd)) return 0; break;
 	case 0x388c:	intif_parse_StorageInfo_recv(fd); break;
 
 	// Homunculus System

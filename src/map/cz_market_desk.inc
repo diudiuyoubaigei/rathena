@@ -1,0 +1,165 @@
+// Copyright (c) rAthena Dev Teams - Licensed under GNU GPL
+// Included in cz_map. No network callbacks retain a script or character pointer.
+static bool desk_present(map_session_data& sd, const script_state& st) {
+	const auto& s = sd.checkpoint;
+	if (!web_online(sd) || !sd.prev || !sd.state.pc_loaded || !sd.vars_ok || !s.session.epoch || !s.initial_applied ||
+		!s.initialised() || sd.m < 0 || sd.state.using_fake_npc || sd.state.warping || sd.state.autotrade ||
+		sd.state.vending || sd.state.buyingstore || sd.state.trading || sd.state.storage_flag || sd.trade_partner.id ||
+		sd.bg_id || pc_isdead(&sd) || sd.sc.getSCE(SC_JAILED) || (sd.state.block_action & PCBLOCK_NPCCLICK) ||
+		sd.st != &st || !st.oid || sd.npc_id != st.oid || st.rid != sd.id || st.bk_st || !st.script ||
+		!st_db || idb_get(st_db,st.id) != &st || std::strcmp(map_mapid2mapname(sd.m),"prontera")) return false;
+	auto* nd = npc_name2id("cz_market_desk");
+	return nd && nd == map_id2nd(st.oid) && nd->m == sd.m && nd->x == 176 && nd->y == 189 &&
+		std::abs(sd.x - nd->x) <= 4 && std::abs(sd.y - nd->y) <= 4 && !nd->instance_id && !nd->src_id &&
+		nd->class_ >= 0 && !(nd->sc.option & OPTION_HIDE) && nd->subtype == NPCTYPE_SCRIPT &&
+		nd->u.scr.script == st.script && !nd->dynamicnpc.owner_char_id && !npc_is_hidden_dynamicnpc(*nd,sd) &&
+		npc_checknear(&sd,nd) == nd;
+}
+static bool desk_here(map_session_data& sd, const script_state& st) {
+	return !sd.checkpoint.busy() && desk_present(sd,st);
+}
+static bool desk_bound(const map_session_data& sd, const Desk& d) {
+	const auto* st = sd.st;
+	return d.ticket && st && st->desk_ticket == d.ticket && st->id == d.script_id && st->oid == d.oid &&
+		st->rid == sd.id && sd.npc_id == d.oid && st_db && idb_get(st_db,d.script_id) == st &&
+		d.sent.key.aid == sd.status.account_id && d.sent.key.cid == sd.status.char_id &&
+		d.sent.key.epoch == sd.checkpoint.session.epoch;
+}
+static int32 desk_show(script_state& st, const cz_desk::Reply& p) {
+	if (p.status != cz_desk::Status::ok) return static_cast<int32>(p.status);
+	setd_sub_num(&st,nullptr,".@mk_more",0,p.more,nullptr);
+	for (int32 i = 0; i < p.count; ++i) {
+		const auto& r = p.rows[i];
+		setd_sub_str(&st,nullptr,".@mk_order$",i,std::to_string(r.order).c_str(),nullptr);
+		setd_sub_num(&st,nullptr,".@mk_kind",i,r.type,nullptr);
+		setd_sub_num(&st,nullptr,".@mk_item",i,r.item_id,nullptr);
+		setd_sub_num(&st,nullptr,".@mk_plain",i,r.plain,nullptr);
+		setd_sub_num(&st,nullptr,".@mk_qty",i,r.quantity,nullptr);
+		setd_sub_num(&st,nullptr,".@mk_price",i,r.price,nullptr);
+		setd_sub_num(&st,nullptr,".@mk_bid",i,r.high,nullptr);
+		setd_sub_num(&st,nullptr,".@mk_step",i,r.step,nullptr);
+		setd_sub_num(&st,nullptr,".@mk_end",i,static_cast<int64>(r.expires),nullptr);
+		setd_sub_num(&st,nullptr,".@mk_own",i,r.mine,nullptr);
+		setd_sub_num(&st,nullptr,".@mk_lead",i,r.leading,nullptr);
+	}
+	return p.count;
+}
+
+// Modes 0..3: 0 first, 1 next, 2 refresh. Mode 4: confirmed, 1-based
+// row of the displayed owner page. Mode 5 only looks up our last uncertain key.
+int32 desk_call(script_state& st, int64 mode, int64 filter, int64 action) {
+	using M = cz_desk::Mode;
+	using S = cz_desk::Status;
+	constexpr int32 stale = static_cast<int32>(S::stale), busy = static_cast<int32>(S::busy);
+	auto* sd = map_id2sd(st.rid);
+	if (!sd || mode < 0 || mode > 5 || filter < 0 || filter > INT32_MAX || action < 0 ||
+		(mode < 4 && action > 2) || (mode == 3 && filter) || (mode == 4 && (!action || action > cz_desk::page_size)) ||
+		(mode == 5 && (filter || action))) return stale;
+	auto& s = sd->checkpoint;
+	if (!s.desk) s.desk = std::make_unique<Desk>();
+	auto& d = *s.desk;
+	if (st.state == RERUNLINE) {
+		if (!desk_bound(*sd,d) || st.pos != d.pos) return stale;
+		if (d.waiting) return desk_wait; // Repeated client Next is not a new order.
+		if (!d.ready) return stale;
+		d.ready = false;
+		if ((d.sent.mode == M::claims || d.sent.mode == M::all) && d.page.status == S::ok) {
+			d.shown_wallet = sd->status.zeny;
+			setd_sub_num(&st,nullptr,".@mk_wallet",0,d.shown_wallet,nullptr);
+			setd_sub_num(&st,nullptr,".@mk_limit",0,MAX_ZENY,nullptr);
+		}
+		return desk_show(st,d.page);
+	}
+	if (st.state != RUN || !desk_here(*sd,st) || !chrif_isconnected() || s.pending || s.queued ||
+		s.next >= UINT64_MAX-1 || s.session.revision == UINT64_MAX || !global_core || !global_core->is_running()) return busy;
+	const auto now = gettick();
+	if (d.waiting && DIFF_TICK(now,d.started) < 8000) return busy;
+	if (d.ticket && DIFF_TICK(now,d.started) < 250) return busy;
+	cz_desk::Request q{};
+	q.mode = static_cast<M>(mode);
+	q.format = cz_desk::protocol;
+	const auto& old = d.page;
+	if (q.mode == M::receipt) {
+		if (!d.unclear_order) return 0;
+		q.order = d.unclear_order;
+		q.version = d.unclear_version;
+	} else if (q.mode == M::cancel) {
+		if (d.unclear_order) return static_cast<int32>(S::uncertain);
+		if (!desk_bound(*sd,d) || old.status != S::ok || old.query.mode != M::mine || old.query.filter != filter ||
+			action > old.count || DIFF_TICK(now,d.started) >= 30000 || s.session.revision != old.query.key.expected ||
+			map_getmapflag(sd->m,MF_NOTRADE) || sd->state.banking || sd->chatID || pc_cant_act2(sd) ||
+			!(pc_has_permission(sd,PC_PERM_TRADE) || pc_has_permission(sd,PC_PERM_TRADE_UNCONDITIONAL))) return stale;
+		const auto& row = old.rows[action-1];
+		if (!row.mine || row.high || row.leading) return stale;
+		q.order = row.order;
+		q.version = row.version;
+	} else {
+		q.filter = static_cast<uint32>(filter);
+		if (action) {
+			if (!desk_bound(*sd,d) || old.status != S::ok || old.query.mode != q.mode || old.query.filter != q.filter) return stale;
+			if (action == 1 && (!old.more || !old.count)) return stale;
+			q.after = action == 1 ? old.rows[old.count-1].id : old.query.after;
+		}
+	}
+	q.key = key(*sd);
+	if (!cz_desk::valid(q)) return stale;
+	if (q.mode == M::cancel) {
+		d.unclear_order = q.order;
+		d.unclear_version = q.version;
+	}
+	d.quote = {};
+	d.quote_row = 0;
+	d.page = {};
+	d.sent = q;
+	d.script_id = st.id;
+	d.oid = st.oid;
+	d.pos = st.pos;
+	d.started = now;
+	d.ticket = st.desk_ticket = q.key.operation;
+	d.waiting = true;
+	d.ready = false;
+	constexpr uint16 len = 4 + sizeof(q);
+	WFIFOHEAD(inter_fd,len);
+	WFIFOW(inter_fd,0) = cz_desk::request;
+	WFIFOW(inter_fd,2) = len;
+	std::memcpy(WFIFOP(inter_fd,4),&q,sizeof(q));
+	WFIFOSET(inter_fd,len);
+	return desk_wait;
+}
+
+static void desk_finish(map_session_data& sd, const cz_desk::Reply* received) {
+	using S = cz_desk::Status;
+	auto& d = *sd.checkpoint.desk;
+	d.waiting = false;
+	if (!desk_bound(sd,d) || sd.st->pos != d.pos || sd.st->state != RERUNLINE) return;
+	if (!desk_here(sd,*sd.st)) { pc_close_npc(&sd,1); return; }
+	const bool release = cz_desk::release_mode(d.sent.mode);
+	if (!received || !cz_desk::matches(*received,d.sent) || sd.checkpoint.session.revision != d.sent.key.expected ||
+		DIFF_TICK(gettick(),d.started) >= 8000) {
+		d.page = {};
+		d.page.status = release ? S::uncertain : S::unavailable;
+	} else {
+		d.page = *received;
+		const auto status = d.page.status;
+		if (release && (status == S::released || status == S::not_released ||
+			(d.sent.mode == cz_desk::Mode::cancel && (status == S::stale || status == S::bid)))) {
+			d.unclear_order = d.unclear_version = 0;
+		} else if (release) d.page.status = S::uncertain;
+	}
+	d.ready = true;
+	run_script_main(sd.st); // May end the dialogue or remove the character.
+}
+static bool desk_received(int32 fd) {
+	if (fd != inter_fd || RFIFOW(fd,2) != 4+sizeof(cz_desk::Reply)) return false;
+	cz_desk::Reply response{};
+	std::memcpy(&response,RFIFOP(fd,4),sizeof(response));
+	auto* sd = map_id2sd(response.query.key.aid);
+	if (!sd || !sd->checkpoint.desk) return true;
+	auto& d = *sd->checkpoint.desk;
+	if (d.waiting && std::memcmp(&response.query,&d.sent,sizeof(d.sent)) == 0) desk_finish(*sd,&response);
+	return true;
+}
+static void desk_expire(map_session_data& sd, bool reset) {
+	const auto* d = sd.checkpoint.desk.get();
+	if (d && d->waiting && (reset || DIFF_TICK(gettick(),d->started) >= 8000)) desk_finish(sd,nullptr);
+}

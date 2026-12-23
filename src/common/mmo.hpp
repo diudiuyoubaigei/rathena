@@ -47,7 +47,7 @@
 
 #ifndef INVENTORY_EXPANSION_SIZE
 	#if PACKETVER_MAIN_NUM >= 20181031 || PACKETVER_RE_NUM >= 20181031 || PACKETVER_ZERO_NUM >= 20181114
-		#define INVENTORY_EXPANSION_SIZE 100 // Amount of additional inventory slots a player can have
+		#define INVENTORY_EXPANSION_SIZE 500 // 100 base slots + 500 free slots on expansion-capable clients
 	#else
 		#define INVENTORY_EXPANSION_SIZE 0
 	#endif
@@ -467,6 +467,11 @@ struct s_storage {
 		struct item items_guild[MAX_GUILD_STORAGE];
 	} u;
 };
+
+// Internal containers are sent as complete snapshots, never as UI pages.
+static_assert(MAX_INVENTORY <= INT16_MAX - 2, "client_index adds two to a signed index");
+static_assert(sizeof(s_storage) + 64 < UINT16_MAX, "storage snapshot exceeds inter-server framing");
+static_assert(sizeof(item) * MAX_INVENTORY + 8 < UINT16_MAX, "guild return exceeds inter-server framing");
 
 struct s_storage_table {
 	char name[NAME_LENGTH];

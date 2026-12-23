@@ -18,6 +18,7 @@
 #include "char.hpp"
 #include "char_logif.hpp"
 #include "inter.hpp"
+#include "cz_checkpoint.hpp"
 
 using namespace rathena;
 
@@ -361,148 +362,98 @@ int32 chmapif_parse_getusercount(int32 fd, int32 id){
  * @return : 0 not enough data received, 1 success
  */
 int32 chmapif_parse_regmapuser(int32 fd, int32 id){
-	if (RFIFOREST(fd) < 6 || RFIFOREST(fd) < RFIFOW(fd,2))
-		return 0;
-	else {
-		//TODO: When data mismatches memory, update guild/party online/offline states.
-		map_server[id].users = RFIFOW(fd,4);
-
-		// Set all chars from this server as 'unknown'
-		for( const auto& pair : char_get_onlinedb() ){
-			char_db_setoffline( pair.second, id );
-		}
-
-		for( int32 i = 0; i < map_server[id].users; i++ ){
-			uint32 aid = RFIFOL(fd,6+i*8);
-			uint32 cid = RFIFOL(fd,6+i*8+4);
-
-			std::shared_ptr<struct online_char_data> character = util::umap_find( char_get_onlinedb(), aid );
-
-			if( character != nullptr ){
-				if( character->server > -1 && character->server != id ){
-					ShowNotice("Set map user: Character (%d:%d) marked on map server %d, but map server %d claims to have (%d:%d) online!\n",
-						character->account_id, character->char_id, character->server, id, aid, cid);
-					mapif_disconnectplayer(map_server[character->server].fd, character->account_id, character->char_id, 2);
-				}
-			}else{
-				character = std::make_shared<struct online_char_data>( aid );
-				char_get_onlinedb()[aid] = character;
-			}
-
-			character->server = id;
-			character->char_id = cid;
-		}
-		//If any chars remain in -2, they will be cleaned in the cleanup timer.
-		RFIFOSKIP(fd,RFIFOW(fd,2));
+	if (RFIFOREST(fd) < 4) return 0;
+	const size_t size = RFIFOW(fd,2);
+	if (size < 6 || map_server[id].checkpoint_ready || map_server[id].maps.empty()) { set_eof(fd); return 0; }
+	if (RFIFOREST(fd) < size) return 0;
+	const size_t count = RFIFOW(fd,4);
+	if (size != 6 + count * sizeof(cz_save::Resume)) { set_eof(fd); return 0; }
+	std::vector<cz_save::Resume> roster(count);
+	if (count) std::memcpy(roster.data(), RFIFOP(fd,6), size-6);
+	RFIFOSKIP(fd,size);
+	//TODO: When data mismatches memory, update guild/party online/offline states.
+	// Do not replace another live writer or trust a partial roster as evidence of logout.
+	for (const auto& entry : roster) {
+		if (entry.leaving) continue;
+		auto current = util::umap_find(char_get_onlinedb(),entry.key.aid);
+		if (current && current->server >= 0 && current->server != id) { set_eof(fd); return 0; }
 	}
+	if (!cz_char::reconcile(id,roster)) {
+		ShowWarning("Checkpoint reconciliation failed; map not admitted.\n");
+		set_eof(fd);
+		return 0;
+	}
+	map_server[id].users = 0;
+	for (const auto& entry : roster) {
+		if (entry.leaving) continue;
+		const auto& k = entry.key;
+		auto& character = char_get_onlinedb()[k.aid];
+		if (!character) character = std::make_shared<online_char_data>(k.aid);
+		if (character->waiting_disconnect != INVALID_TIMER) {
+			delete_timer(character->waiting_disconnect,char_chardb_waiting_disconnect);
+			character->waiting_disconnect = INVALID_TIMER;
+		}
+		character->server = id;
+		character->char_id = k.cid;
+		++map_server[id].users;
+		chlogif_send_setacconline(k.aid);
+	}
+	map_server[id].checkpoint_ready = true;
+	WFIFOHEAD(fd,3);
+	WFIFOW(fd,0) = 0x2b29;
+	WFIFOB(fd,2) = cz_save::accepted;
+	WFIFOSET(fd,3);
 	return 1;
 }
 
-/**
- * Map-serv request to save mmo_char_status in sql
- * Receive character data from map-server for saving
- * @param fd: which fd to parse from
- * @param id: which map_serv id
- * @return : 0 not enough data received, 1 success
- */
-int32 chmapif_parse_reqsavechar(int32 fd, int32 id){
-	if (RFIFOREST(fd) < 4 || RFIFOREST(fd) < RFIFOW(fd,2))
-		return 0;
-	else {
-		uint32 aid = RFIFOL( fd, 4 ), cid = RFIFOL( fd, 8 );
-		uint16 size = RFIFOW( fd, 2 );
-
-		if (size - 13 != sizeof(struct mmo_charstatus))
-		{
-			ShowError("parse_from_map (save-char): Size mismatch! %d != %" PRIuPTR "\n", size-13, sizeof(struct mmo_charstatus));
-			RFIFOSKIP(fd,size);
-			return 1;
-		}
-
-		std::shared_ptr<struct online_char_data> character = util::umap_find( char_get_onlinedb(), aid );
-
-		//Check account only if this ain't final save. Final-save goes through because of the char-map reconnect
-		if( RFIFOB( fd, 12 ) || RFIFOB( fd, 13 ) || ( character != nullptr && character->char_id == cid ) ){
-			struct mmo_charstatus char_dat;
-			memcpy(&char_dat, RFIFOP(fd,13), sizeof(struct mmo_charstatus));
-			char_mmo_char_tosql(cid, &char_dat);
-		} else {	//This may be valid on char-server reconnection, when re-sending characters that already logged off.
-			ShowError("parse_from_map (save-char): Received data for non-existant/offline character (%d:%d).\n", aid, cid);
-			char_set_char_online(id, cid, aid);
-		}
-
-		if (RFIFOB(fd,12))
-		{	//Flag, set character offline after saving. [Skotlex]
-			char_set_char_offline(cid, aid);
-			WFIFOHEAD(fd,10);
-			WFIFOW(fd,0) = 0x2b21; //Save ack only needed on final save.
-			WFIFOL(fd,2) = aid;
-			WFIFOL(fd,6) = cid;
-			WFIFOSET(fd,10);
-		}
-		RFIFOSKIP(fd,size);
-	}
-	return 1;
-}
-
+// Legacy status-only saves have no session fence and are not accepted.
 /**
  * Inform mapserv of a new character selection request
  * @param fd : FD link tomapserv
  * @param aid : Player account id
  * @param res : result, 0=not ok, 1=ok
  */
-void chmapif_charselres(int32 fd, uint32 aid, uint8 res){
-	WFIFOHEAD(fd,7);
+void chmapif_charselres(int32 fd, uint32 aid, uint8 res, uint64 epoch, uint64 operation){
+	WFIFOHEAD(fd,23);
 	WFIFOW(fd,0) = 0x2b03;
 	WFIFOL(fd,2) = aid;
 	WFIFOB(fd,6) = res;
-	WFIFOSET(fd,7);
+	WFIFOQ(fd,7) = epoch;
+	WFIFOQ(fd,15) = operation;
+	WFIFOSET(fd,23);
 }
 
-/**
- * Player Requesting char-select from map_serv
- * @param fd: which fd to parse from
- * @return : 0 not enough data received, 1 success
- */
+// An identical retry may reuse an unconsumed redirect, never replace another login.
+static bool redirect_available(uint32 aid, uint32 cid, uint64 epoch, uint64 op, uint32 login1, uint32 login2) {
+	auto active = util::umap_find(char_get_onlinedb(),aid);
+	if (active && active->fd >= 0 && session_isActive(active->fd)) return false;
+	auto node = util::umap_find(char_get_authdb(),aid);
+	return !node || (node->char_id == cid && node->source_epoch == epoch && node->source_operation == op &&
+		node->login_id1 == login1 && node->login_id2 == login2);
+}
+
 int32 chmapif_parse_authok(int32 fd){
-	if( RFIFOREST(fd) < 18 )
-		return 0;
-	else{
-		uint32 account_id = RFIFOL(fd,2);
-		uint32 login_id1 = RFIFOL(fd,6);
-		uint32 login_id2 = RFIFOL(fd,10);
-		uint32 ip = RFIFOL(fd,14);
-		RFIFOSKIP(fd,18);
-
-		if( !global_core->is_running() ){
-			chmapif_charselres(fd,account_id,0);
-		}else{
-			// create temporary auth entry
-			std::shared_ptr<struct auth_node> node = std::make_shared<struct auth_node>();
-
-			node->account_id = account_id;
-			node->char_id = 0;
-			node->login_id1 = login_id1;
-			node->login_id2 = login_id2;
-			//node->sex = 0;
-			node->ip = ntohl(ip);
-			//node->expiration_time = 0; // unlimited/unknown time by default (not display in map-server)
-			//node->gmlevel = 0;
-
-			char_get_authdb()[node->account_id] = node;
-
-			//Set char to "@ char select" in online db [Kevin]
-			char_set_charselect(account_id);
-			
-			std::shared_ptr<struct online_char_data> character = util::umap_find( char_get_onlinedb(), account_id );
-
-			if( character != nullptr ){
-				character->pincode_success = true;
-			}
-
-			chmapif_charselres(fd,account_id,1);
-		}
+	if (RFIFOREST(fd) < 38) return 0;
+	const uint32 aid = RFIFOL(fd,2), cid = RFIFOL(fd,18);
+	const uint32 login1 = RFIFOL(fd,6), login2 = RFIFOL(fd,10), ip = RFIFOL(fd,14);
+	const uint64 epoch = RFIFOQ(fd,22), op = RFIFOQ(fd,30);
+	RFIFOSKIP(fd,38);
+	const bool allowed = global_core->is_running() && login1 &&
+		cz_char::finalised(fd,aid,cid,epoch,op,cz_save::selection) && redirect_available(aid,0,epoch,op,login1,login2);
+	if (allowed) {
+		auto node = std::make_shared<auth_node>();
+		node->account_id = aid;
+		node->char_id = 0;
+		node->login_id1 = login1;
+		node->login_id2 = login2;
+		node->ip = ntohl(ip);
+		node->source_epoch = epoch;
+		node->source_operation = op;
+		char_get_authdb()[aid] = node;
+		char_set_charselect(aid);
+		char_get_onlinedb().at(aid)->pincode_success = true;
 	}
+	chmapif_charselres(fd,aid,allowed ? 1 : 0,epoch,op);
 	return 1;
 }
 
@@ -593,12 +544,13 @@ int32 chmapif_parse_req_skillcooldown(int32 fd){
  */
 void chmapif_changemapserv_ack(int32 fd, bool nok){
 	// TODO: Refactor... You crazy *** [Lemongrass]
-    WFIFOHEAD( fd, 28 + MAP_NAME_LENGTH_EXT );
-    WFIFOW(fd,0) = 0x2b06;
-    memcpy( WFIFOP( fd, 2 ), RFIFOP( fd, 2 ), 26 + MAP_NAME_LENGTH_EXT );
-    if(nok) 
-	WFIFOL(fd,6) = 0; //Set login1 to 0.(not ok)
-    WFIFOSET( fd, 28 + MAP_NAME_LENGTH_EXT );
+	WFIFOHEAD(fd,44 + MAP_NAME_LENGTH_EXT);
+	WFIFOW(fd,0) = 0x2b06;
+	std::memcpy(WFIFOP(fd,2),RFIFOP(fd,2),26 + MAP_NAME_LENGTH_EXT);
+	if (nok) WFIFOL(fd,6) = 0;
+	WFIFOQ(fd,28 + MAP_NAME_LENGTH_EXT) = RFIFOQ(fd,37 + MAP_NAME_LENGTH_EXT);
+	WFIFOQ(fd,36 + MAP_NAME_LENGTH_EXT) = RFIFOQ(fd,45 + MAP_NAME_LENGTH_EXT);
+	WFIFOSET(fd,44 + MAP_NAME_LENGTH_EXT);
 }
 
 /**
@@ -607,13 +559,22 @@ void chmapif_changemapserv_ack(int32 fd, bool nok){
  * @return : 0 not enough data received, 1 success
  */
 int32 chmapif_parse_reqchangemapserv(int32 fd){
-	if( RFIFOREST( fd ) < ( 37 + MAP_NAME_LENGTH_EXT ) ){
+	if( RFIFOREST( fd ) < ( 53 + MAP_NAME_LENGTH_EXT ) ){
 		return 0;
 	}
 	else {
 		int32 map_id, map_fd = -1;
 		struct mmo_charstatus char_dat;
 		int32 offset = 18 + MAP_NAME_LENGTH_EXT;
+		const uint32 aid = RFIFOL(fd,2), cid = RFIFOL(fd,14);
+		const uint64 epoch = RFIFOQ(fd,offset+19), op = RFIFOQ(fd,offset+27);
+		if (!std::memchr(RFIFOP(fd,18),0,MAP_NAME_LENGTH_EXT) || !RFIFOL(fd,6) ||
+			!cz_char::finalised(fd,aid,cid,epoch,op,cz_save::handoff) ||
+			!redirect_available(aid,cid,epoch,op,RFIFOL(fd,6),RFIFOL(fd,10))) {
+			chmapif_changemapserv_ack(fd,true);
+			RFIFOSKIP(fd,53+MAP_NAME_LENGTH_EXT);
+			return 1;
+		}
 
 		map_id = char_search_mapserver( RFIFOCP( fd, 18 ), ntohl( RFIFOL( fd, offset + 4 ) ), ntohs( RFIFOW( fd, offset + 8 ) ) ); //Locate mapserver by ip and port.
 		if (map_id >= 0)
@@ -631,10 +592,9 @@ int32 chmapif_parse_reqchangemapserv(int32 fd){
 		}
 
 		if( global_core->is_running() &&
-			session_isActive(map_fd) &&
-			char_data )
+			map_fd != fd && session_isActive(map_fd) &&
+			char_data && char_data->account_id == aid && char_data->char_id == cid && char_data->sex == RFIFOB(fd,offset+10) )
 		{	//Send the map server the auth of this player.
-			uint32 aid = RFIFOL( fd, 2 );
 
 			//Update the "last map" as this is where the player must be spawned on the new map server.
 			safestrncpy( char_data->last_point.map, RFIFOCP( fd, 18 ), MAP_NAME_LENGTH_EXT );
@@ -654,6 +614,8 @@ int32 chmapif_parse_reqchangemapserv(int32 fd){
 			node->ip = ntohl( RFIFOL( fd, offset + 11 ) );
 			node->group_id = RFIFOL( fd, offset + 15 );
 			node->changing_mapservers = 1;
+			node->source_epoch = epoch;
+			node->source_operation = op;
 
 			char_get_authdb()[node->account_id] = node;
 
@@ -672,7 +634,7 @@ int32 chmapif_parse_reqchangemapserv(int32 fd){
 		} else { //Reply with nak
 			chmapif_changemapserv_ack(fd,1);
 		}
-		RFIFOSKIP( fd, 37 + MAP_NAME_LENGTH_EXT );
+		RFIFOSKIP( fd, 53 + MAP_NAME_LENGTH_EXT );
 	}
 	return 1;
 }
@@ -885,41 +847,20 @@ int32 chmapif_parse_reqdivorce(int32 fd){
  * @return : 0 not enough data received, 1 success
  */
 int32 chmapif_parse_setcharoffline(int32 fd){
-	if (RFIFOREST(fd) < 6)
-		return 0;
-	char_set_char_offline(RFIFOL(fd,2),RFIFOL(fd,6));
-	RFIFOSKIP(fd,10);
+	if (RFIFOREST(fd) < 26) return 0;
+	const uint32 cid = RFIFOL(fd,2), aid = RFIFOL(fd,6);
+	const uint64 epoch = RFIFOQ(fd,10), op = RFIFOQ(fd,18);
+	RFIFOSKIP(fd,26);
+	if (!cz_char::release(fd,aid,cid,epoch,op)) return 1;
+	auto auth = util::umap_find(char_get_authdb(),aid);
+	const bool own_redirect = auth && op && auth->source_epoch == epoch && auth->source_operation == op;
+	if (own_redirect) char_get_authdb().erase(aid);
+	auto player = util::umap_find(char_get_onlinedb(),aid);
+	if (player && player->char_id == cid) char_set_char_offline(cid,aid);
+	else if (own_redirect && player && player->char_id == UINT32_MAX && player->fd == -1) char_set_char_offline(UINT32_MAX,aid);
 	return 1;
 }
 
-
-/**
- * Reset all chars to offline
- * @author [Wizputer]
- * @param fd: which fd to parse from
- * @param id: which map_serv id
- * @return : 0 not enough data received, 1 success
- */
-int32 chmapif_parse_setalloffline(int32 fd, int32 id){
-	char_set_all_offline(id);
-	RFIFOSKIP(fd,2);
-	return 1;
-}
-
-/**
- * Character set online
- * @author [Wizputer]
- * @param fd: which fd to parse from
- * @param id: which map_serv id
- * @return : 0 not enough data received, 1 success
- */
-int32 chmapif_parse_setcharonline(int32 fd, int32 id){
-	if (RFIFOREST(fd) < 10)
-		return 0;
-	char_set_char_online(id, RFIFOL(fd,2),RFIFOL(fd,6));
-	RFIFOSKIP(fd,10);
-	return 1;
-}
 
 /**
  * Build and send fame ranking lists
@@ -1030,8 +971,10 @@ int32 chmapif_parse_reqauth(int32 fd, int32 id){
 			cd = util::umap_find( char_get_chardb(), char_id );
 		}
 
-		if( global_core->is_running() && autotrade && cd ){
-			uint16 mmo_charstatus_len = sizeof(struct mmo_charstatus) + 25;
+		cz_save::Session checkpoint{};
+		const bool owns = cd && cd->char_id == char_id && cd->account_id == account_id;
+		if( global_core->is_running() && autotrade && owns && cz_char::open(id,*cd,checkpoint) ){
+			uint16 mmo_charstatus_len = sizeof(struct mmo_charstatus) + 25 + sizeof(checkpoint);
 
 			WFIFOHEAD(fd,mmo_charstatus_len);
 			WFIFOW(fd,0) = 0x2afd;
@@ -1043,11 +986,12 @@ int32 chmapif_parse_reqauth(int32 fd, int32 id){
 			WFIFOL(fd,20) = 0;
 			WFIFOB(fd,24) = 0;
 			memcpy( WFIFOP( fd, 25 ), cd.get(), sizeof(struct mmo_charstatus));
+			std::memcpy(WFIFOP(fd,25+sizeof(*cd)),&checkpoint,sizeof(checkpoint));
 			WFIFOSET(fd, WFIFOW(fd,2));
 
 			char_set_char_online(id, char_id, account_id);
 		} else if( global_core->is_running() &&
-			cd != nullptr &&
+			!autotrade && owns &&
 			node != nullptr &&
 			node->account_id == account_id &&
 			node->char_id == char_id &&
@@ -1056,9 +1000,9 @@ int32 chmapif_parse_reqauth(int32 fd, int32 id){
 #if PACKETVER < 20141016
 			&& node->sex == sex
 #endif
-			)
+			&& cz_char::open(id,*cd,checkpoint))
 		{// auth ok
-			uint16 mmo_charstatus_len = sizeof(struct mmo_charstatus) + 25;
+			uint16 mmo_charstatus_len = sizeof(struct mmo_charstatus) + 25 + sizeof(checkpoint);
 
 			WFIFOHEAD(fd,mmo_charstatus_len);
 			WFIFOW(fd,0) = 0x2afd;
@@ -1070,6 +1014,7 @@ int32 chmapif_parse_reqauth(int32 fd, int32 id){
 			WFIFOL(fd,20) = node->group_id;
 			WFIFOB(fd,24) = node->changing_mapservers;
 			memcpy( WFIFOP( fd, 25 ), cd.get(), sizeof( struct mmo_charstatus ) );
+			std::memcpy(WFIFOP(fd,25+sizeof(*cd)),&checkpoint,sizeof(checkpoint));
 			WFIFOSET(fd, WFIFOW(fd,2));
 
 			// only use the auth once and mark user online
@@ -1407,6 +1352,7 @@ int32 chmapif_parse(int32 fd){
 	}
 	if( session[fd]->flag.eof )
 	{
+		cz_char::reset(id);
 		do_close(fd);
 		map_server[id].fd = -1;
 		chmapif_on_disconnect(id);
@@ -1420,7 +1366,7 @@ int32 chmapif_parse(int32 fd){
 			case 0x2afc: next=chmapif_parse_askscdata(fd); break;
 			case 0x2afe: next=chmapif_parse_getusercount(fd,id); break; //get nb user
 			case 0x2aff: next=chmapif_parse_regmapuser(fd,id); break; //register users
-			case 0x2b01: next=chmapif_parse_reqsavechar(fd,id); break;
+			case 0x2b01: set_eof(fd); return 0; // no unfenced status writes
 			case 0x2b02: next=chmapif_parse_authok(fd); break;
 			case 0x2b05: next=chmapif_parse_reqchangemapserv(fd); break;
 			case 0x2b07: next=chmapif_parse_askrmfriend(fd); break;
@@ -1433,8 +1379,8 @@ int32 chmapif_parse(int32 fd){
 			case 0x2b13: next=chmapif_parse_updmapip(fd,id); break;
 			case 0x2b15: next=chmapif_parse_req_saveskillcooldown(fd); break;
 			case 0x2b17: next=chmapif_parse_setcharoffline(fd); break;
-			case 0x2b18: next=chmapif_parse_setalloffline(fd,id); break;
-			case 0x2b19: next=chmapif_parse_setcharonline(fd,id); break;
+			case 0x2b18: case 0x2b19: // Unversioned online/offline must not override a fenced session.
+				set_eof(fd); return 0;
 			case 0x2b1a: next=chmapif_parse_reqfamelist(fd); break;
 			case 0x2b1c: next=chmapif_parse_save_scdata(fd); break;
 			case 0x2b23: next=chmapif_parse_keepalive(fd); break;
@@ -1463,7 +1409,17 @@ int32 chmapif_parse(int32 fd){
 
 
 // Initialization process (currently only initialization inter_mapif)
+static TIMER_FUNC(cz_expire_fragments) {
+	cz_char::expire(tick);
+	return 0;
+}
+
 int32 chmapif_init(int32 fd){
+	static int32 cleanup = INVALID_TIMER;
+	if (cleanup == INVALID_TIMER) {
+		add_timer_func_list(cz_expire_fragments,"cz_expire_fragments");
+		cleanup = add_timer_interval(gettick()+5000,cz_expire_fragments,0,0,5000);
+	}
 	return inter_mapif_init(fd);
 }
 

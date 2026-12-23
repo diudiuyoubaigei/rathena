@@ -16,6 +16,8 @@
 
 #include "script.hpp"
 
+namespace cz_instance { struct Run; }
+
 enum send_target : uint8;
 struct block_list;
 
@@ -71,6 +73,8 @@ struct s_instance_data {
 	bool nomapflag;
 	struct reg_db regs; ///< Instance variables for scripts
 	std::vector<s_instance_map> map; ///< Array of maps in instance
+	bool difficulty_locked = false; ///< Either explicit choice or the first arrival closes selection.
+	std::shared_ptr<cz_instance::Run> friends; ///< Only allocated on an explicit, approved opt-in.
 
 	s_instance_data() :
 		id(0),

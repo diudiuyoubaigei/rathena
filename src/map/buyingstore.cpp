@@ -114,7 +114,8 @@ int8 buyingstore_setup(map_session_data* sd, unsigned char slots){
 * @return 0 If success, 1 - Cannot open, 2 - Manner penalty, 3 - Mapflag restiction, 4 - Cell restriction, 5 - Invalid count/result, 6 - Cannot give item, 7 - Will be overweight
 */
 int8 buyingstore_create( map_session_data* sd, int32 zenylimit, unsigned char result, const char* storename, const struct PACKET_CZ_REQ_OPEN_BUYING_STORE_sub* itemlist, uint32 count, struct s_autotrader *at ){
-	uint32 i, weight, listidx;
+	uint32 i, listidx;
+	uint64 weight;
 	char message_sql[MESSAGE_SIZE*2];
 	StringBuf buf;
 
@@ -202,7 +203,7 @@ int8 buyingstore_create( map_session_data* sd, int32 zenylimit, unsigned char re
 			}
 		}
 
-		weight+= id->weight*item->amount;
+		weight += uint64(id->weight) * item->amount;
 		sd->buyingstore.items[i].nameid = item->itemId;
 		sd->buyingstore.items[i].amount = item->amount;
 		sd->buyingstore.items[i].price  = item->price;
@@ -215,10 +216,10 @@ int8 buyingstore_create( map_session_data* sd, int32 zenylimit, unsigned char re
 		return 5;
 	}
 
-	if( pc_getpercentweight(*sd, weight) >= battle_config.major_overweight_rate )
+	if (weight * 100 >= uint64(sd->max_weight) * battle_config.major_overweight_rate)
 	{// not able to carry all wanted items without getting overweight (90%)
 		sd->buyingstore.slots = 0;
-		clif_buyingstore_open_failed(sd, BUYINGSTORE_CREATE_OVERWEIGHT, weight);
+		clif_buyingstore_open_failed(sd, BUYINGSTORE_CREATE_OVERWEIGHT, static_cast<uint32>(std::min<uint64>(weight, UINT32_MAX)));
 		return 7;
 	}
 
@@ -324,12 +325,12 @@ void buyingstore_open(map_session_data* sd, uint32 account_id)
 */
 void buyingstore_trade( map_session_data* sd, uint32 account_id, uint32 buyer_id, const struct PACKET_CZ_REQ_TRADE_BUYING_STORE_sub* itemlist, uint32 count ){
 	int32 zeny = 0;
-	uint32 weight;
+	uint32 sold[MAX_BUYINGSTORE_SLOTS]{};
 	map_session_data* pl_sd;
 
 	nullpo_retv(sd);
 
-	if( count == 0 )
+	if (!itemlist || count == 0 || count > MAX_INVENTORY || sd->status.account_id == account_id)
 	{// nothing to do
 		return;
 	}
@@ -365,7 +366,7 @@ void buyingstore_trade( map_session_data* sd, uint32 account_id, uint32 buyer_id
 	if( pl_sd->status.zeny < pl_sd->buyingstore.zenylimit ){
 		pl_sd->buyingstore.zenylimit = pl_sd->status.zeny;
 	}
-	weight = pl_sd->weight;
+	pc_inventory_plan plan(*pl_sd);
 
 	// check item list
 	for( int32 i = 0; i < count; i++ ){
@@ -384,7 +385,7 @@ void buyingstore_trade( map_session_data* sd, uint32 account_id, uint32 buyer_id
 		int32 index = item->index - 2; // TODO: clif::server_index
 
 		// invalid input
-		if( index < 0 || index >= ARRAYLENGTH( sd->inventory.u.items_inventory ) || sd->inventory_data[index] == nullptr || sd->inventory.u.items_inventory[index].nameid != item->itemId || sd->inventory.u.items_inventory[index].amount < item->amount ){
+		if( item->amount == 0 || index < 0 || index >= sd->status.inventory_slots || index >= ARRAYLENGTH( sd->inventory.u.items_inventory ) || sd->inventory_data[index] == nullptr || sd->inventory.u.items_inventory[index].equip || sd->inventory.u.items_inventory[index].equipSwitch || sd->inventory.u.items_inventory[index].nameid != item->itemId || sd->inventory.u.items_inventory[index].amount < item->amount ){
 			clif_buyingstore_trade_failed_seller( sd, BUYINGSTORE_TRADE_SELLER_FAILED, item->itemId );
 			return;
 		}
@@ -406,33 +407,22 @@ void buyingstore_trade( map_session_data* sd, uint32 account_id, uint32 buyer_id
 		}
 
 		// buyer does not need that much of the item
-		if( pl_sd->buyingstore.items[listidx].amount < item->amount ){
+		sold[listidx] += item->amount;
+		if( pl_sd->buyingstore.items[listidx].amount < sold[listidx] ){
 			clif_buyingstore_trade_failed_seller( sd, BUYINGSTORE_TRADE_SELLER_COUNT, item->itemId );
 			return;
 		}
 
-		// buyer does not have enough space for this item
-		if( pc_checkadditem( pl_sd, item->itemId, item->amount ) == CHKADDITEM_OVERAMOUNT ){
-			clif_buyingstore_trade_failed_seller( sd, BUYINGSTORE_TRADE_SELLER_FAILED, item->itemId );
+		if (plan.add(sd->inventory.u.items_inventory[index], item->amount) != ADDITEM_SUCCESS) {
+			clif_buyingstore_trade_failed_seller(sd, BUYINGSTORE_TRADE_SELLER_FAILED, item->itemId);
 			return;
 		}
-
-		// normally this is not supposed to happen, as the total weight is
-		// checked upon creation, but the buyer could have gained items
-		if( item->amount * (uint32)sd->inventory_data[index]->weight > pl_sd->max_weight - weight ){
-			clif_buyingstore_trade_failed_seller( sd, BUYINGSTORE_TRADE_SELLER_FAILED, item->itemId );
+		const int64 price = int64(item->amount) * pl_sd->buyingstore.items[listidx].price;
+		if (price <= 0 || price + zeny > pl_sd->buyingstore.zenylimit || price + zeny > MAX_ZENY - sd->status.zeny) {
+			clif_buyingstore_trade_failed_seller(sd, BUYINGSTORE_TRADE_SELLER_ZENY, item->itemId);
 			return;
 		}
-
-		weight += item->amount * sd->inventory_data[index]->weight;
-
-		// buyer does not have enough zeny
-		if( item->amount * pl_sd->buyingstore.items[listidx].price > pl_sd->buyingstore.zenylimit - zeny ){
-			clif_buyingstore_trade_failed_seller( sd, BUYINGSTORE_TRADE_SELLER_ZENY, item->itemId );
-			return;
-		}
-
-		zeny += item->amount * pl_sd->buyingstore.items[listidx].price;
+		zeny += static_cast<int32>(price);
 	}
 
 	// process item list
@@ -446,7 +436,10 @@ void buyingstore_trade( map_session_data* sd, uint32 account_id, uint32 buyer_id
 		int32 index = item->index - 2; // TODO: clif::server_index
 
 		// move item
-		pc_additem(pl_sd, &sd->inventory.u.items_inventory[index], item->amount, LOG_TYPE_BUYING_STORE);
+		if (pc_additem(pl_sd, &sd->inventory.u.items_inventory[index], item->amount, LOG_TYPE_BUYING_STORE) != ADDITEM_SUCCESS) {
+			clif_buyingstore_trade_failed_seller(sd, BUYINGSTORE_TRADE_SELLER_FAILED, item->itemId);
+			return;
+		}
 		pc_delitem(sd, index, item->amount, 1, 0, LOG_TYPE_BUYING_STORE);
 		pl_sd->buyingstore.items[listidx].amount -= item->amount;
 

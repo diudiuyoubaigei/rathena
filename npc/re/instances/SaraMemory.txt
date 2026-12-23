@@ -10,162 +10,162 @@
 //= NPCs
 dali,130,107,6	script	Adventurer Leon	945,{
 	if (BaseLevel < 99) {
-		mes "[Adventurer Leon]";
-		mes "You know... this place doesn't seem to be safe for you. Please return to me once you have achieved ^0000FFLevel 99^000000 or higher.";
+		mes "[冒险家里昂]";
+		mes "这里很危险，等你基础等级达到 ^0000FF99 级^000000 再来吧。";
 		close;
 	}
 	if (saramemory == 1) {
-		mes "[Adventurer Leon]";
-		mes "I am not sure you have fully explored the crack in space and time yet. Perhaps you should look a bit further into it.";
+		mes "[冒险家里昂]";
+		mes "你还没探索完那道时空裂缝吧？请到次元装置（139,118）查看。";
 		close;
 	}
 	if (saramemory == 2) {
-		mes "[Adventurer Leon]";
-		mes "What did you see in there?!";
+		mes "[冒险家里昂]";
+		mes "你在那里看到了什么？";
 		next;
-		mes "[Adventurer Leon]";
-		mes "Hrumph, Sara Irene?! She's one of the 12 Valkyries. I didn't know her story was that tragic...";
+		mes "[冒险家里昂]";
+		mes "莎拉·艾琳？十二女武神之一？没想到她的身世那么悲惨……";
 		next;
-		mes "[Adventurer Leon]";
-		mes "It seems that you caused a huge misunderstanding between her and her father.";
+		mes "[冒险家里昂]";
+		mes "看来你让她和父亲之间产生了很深的误会。";
 		next;
-		mes "[Adventurer Leon]";
-		mes "You should not blame yourself for what occurred, or all the blood that was spilled. It seems that the events that day were fated to happen no matter who was there.";
+		mes "[冒险家里昂]";
+		mes "别把这场流血的悲剧归咎于自己。不论谁在场，那天的命运恐怕都不会改变。";
 		next;
-		mes "[Adventurer Leon]";
-		mes "Please don't tell anyone about your time travelling adventure. We can't have anyone thinking you more important than old Leon. Plus they wouldn't believe such a story anyway.";
+		mes "[冒险家里昂]";
+		mes "别把时空旅行的事说出去。要是大家觉得你比老里昂还了不起，那可不行。反正也没人会信！";
 		next;
 		set saramemory,3;
 		erasequest 15003;
 		getexp 770000,1000000;
-		mes "[Adventurer Leon]";
-		mes "I think in about 20 hours after you last entered the rift, it will be stable enough for you to transverse it again.";
+		mes "[冒险家里昂]";
+		mes "上次进入裂缝后需要等待。冷却按服务器下一次 04:00 到期，具体看任务记录。";
 		close;
 	}
 	if (saramemory == 3) {
 		if ((checkquest(15002,PLAYTIME) == 0) || (checkquest(15002,PLAYTIME) == 1)) {
-			mes "[Adventurer Leon]";
-			mes "I think in about 20 hours after you last entered the rift, it will be stable enough for you to transverse it again.";
+			mes "[冒险家里昂]";
+			mes "上次进入裂缝后需要等待。冷却按服务器下一次 04:00 到期，具体看任务记录。";
 			close;
 		}
 		if (checkquest(15002,PLAYTIME) == 2) {
 			erasequest 15002;
-			mes "^0000FF[ Sara's Memories ] Cooldown has been cleared. It is now possible to use the dimensional device again.^000000";
+			mes "^0000FF[莎拉的记忆] 冷却记录已清除。^000000";
 			next;
 		}
-		mes "[Adventurer Leon]";
-		mes "You wish to relive the past again?";
+		mes "[冒险家里昂]";
+		mes "你想再次回到过去吗？";
 		next;
-		switch(select("Yes:No")) {
+		switch(select("再次接受任务:暂不接受")) {
 		case 1:
-			mes "[Adventurer Leon]";
-			mes "Please venture through the dimensional device and report to me what you find within.";
+			mes "[冒险家里昂]";
+			mes "请调查次元装置（139,118），从最后的出口回来向我报告。";
 			next;
 			set saramemory,4;
 			setquest 15003;
-			mes "[Adventurer Leon]";
-			mes "Though I should warn you. It might be unstable. Make sure you enter as soon as you can.";
+			mes "[冒险家里昂]";
+			mes "裂缝并不稳定。队长创建后，大家记得各自使用装置进入。";
 			close;
 		case 2:
-			mes "[Adventurer Leon]";
-			mes "Well... I can't force you. But if you ever find the courage please talk to me again.";
+			mes "[冒险家里昂]";
+			mes "我不能勉强你。等你鼓起勇气再来找我吧。";
 			close;
 		}
 	}
 	if (saramemory == 4) {
 		if ((checkquest(15002,PLAYTIME) == 0) || (checkquest(15002,PLAYTIME) == 1)) {
-			mes "[Adventurer Leon]";
-			mes "I am not sure you have fully explored the crack in space and time yet. Perhaps you should look a bit further into it.";
+			mes "[冒险家里昂]";
+			mes "你还在冷却中，等裂缝稳定下来再来吧。";
 			close;
 		}
 		if (checkquest(15002,PLAYTIME) == 2) {
 			erasequest 15002;
-			mes "^0000FF[ Sara's Memories ] Cooldown has been cleared. It is now possible to use the dimensional device again.^000000";
+			mes "^0000FF[莎拉的记忆] 冷却记录已清除。^000000";
 			next;
 		}
-		mes "[Adventurer Leon]";
-		mes "I am not sure you have fully explored the crack in space and time yet. Perhaps you should look a bit further into it.";
+		mes "[冒险家里昂]";
+		mes "你还没探索完那道时空裂缝吧？请到次元装置（139,118）查看。";
 		next;
-		switch(select("Okay:Give up")) {
+		switch(select("保留任务:放弃任务")) {
 		case 1:
-			mes "[Adventurer Leon]";
-			mes "I am glad to hear that! Maybe someday you can be as brave as old Leon the Lion!";
+			mes "[冒险家里昂]";
+			mes "太好了，或许有一天你也会像狮子里昂一样勇敢！";
 			close;
 		case 2:
 			set saramemory,3;
 			erasequest 15003;
-			mes "[Adventurer Leon]";
-			mes "Well... I can't force you. But if you ever find the courage please talk to me again.";
+			mes "[冒险家里昂]";
+			mes "我不能勉强你。等你鼓起勇气再来找我吧。";
 			close;
 		}
 	}
 	if (saramemory == 5) {
-		mes "[Adventurer Leon]";
-		mes "What did you see in there?!";
+		mes "[冒险家里昂]";
+		mes "你在那里看到了什么？";
 		next;
-		mes "[Adventurer Leon]";
-		mes "Hrumph, Sara Irene?! She's one of the 12 Valkyries. I didn't know her story was that tragic...";
+		mes "[冒险家里昂]";
+		mes "莎拉·艾琳？十二女武神之一？没想到她的身世那么悲惨……";
 		next;
-		mes "[Adventurer Leon]";
-		mes "It seems that you caused a huge misunderstanding between her and her father.";
+		mes "[冒险家里昂]";
+		mes "看来你让她和父亲之间产生了很深的误会。";
 		next;
-		mes "[Adventurer Leon]";
-		mes "You should not blame yourself for what occurred, or all the blood that was spilled. It seems that the events that day were fated to happen no matter who was there.";
+		mes "[冒险家里昂]";
+		mes "别把这场流血的悲剧归咎于自己。不论谁在场，那天的命运恐怕都不会改变。";
 		next;
-		mes "[Adventurer Leon]";
-		mes "Please don't tell anyone about your time travelling adventure. We can't have anyone thinking you more important than old Leon. Plus they wouldn't believe such a story anyway.";
+		mes "[冒险家里昂]";
+		mes "别把时空旅行的事说出去。要是大家觉得你比老里昂还了不起，那可不行。反正也没人会信！";
 		next;
 		set saramemory,3;
 		erasequest 15003;
 		getexp 550000,550000;
-		mes "[Adventurer Leon]";
-		mes "I think in about 20 hours after you last entered the rift, it will be stable enough for you to transverse it again.";
+		mes "[冒险家里昂]";
+		mes "上次进入裂缝后需要等待。冷却按服务器下一次 04:00 到期，具体看任务记录。";
 		close;
 	}
-	mes "[Adventurer Leon]";
-	mes "Excuse my rudeness! I am Pon de Leon, the famous adventurer!";
+	mes "[冒险家里昂]";
+	mes "失礼了！我是大名鼎鼎的冒险家，庞德·里昂。";
 	next;
-	mes "[Adventurer Leon]";
-	mes "My friends call me Leon the Lion! For my tough appearance and attitude. Plus I have quite the bite!";
+	mes "[冒险家里昂]";
+	mes "朋友们叫我狮子里昂，因为我外表威猛、性子也烈。可别小看我的牙口！";
 	next;
-	mes "[Adventurer Leon]";
-	mes "You know, this is such a strange location...";
+	mes "[冒险家里昂]";
+	mes "这里真是个奇怪的地方……";
 	next;
-	mes "[Adventurer Leon]";
-	mes "As you explore it you start to see cracks in space and time. Each one covered by a dimensional device.";
+	mes "[冒险家里昂]";
+	mes "四周散布着时空裂缝，每处裂缝都有一台次元装置。";
 	next;
-	mes "[Adventurer Leon]";
-	mes "For example, I think I have caught glimpses of Payon through the one closest to us. But it doesn't seem right. Almost like it is a little bit older than it should be.";
+	mes "[冒险家里昂]";
+	mes "从最近的裂缝望过去好像是斐扬，可不太对劲。看起来比现在古老得多。";
 	next;
-	mes "[Adventurer Leon]";
-	mes "I want to explore it, but with my old age and my knees I don't seem to be quite up to the task.";
+	mes "[冒险家里昂]";
+	mes "我想进去看看，可这把年纪，膝盖也不听使唤了。";
 	next;
-	mes "[Adventurer Leon]";
-	mes "So, I would like to ask something of you.";
+	mes "[冒险家里昂]";
+	mes "所以，想拜托你一件事。";
 	next;
-	mes "[Adventurer Leon]";
-	mes "Please venture through the dimensional device and report to me what you find within.";
+	mes "[冒险家里昂]";
+	mes "请调查次元装置（139,118），从最后的出口回来向我报告。";
 	next;
 	set saramemory,1;
 	setquest 15003;
-	mes "[Adventurer Leon]";
-	mes "Though; I should warn you. It might be unstable. Make sure you enter as soon as you can.";
+	mes "[冒险家里昂]";
+	mes "裂缝并不稳定。队长创建后，大家记得各自使用装置进入。";
 	close;
 }
 
 dali,139,118,4	script	Dimensional Device#sara	10007,{
 	if (BaseLevel < 99) {
-		mes "[Adventurer Leon]";
-		mes "Hey! You are too young to be playing with that! Come back when you are at least ^0000FFLevel 99^000000!";
+		mes "[冒险家里昂]";
+		mes "次元装置需要基础 ^0000FF99 级^000000。";
 		close;
 	}
 	if ((saramemory < 1) || (saramemory == 2) || (saramemory == 3) || (saramemory == 5)) {
-		mes "[Adventurer Leon]";
-		mes "Before you go playing around with that; Why don't you come over here and talk to me?";
+		mes "[冒险家里昂]";
+		mes "先来找里昂（130,107）接任务或报告，再碰装置吧。";
 		close;
 	}
 
-	// 20 hour cooldown
+	// Renewal: next server 04:00
 	set .@ins_sara_time,checkquest(15002,PLAYTIME);
 	if (.@ins_sara_time == -1) {
 
@@ -174,190 +174,192 @@ dali,139,118,4	script	Dimensional Device#sara	10007,{
 		set .@md_name$,"Sara's Memories";
 
 		if (!.@party_id) {
-			mes "[Adventurer Leon]";
-			mes "Before you enter you need to organize a party! Don't you know how? Type /organize PARTYNAMEHERE.";
+			mes "[冒险家里昂]";
+			mes "请先组队，单人也要先建队。";
 			close;
 		}
 
 		if (is_party_leader() == true)
-			set .@menu$, "Boot up the dimensional device.:Use the dimensional device.:Cancel.";
+			set .@menu$, "队长启动装置:进入莎拉的记忆:取消";
 		else
-			set .@menu$, ":Use the dimensional device.:Cancel.";
+			set .@menu$, ":进入莎拉的记忆:取消";
 
 		switch(select(.@menu$)) {
 		case 1:
-			if (instance_create(.@md_name$) < 0) {
-				mes "Party Name: "+.@p_name$;
-				mes "Party Leader: "+strcharinfo(0);
-				mes "^0000ff"+.@md_name$+" ^000000- Reservation Failed!";
+			set .@instance,instance_create(.@md_name$);
+			if (.@instance < 0) {
+				mes "队名："+.@p_name$;
+				mes "队长："+strcharinfo(0);
+				mes "^0000ff"+.@md_name$+"^000000 创建失败。";
 				close;
 			}
-			mes "^FF0000The dimensional device boots up cleanly. Use the device to enter the crack in space and time.^000000";
+			callfunc "F_CzInstanceMode", .@instance;
+			mes "^FF0000装置已启动。请大家各自再点装置，选择进入莎拉的记忆。^000000";
 			close;
 		case 2:
 			switch(instance_enter(.@md_name$)) {
 			case IE_OTHER:
-				mes "An unknown error has occurred.";
+				mes "入场失败，请稍后再试。";
 				close;
 			case IE_NOINSTANCE:
-				mes "The memorial dungeon "+.@md_name$+" does not exist.";
-				mes "The party leader did not generate the dungeon yet.";
+				mes "副本 "+.@md_name$+" 尚未创建。";
+				mes "请等队长先启动装置。";
 				close;
 			case IE_NOMEMBER:
-				mes "Only the registered members can enter the instance "+.@md_name$+".";
+				mes "只有已登记的队员才能进入 "+.@md_name$+"。";
 				close;
 			case IE_OK:
-				mapannounce "dali",strcharinfo(0)+", member of the party "+.@p_name$+" entered the instance "+.@md_name$+".",bc_map,"0x00ff99";
+				mapannounce "dali",strcharinfo(0)+"（队伍："+.@p_name$+"）进入了莎拉的记忆（"+.@md_name$+"）。",bc_map,"0x00ff99";
 				setquest 15002;
 				end;
 			}
 		case 3:
-			mes "^FF0000The party leader did not boot up the dimensional device.^000000";
+			mes "^FF0000已取消本次操作。^000000";
 			close;
 		}
 	} else if (.@ins_sara_time == 0 || .@ins_sara_time == 1) {
-		mes "[Adventurer Leon]";
-		mes "I think in about 20 hours after you last entered the rift, it will be stable enough for you to transverse it again.";
+		mes "[冒险家里昂]";
+		mes "还在冷却中。按服务器下一次 04:00 到期，届时再来核对。";
 		close;
 	}
 	else {
 		erasequest 15002;
-		mes "^0000FF[ Sara's Memories ] Cooldown has been cleared. It is now possible to use the dimensional device again.^000000";
+		mes "^0000FF[莎拉的记忆] 冷却记录已清除，请再次使用装置。^000000";
 		close;
 	}
 }
 
 1@sara,260,156,6	script	A Girl#01	668,{
 	if (is_party_leader() == true) {
-		unittalk getcharid(3),"Where am I?";
+		unittalk getcharid(3),"这是哪儿？";
 		mes "["+strcharinfo(0)+"]";
-		mes "Where am I?";
+		mes "这是哪儿？";
 		next;
 		cutin "sara_9sara1",2;
-		npctalk "Hello! This is the village of Payon. You don't seem to be from around here...";
-		mes "[A Girl]";
-		mes "Hello! This is the village of Payon. You don't seem to be from around here...";
+		npctalk "你好呀！这里是斐扬村。你不是本地人吧？";
+		mes "[小女孩]";
+		mes "你好呀！这里是斐扬村。你不是本地人吧？";
 		next;
-		unittalk getcharid(3),"Are you from here? You don't seem to quite match the locals either.";
+		unittalk getcharid(3),"你是这里的人吗？看起来也不太像呀。";
 		mes "["+strcharinfo(0)+"]";
-		mes "Are you from here? You don't seem to quite match the locals either.";
+		mes "你是这里的人吗？看起来也不太像呀。";
 		next;
-		npctalk "Yes! I was born here! My name is Sara, Sara Irene!";
-		mes "[A Girl]";
-		mes "Yes! I was born here! My name is Sara, Sara Irene!";
+		npctalk "是呀，我就在这儿出生的！我叫莎拉，莎拉·艾琳！";
+		mes "[小女孩]";
+		mes "是呀，我就在这儿出生的！我叫莎拉，莎拉·艾琳！";
 		next;
 		setnpcdisplay(instance_npcname("A Girl#01"),"Sara Irene");
-		npctalk "My father is doyen of this village! I just take after my mother.";
-		mes "[Sara Irene]";
-		mes "My father is doyen of this village! I just take after my mother.";
+		npctalk "我爸爸是村里的长老！我只是长得像妈妈啦。";
+		mes "[莎拉·艾琳]";
+		mes "我爸爸是村里的长老！我只是长得像妈妈啦。";
 		next;
-		unittalk getcharid(3),"Oh! I am sorry! Uh... Why are you standing out here all alone?";
+		unittalk getcharid(3),"啊，抱歉！对了……你怎么一个人站在这儿？";
 		mes "["+strcharinfo(0)+"]";
-		mes "Oh! I am sorry! Uh... Why are you standing out here all alone?";
+		mes "啊，抱歉！对了……你怎么一个人站在这儿？";
 		next;
-		npctalk "I am waiting for my father. He said that he will be here soon.";
-		mes "[Sara Irene]";
-		mes "I am waiting for my father. He said that he will be here soon.";
+		npctalk "我在等爸爸。他说一会儿就来。";
+		mes "[莎拉·艾琳]";
+		mes "我在等爸爸。他说一会儿就来。";
 		next;
 		donpcevent instance_npcname("Doyen Irene#01", instance_id())+"::OnEnable";
-		mapannounce instance_mapname("1@sara"), "An older man exits the house. Sara's face brightens at the sight of him.",bc_area,"0xffffff";
-		mes "^FF0000An older man exits the house. Sara's face brightens at the sight of him.^000000";
+		mapannounce instance_mapname("1@sara"), "一位老人从屋里走了出来。莎拉一看见他，眼睛就亮了。",bc_area,"0xffffff";
+		mes "^FF0000一位老人从屋里走了出来。莎拉一看见他，眼睛就亮了。^000000";
 		next;
-		npctalk "Hi Daddy!";
-		mes "[Sara Irene]";
-		mes "Hi Daddy!";
+		npctalk "爸爸！你来啦！";
+		mes "[莎拉·艾琳]";
+		mes "爸爸！你来啦！";
 		next;
 		cutin "sara_elder_irine1",2;
-		npctalk "Sweetheart you look so happy.", instance_npcname("Doyen Irene#01", instance_id());
-		mes "[Doyen Irene]";
-		mes "Sweetheart you look so happy.";
+		npctalk "我的乖女儿，什么事这么开心呀？", instance_npcname("Doyen Irene#01", instance_id());
+		mes "[艾琳长老]";
+		mes "我的乖女儿，什么事这么开心呀？";
 		next;
 		cutin "sara_9sara1",2;
-		npctalk "You said you would come back soon! I waited for you and you lied!";
-		mes "[Sara Irene]";
-		mes "You said you would come back soon! I waited for you and you lied!";
+		npctalk "说好一会儿就来的，我等了好久！爸爸骗人！";
+		mes "[莎拉·艾琳]";
+		mes "说好一会儿就来的，我等了好久！爸爸骗人！";
 		next;
 		cutin "sara_elder_irine1",2;
-		npctalk "Sweetheart, I am sorry I made you wait so long. The meeting with the village elders took longer than expected.", instance_npcname("Doyen Irene#01", instance_id());
-		mes "[Doyen Irene]";
-		mes "Sweetheart, I am sorry I made you wait so long. The meeting with the village elders took longer than expected.";
+		npctalk "对不起，宝贝，让你久等了。跟村里几位长老议事，没想到耽搁了这么久。", instance_npcname("Doyen Irene#01", instance_id());
+		mes "[艾琳长老]";
+		mes "对不起，宝贝，让你久等了。跟村里几位长老议事，没想到耽搁了这么久。";
 		next;
 		cutin "sara_9sara1",2;
-		npctalk "I hate those old fogeys.";
-		mes "[Sara Irene]";
-		mes "I hate those old fogeys.";
+		npctalk "最讨厌那几个老头子了！";
+		mes "[莎拉·艾琳]";
+		mes "最讨厌那几个老头子了！";
 		next;
 		cutin "sara_elder_irine1",2;
-		npctalk "Don't say that sweetheart... Who is this with you?", instance_npcname("Doyen Irene#01", instance_id());
-		mes "[Doyen Irene]";
-		mes "Don't say that sweetheart... Who is this with you?";
+		npctalk "宝贝，可不能这么说……跟你在一起的这位是？", instance_npcname("Doyen Irene#01", instance_id());
+		mes "[艾琳长老]";
+		mes "宝贝，可不能这么说……跟你在一起的这位是？";
 		next;
-		mapannounce instance_mapname("1@sara"), "Doyen Irene stares at you with fire in his eyes.",bc_area,"0xffffff";
-		mes "^FF0000Doyen Irene stares at you with fire in his eyes.^000000";
+		mapannounce instance_mapname("1@sara"), "艾琳长老盯着你，眼里像要冒出火来。",bc_area,"0xffffff";
+		mes "^FF0000艾琳长老盯着你，眼里像要冒出火来。^000000";
 		next;
-		mapannounce instance_mapname("1@sara"), "Sara starts humming and singing softly to herself. She picks some wild flowers nearby and presents them to the Doyen.",bc_area,"0xffffff";
-		mes "^FF0000Sara starts humming and singing softly to herself. She picks some wild flowers nearby and presents them to the Doyen.^000000";
+		mapannounce instance_mapname("1@sara"), "莎拉轻声哼着歌，摘了几朵身边的野花，捧到长老面前。",bc_area,"0xffffff";
+		mes "^FF0000莎拉轻声哼着歌，摘了几朵身边的野花，捧到长老面前。^000000";
 		next;
 		cutin "sara_9sara1",2;
-		npctalk "Here you go daddy!";
-		mes "[Sara Irene]";
-		mes "Here you go daddy!";
+		npctalk "爸爸，给你！";
+		mes "[莎拉·艾琳]";
+		mes "爸爸，给你！";
 		next;
 		cutin "sara_elder_irine1",2;
-		npctalk "Oh Sara, may I have them?", instance_npcname("Doyen Irene#01", instance_id());
-		mes "[Doyen Irene]";
-		mes "Oh Sara, may I have them?";
+		npctalk "哎呀，莎拉，这是送给爸爸的吗？", instance_npcname("Doyen Irene#01", instance_id());
+		mes "[艾琳长老]";
+		mes "哎呀，莎拉，这是送给爸爸的吗？";
 		next;
 		cutin "sara_9sara1",2;
-		npctalk "Of course silly daddy!";
-		mes "[Sara Irene]";
-		mes "Of course silly daddy!";
+		npctalk "当然啦，傻爸爸！";
+		mes "[莎拉·艾琳]";
+		mes "当然啦，傻爸爸！";
 		next;
-		mapannounce instance_mapname("1@sara"), "After being given the flowers the Doyen's mood seems to greatly improve.",bc_area,"0xffffff";
-		mes "^FF0000After being given the flowers the Doyen's mood seems to greatly improve.^000000";
+		mapannounce instance_mapname("1@sara"), "接过花后，长老的脸色缓和了许多。",bc_area,"0xffffff";
+		mes "^FF0000接过花后，长老的脸色缓和了许多。^000000";
 		next;
 		cutin "sara_elder_irine1",2;
-		npctalk "Alright my princess, where should we go now?", instance_npcname("Doyen Irene#01", instance_id());
-		mes "[Doyen Irene]";
-		mes "Alright my princess, where should we go now?";
+		npctalk "好啦，我的小公主，咱们接下来去哪儿？", instance_npcname("Doyen Irene#01", instance_id());
+		mes "[艾琳长老]";
+		mes "好啦，我的小公主，咱们接下来去哪儿？";
 		next;
 		cutin "sara_9sara1",2;
-		npctalk "Oh daddy! Lets go to the top of that hill over there!";
-		mes "[Sara Irene]";
-		mes "Oh daddy! Lets go to the top of that hill over there!";
+		npctalk "爸爸，咱们去那边的山顶吧！";
+		mes "[莎拉·艾琳]";
+		mes "爸爸，咱们去那边的山顶吧！";
 		next;
 		cutin "sara_elder_irine1",2;
-		npctalk "Hah! Ok, hold onto me tight!", instance_npcname("Doyen Irene#01", instance_id());
-		mes "[Doyen Irene]";
-		mes "Hah! Ok, hold onto me tight!";
+		npctalk "哈哈，好！抓紧爸爸！", instance_npcname("Doyen Irene#01", instance_id());
+		mes "[艾琳长老]";
+		mes "哈哈，好！抓紧爸爸！";
 		next;
 		cutin "sara_elder_irine1",255;
 		donpcevent instance_npcname("A Girl#01", instance_id())+"::OnDisable";
 		donpcevent instance_npcname("Doyen Irene#01", instance_id())+"::OnDisable";
 		donpcevent instance_npcname("Strange Old Man#01", instance_id())+"::OnEnable";
 		donpcevent instance_npcname("Mysterious Old Man#02", instance_id())+"::OnEnable";
-		mapannounce instance_mapname("1@sara"), "As they wander off you hear strange voices from around the corner...",bc_area,"0xffffff";
-		mes "^FF0000As they wander off you hear strange voices from around the corner...^000000";
+		mapannounce instance_mapname("1@sara"), "父女俩渐渐走远，拐角处传来一阵陌生的说话声……",bc_area,"0xffffff";
+		mes "^FF0000父女俩渐渐走远，拐角处传来一阵陌生的说话声……^000000";
 		next;
-		npctalk "I can feel Sara's power growing. We cannot just stand by and let her achieve her full potential!", instance_npcname("Strange Old Man#01", instance_id());
-		mes "[Strange Old Man]";
-		mes "I can feel Sara's power growing. We cannot just stand by and let her achieve her full potential!";
+		npctalk "我能感觉到，莎拉的力量越来越强了。不能再放任她成长下去！", instance_npcname("Strange Old Man#01", instance_id());
+		mes "[古怪的老人]";
+		mes "我能感觉到，莎拉的力量越来越强了。不能再放任她成长下去！";
 		next;
-		npctalk "She was born under a bad sign and her mother isn't even one of us!", instance_npcname("Mysterious Old Man#02", instance_id());
-		mes "[Mysterious Old Man]";
-		mes "She was born under a bad sign and her mother isn't even one of us!";
+		npctalk "她出生时就有凶兆，母亲又不是我们族里的人！", instance_npcname("Mysterious Old Man#02", instance_id());
+		mes "[神秘的老人]";
+		mes "她出生时就有凶兆，母亲又不是我们族里的人！";
 		next;
-		npctalk "Someday she will cause blood to flow in our streets.", instance_npcname("Mysterious Old Man#02", instance_id());
-		mes "[Mysterious Old Man]";
-		mes "Someday she will cause blood to flow in our streets.";
+		npctalk "总有一天，她会让村里血流成河。", instance_npcname("Mysterious Old Man#02", instance_id());
+		mes "[神秘的老人]";
+		mes "总有一天，她会让村里血流成河。";
 		next;
-		npctalk "We have to do something before the Holy creatures select her. I asked 'HIM' to take care of it.", instance_npcname("Strange Old Man#01", instance_id());
-		mes "[Strange Old Man]";
-		mes "We have to do something before the Holy creatures select her. I asked 'HIM' to take care of it.";
+		npctalk "得赶在圣兽选中她之前动手。我已经请“那位”去办了。", instance_npcname("Strange Old Man#01", instance_id());
+		mes "[古怪的老人]";
+		mes "得赶在圣兽选中她之前动手。我已经请“那位”去办了。";
 		next;
-		npctalk "We will see... I look forward to hearing the bad news that has befallen her...", instance_npcname("Mysterious Old Man#02", instance_id());
-		mes "[Mysterious Old Man]";
-		mes "We will see... I look forward to hearing the bad news that has befallen her...";
+		npctalk "那就等着瞧吧……真想早点听到她的噩耗啊……", instance_npcname("Mysterious Old Man#02", instance_id());
+		mes "[神秘的老人]";
+		mes "那就等着瞧吧……真想早点听到她的噩耗啊……";
 		next;
 		donpcevent instance_npcname("Strange Old Man#01", instance_id())+"::OnDisable";
 		donpcevent instance_npcname("Mysterious Old Man#02", instance_id())+"::OnDisable";
@@ -365,8 +367,8 @@ dali,139,118,4	script	Dimensional Device#sara	10007,{
 		donpcevent instance_npcname("Sara Irene#01", instance_id())+"::OnEnable";
 		donpcevent instance_npcname("Sara's Mother", instance_id())+"::OnEnable";
 		donpcevent instance_npcname("Doyen Irene#02", instance_id())+"::OnEnable";
-		mapannounce instance_mapname("1@sara"), "The old men wander off. It seems Sara might be in danger. We have to do something!",bc_area,"0xffffff";
-		mes "^FF0000The old men wander off. It seems Sara might be in danger. We have to do something!^000000";
+		mapannounce instance_mapname("1@sara"), "两位老人走远了。莎拉有危险！从西南方（240,145）传送过去，由队长找莎拉（107,325）对话。",bc_area,"0xffffff";
+		mes "^FF0000两位老人走远了。莎拉有危险！从西南方（240,145）传送过去，由队长找莎拉（107,325）对话。^000000";
 		close;
 	}
 	else {
@@ -421,75 +423,75 @@ OnEnable:
 1@sara,107,325,6	script	Sara Irene#01	668,{
 	if (is_party_leader() == true) {
 		cutin "sara_9sara1",2;
-		npctalk "Oh! Hello again! I remember you, what's up?";
-		mes "[Sara Irene]";
-		mes "Oh! Hello again! I remember you, what's up?";
+		npctalk "咦，又见面啦！我还记得你呢，找我有事吗？";
+		mes "[莎拉·艾琳]";
+		mes "咦，又见面啦！我还记得你呢，找我有事吗？";
 		next;
-		npctalk "I am here to give flowers to my mommy!";
-		mes "[Sara Irene]";
-		mes "I am here to give flowers to my mommy!";
+		npctalk "我是来给妈妈送花的！";
+		mes "[莎拉·艾琳]";
+		mes "我是来给妈妈送花的！";
 		next;
-		mapannounce instance_mapname("1@sara"), "Sara leaps forward to open the door, flowers at the ready.",bc_area,"0xffffff";
-		mes "^FF0000Sara leaps forward to open the door, flowers at the ready.^000000";
+		mapannounce instance_mapname("1@sara"), "莎拉捧着花，蹦蹦跳跳地跑去开门。",bc_area,"0xffffff";
+		mes "^FF0000莎拉捧着花，蹦蹦跳跳地跑去开门。^000000";
 		next;
-		npctalk "Mom! Dad! Look what I found!";
-		mes "[Sara Irene]";
-		mes "Mom! Dad! Look what I found!";
+		npctalk "妈妈！爸爸！快看我找到了什么！";
+		mes "[莎拉·艾琳]";
+		mes "妈妈！爸爸！快看我找到了什么！";
 		next;
 		playBGMall "37",instance_mapname("1@sara");
 		cutin "sara_9sara1",255;
 		cutin "sara_momdie",4;
-		mapannounce instance_mapname("1@sara"), "The door opens to reveal a woman near death laying on the floor and the Doyen standing over the woman with a bloody sword.",bc_area,"0xffffff";
-		mes "^FF0000The door opens to reveal a woman near death laying on the floor and the Doyen standing over the woman with a bloody sword.^000000";
+		mapannounce instance_mapname("1@sara"), "门开了。一个女人倒在地上，奄奄一息。长老站在她身旁，手里的剑沾满了血。",bc_area,"0xffffff";
+		mes "^FF0000门开了。一个女人倒在地上，奄奄一息。长老站在她身旁，手里的剑沾满了血。^000000";
 		next;
-		npctalk "...";
-		mes "[Sara Irene]";
-		mes "...";
+		npctalk "……";
+		mes "[莎拉·艾琳]";
+		mes "……";
 		next;
-		npctalk "Sara...Ru-...away...", instance_npcname("Sara's Mother", instance_id());
-		mes "[Sara's Mother]";
-		mes "Sara...Ru-...away...";
+		npctalk "莎拉……快……逃……", instance_npcname("Sara's Mother", instance_id());
+		mes "[莎拉的母亲]";
+		mes "莎拉……快……逃……";
 		next;
-		npctalk "...";
-		mes "[Sara Irene]";
-		mes "...";
+		npctalk "……";
+		mes "[莎拉·艾琳]";
+		mes "……";
 		next;
-		mapannounce instance_mapname("1@sara"), "A gem rolls from the woman's hand and comes to a rest in front of Sara. Unconsciously Sara reaches down and picks up the gem.",bc_area,"0xffffff";
-		mes "^FF0000A gem rolls from the woman's hand and comes to a rest in front of Sara. Unconsciously Sara reaches down and picks up the gem.^000000";
+		mapannounce instance_mapname("1@sara"), "一颗宝石从女人手中滚落，停在莎拉脚边。莎拉下意识地弯腰捡起了它。",bc_area,"0xffffff";
+		mes "^FF0000一颗宝石从女人手中滚落，停在莎拉脚边。莎拉下意识地弯腰捡起了它。^000000";
 		next;
-		mapannounce instance_mapname("1@sara"), "The Doyen turns around and notices Sara.",bc_area,"0xffffff";
-		mes "^FF0000The Doyen turns around and notices Sara.^000000";
+		mapannounce instance_mapname("1@sara"), "长老转过身，看见了莎拉。",bc_area,"0xffffff";
+		mes "^FF0000长老转过身，看见了莎拉。^000000";
 		next;
 		cutin "sara_momdie",255;
 		cutin "sara_elder_irine4",2;
-		npctalk "Ahh Sara! I was just looking for you...", instance_npcname("Doyen Irene#02", instance_id());
-		mes "[Doyen Irene]";
-		mes "Ahh Sara! I was just looking for you...";
+		npctalk "啊，莎拉！爸爸正到处找你呢……", instance_npcname("Doyen Irene#02", instance_id());
+		mes "[艾琳长老]";
+		mes "啊，莎拉！爸爸正到处找你呢……";
 		next;
 		cutin "sara_9sara2",2;
-		npctalk "...";
-		mes "[Sara Irene]";
-		mes "...";
+		npctalk "……";
+		mes "[莎拉·艾琳]";
+		mes "……";
 		next;
-		switch(select("Escape with Sara.")) {}
+		switch(select("带莎拉逃出去")) {}
 		cutin "sara_elder_irine3",2;
-		npctalk "Guards! GUARDS!! There is a murderer here! Catch him!", instance_npcname("Doyen Irene#02", instance_id());
-		mes "[Doyen Irene]";
-		mes "Guards! GUARDS!! There is a murderer here! Catch him!";
+		npctalk "卫兵！卫兵！凶手在这里！快抓住凶手！", instance_npcname("Doyen Irene#02", instance_id());
+		mes "[艾琳长老]";
+		mes "卫兵！卫兵！凶手在这里！快抓住凶手！";
 		next;
-		mapannounce instance_mapname("1@sara"), "The sound of many pairs of boots can be heard running outside!",bc_area,"0xffffff";
-		mes "^FF0000The sound of many pairs of boots can be heard running outside!^000000";
+		mapannounce instance_mapname("1@sara"), "屋外响起一阵急促而杂乱的脚步声！",bc_area,"0xffffff";
+		mes "^FF0000屋外响起一阵急促而杂乱的脚步声！^000000";
 		next;
 		cutin "sara_9sara3",2;
-		npctalk "Mommy NO!!!!!!!!!!";
-		mes "[Sara Irene]";
-		mes "Mommy NO!!!!!!!!!!";
+		npctalk "妈妈，不要啊！";
+		mes "[莎拉·艾琳]";
+		mes "妈妈，不要啊！";
 		next;
 		donpcevent instance_npcname("Sara Irene#01", instance_id())+"::OnDisable";
 		donpcevent instance_npcname("Sara's Mother", instance_id())+"::OnDisable";
 		donpcevent instance_npcname("Doyen Irene#02", instance_id())+"::OnDisable";
-		mapannounce instance_mapname("1@sara"), "Sara runs away and the sound of the guards is getting closer...",bc_area,"0xffffff";
-		mes "^FF0000Sara runs away and the sound of the guards is getting closer...^000000";
+		mapannounce instance_mapname("1@sara"), "莎拉转身跑了，卫兵的脚步声越来越近……快打退追兵，追上莎拉！",bc_area,"0xffffff";
+		mes "^FF0000莎拉转身跑了，卫兵的脚步声越来越近……快打退追兵，追上莎拉！^000000";
 		close2;
 		cutin "sara_9sara3",255;
 		donpcevent instance_npcname("#MobsSara01", instance_id())+"::OnEnable";
@@ -548,42 +550,42 @@ OnEnable:
 1@sara,152,233,6	script	Sara Irene#02	668,{
 	if (is_party_leader() == true) {
 		cutin "sara_9sara2",2;
-		npctalk "Mommy!";
-		mes "[Sara Irene]";
-		mes "Mommy!";
+		npctalk "妈妈！";
+		mes "[莎拉·艾琳]";
+		mes "妈妈！";
 		next;
 		cutin "sara_elder_irine4",2;
-		npctalk "Sara...", instance_npcname("Doyen Irene#03", instance_id());
-		mes "[Doyen Irene]";
-		mes "Sara...";
+		npctalk "莎拉……", instance_npcname("Doyen Irene#03", instance_id());
+		mes "[艾琳长老]";
+		mes "莎拉……";
 		next;
 		cutin "sara_9sara2",2;
-		npctalk "No!";
-		mes "[Sara Irene]";
-		mes "No!";
+		npctalk "不要！";
+		mes "[莎拉·艾琳]";
+		mes "不要！";
 		next;
 		cutin "sara_elder_irine4",2;
-		npctalk "I have been looking for you Sara. Please come with daddy, it is very dangerous here!", instance_npcname("Doyen Irene#03", instance_id());
-		mes "[Doyen Irene]";
-		mes "I have been looking for you Sara. Please come with daddy, it is very dangerous here!";
+		npctalk "莎拉，爸爸一直在找你。这里太危险了，快跟爸爸走！", instance_npcname("Doyen Irene#03", instance_id());
+		mes "[艾琳长老]";
+		mes "莎拉，爸爸一直在找你。这里太危险了，快跟爸爸走！";
 		next;
-		unittalk getcharid(3),"I won't let you take Sara!";
+		unittalk getcharid(3),"我不会让你带走莎拉的！";
 		mes "["+strcharinfo(0)+"]";
-		mes "I won't let you take Sara!";
+		mes "我不会让你带走莎拉的！";
 		next;
 		cutin "sara_elder_irine3",2;
-		npctalk "The murderer is here! Guards! We will finish him once and for all!", instance_npcname("Doyen Irene#03", instance_id());
-		mes "[Doyen Irene]";
-		mes "The murderer is here! Guards! We will finish him once and for all!";
+		npctalk "凶手就在这里！卫兵，给我拿下！这回绝不能让凶手跑了！", instance_npcname("Doyen Irene#03", instance_id());
+		mes "[艾琳长老]";
+		mes "凶手就在这里！卫兵，给我拿下！这回绝不能让凶手跑了！";
 		next;
-		unittalk getcharid(3),"Sara... run! Save yourself!";
+		unittalk getcharid(3),"莎拉，快跑！我来挡住这些卫兵！";
 		mes "["+strcharinfo(0)+"]";
-		mes "Sara... run! Save yourself!";
+		mes "莎拉，快跑！我来挡住这些卫兵！";
 		next;
 		cutin "sara_9sara2",2;
-		npctalk "...okay.";
-		mes "[Sara Irene]";
-		mes "...okay.";
+		npctalk "……好。";
+		mes "[莎拉·艾琳]";
+		mes "……好。";
 		close2;
 		cutin "sara_9sara3",255;
 		donpcevent instance_npcname("Sara Irene#02", instance_id())+"::OnDisable";
@@ -619,63 +621,63 @@ OnEnable:
 1@sara,156,236,4	script	Doyen Irene#04	684,{
 	if (is_party_leader() == true) {
 		cutin "sara_elder_irine4",2;
-		npctalk "You... were too strong for me.";
-		mes "[Doyen Irene]";
-		mes "You... were too strong for me.";
+		npctalk "你……我不是你的对手。";
+		mes "[艾琳长老]";
+		mes "你……我不是你的对手。";
 		next;
-		npctalk "Why... *hack* are you trying to kill my wife and daughter?";
-		mes "[Doyen Irene]";
-		mes "Why... *hack* are you trying to kill my wife and daughter?";
+		npctalk "为什么……咳咳……你为什么要杀我的妻子和女儿？";
+		mes "[艾琳长老]";
+		mes "为什么……咳咳……你为什么要杀我的妻子和女儿？";
 		next;
-		unittalk getcharid(3),"What are you talking about? We saw you standing over Sara's mother with your sword COVERED in blood!";
+		unittalk getcharid(3),"你说什么？我们亲眼看见你站在莎拉母亲身旁，剑上全是血！";
 		mes "["+strcharinfo(0)+"]";
-		mes "What are you talking about? We saw you standing over Sara's mother with your sword COVERED in blood!";
+		mes "你说什么？我们亲眼看见你站在莎拉母亲身旁，剑上全是血！";
 		next;
-		npctalk "You... think I killed Sara's mother?";
-		mes "[Doyen Irene]";
-		mes "You... think I killed Sara's mother?";
+		npctalk "你……以为是我杀了莎拉的母亲？";
+		mes "[艾琳长老]";
+		mes "你……以为是我杀了莎拉的母亲？";
 		next;
-		npctalk "She *cough* had already been stabbed by an assassin. I slew him *hack* that is why my blade was covered in blood...";
-		mes "[Doyen Irene]";
-		mes "She *cough* had already been stabbed by an assassin. I slew him *hack* that is why my blade was covered in blood...";
+		npctalk "我赶到时……咳……刺客已经刺伤了她。我杀了那个刺客，咳咳……剑上才会有血……";
+		mes "[艾琳长老]";
+		mes "我赶到时……咳……刺客已经刺伤了她。我杀了那个刺客，咳咳……剑上才会有血……";
 		next;
 		cutin "sara_elder_irine4",255;
 		cutin "sara_momdie",4;
-		mapannounce instance_mapname("1@sara"), "Thinking back, you seem to recall another body laying in the left corner of the room. Maybe that was the assassin the Doyen is talking about.",bc_area,"0xffffff";
-		mes "^FF0000Thinking back, you seem to recall another body laying in the left corner of the room. Maybe that was the assassin the Doyen is talking about.^000000";
+		mapannounce instance_mapname("1@sara"), "仔细回想，屋子左边的角落里似乎还躺着一具尸体。难道那就是长老说的刺客？",bc_area,"0xffffff";
+		mes "^FF0000仔细回想，屋子左边的角落里似乎还躺着一具尸体。难道那就是长老说的刺客？^000000";
 		next;
 		cutin "sara_momdie",255;
 		cutin "sara_elder_irine4",2;
-		npctalk "If... you are the not the assassin sent to kill my wife and daughter, who are you?";
-		mes "[Doyen Irene]";
-		mes "If... you are the not the assassin sent to kill my wife and daughter, who are you?";
+		npctalk "如果……你不是来刺杀她们母女的，那你到底是谁？";
+		mes "[艾琳长老]";
+		mes "如果……你不是来刺杀她们母女的，那你到底是谁？";
 		next;
-		unittalk getcharid(3),"I am just an adventurer who was passing through. I heard some strange men plotting their deaths and needed to intervene.";
+		unittalk getcharid(3),"我只是个路过的冒险者。偶然听到两个怪人在密谋杀害她们，不能坐视不管。";
 		mes "["+strcharinfo(0)+"]";
-		mes "I am just an adventurer who was passing through. I heard some strange men plotting their deaths and needed to intervene.";
+		mes "我只是个路过的冒险者。偶然听到两个怪人在密谋杀害她们，不能坐视不管。";
 		next;
-		npctalk "If... you are telling the truth... forgive me. I thought you were one of them.";
-		mes "[Doyen Irene]";
-		mes "If... you are telling the truth... forgive me. I thought you were one of them.";
+		npctalk "要是你说的都是真的……请原谅我。我以为你和他们是一伙的。";
+		mes "[艾琳长老]";
+		mes "要是你说的都是真的……请原谅我。我以为你和他们是一伙的。";
 		next;
-		npctalk "Strange men? ...I bet they were some of the village elders. Ugh...";
-		mes "[Doyen Irene]";
-		mes "Strange men? ...I bet they were some of the village elders. Ugh...";
+		npctalk "两个怪人？……一定是村里那几个长老。可恶……";
+		mes "[艾琳长老]";
+		mes "两个怪人？……一定是村里那几个长老。可恶……";
 		next;
-		npctalk "There might be more assassins so we have to find Sara as fast as we can!";
-		mes "[Doyen Irene]";
-		mes "There might be more assassins so we have to find Sara as fast as we can!";
+		npctalk "说不定还有别的刺客，得赶快找到莎拉！";
+		mes "[艾琳长老]";
+		mes "说不定还有别的刺客，得赶快找到莎拉！";
 		next;
-		unittalk getcharid(3),"Sara believes that you killed her mother. We need to tell her the truth!";
+		unittalk getcharid(3),"莎拉以为是你杀了她妈妈。我们得告诉她真相！";
 		mes "["+strcharinfo(0)+"]";
-		mes "Sara believes that you killed her mother. We need to tell her the truth!";
+		mes "莎拉以为是你杀了她妈妈。我们得告诉她真相！";
 		next;
-		npctalk "We must do our best to find her. Lets split up and search for her. Please help me find my daughter and explain everything to her.";
-		mes "[Doyen Irene]";
-		mes "We must do our best to find her. Lets split up and search for her. Please help me find my daughter and explain everything to her.";
+		npctalk "我们分头去找！拜托你了，找到我女儿，把一切都解释清楚。";
+		mes "[艾琳长老]";
+		mes "我们分头去找！拜托你了，找到我女儿，把一切都解释清楚。";
 		close2;
 		cutin "sara_elder_irine4",255;
-		mapannounce instance_mapname("1@sara"), "We must find Sara. You seem to remember her running in the 8 O'clock direction.",bc_map,"0xffff00";
+		mapannounce instance_mapname("1@sara"), "莎拉好像往 8 点钟方向跑了！从（88,188）传送过去，请队长找莎拉（39,142）对话。",bc_map,"0xffff00";
 		viewpoint 1,88,188,1,0x00FF00;
 		donpcevent instance_npcname("Doyen Irene#04", instance_id())+"::OnDisable";
 		enablenpc instance_npcname("#sara_warp06");
@@ -698,38 +700,38 @@ OnEnable:
 
 1@sara,39,142,4	script	Sara Irene#03	668,{
 	if (is_party_leader() == true) {
-		mapannounce instance_mapname("1@sara"), "As you are about to call out to Sara, a sudden blow knocks you down from behind.",bc_area,"0xffffff";
-		mes "^FF0000As you are about to call out to Sara, a sudden blow knocks you down from behind.^000000";
+		mapannounce instance_mapname("1@sara"), "你正要叫住莎拉，背后突然挨了重重一击，整个人倒了下去。",bc_area,"0xffffff";
+		mes "^FF0000你正要叫住莎拉，背后突然挨了重重一击，整个人倒了下去。^000000";
 		next;
 		cutin "sara_beholder",2;
-		npctalk "The time travellers cannot interfere any longer. You cannot stop us from meeting Sara.", instance_npcname("?????#01", instance_id());
+		npctalk "穿越时空的旅人，到此为止吧。你们休想阻止我们见莎拉。", instance_npcname("?????#01", instance_id());
 		mes "[?????]";
-		mes "The time travellers cannot interfere any longer. You cannot stop us from meeting Sara.";
+		mes "穿越时空的旅人，到此为止吧。你们休想阻止我们见莎拉。";
 		next;
-		npctalk "You should go back to the time where you belong.", instance_npcname("?????#01", instance_id());
+		npctalk "回到属于你们的时代去吧。", instance_npcname("?????#01", instance_id());
 		mes "[?????]";
-		mes "You should go back to the time where you belong.";
+		mes "回到属于你们的时代去吧。";
 		next;
-		mapannounce instance_mapname("1@sara"), "As you fall to the ground, two dark figures approach Sara.",bc_area,"0xffffff";
-		mes "^FF0000As you fall to the ground, two dark figures approach Sara.^000000";
+		mapannounce instance_mapname("1@sara"), "倒地的瞬间，你看见两个黑影向莎拉走去。",bc_area,"0xffffff";
+		mes "^FF0000倒地的瞬间，你看见两个黑影向莎拉走去。^000000";
 		next;
-		npctalk "A girl full of betrayal, despair, and hate. We will guide you to your ultimate fate.", instance_npcname("?????#01", instance_id());
+		npctalk "遭人背叛、心中只剩绝望和仇恨的女孩啊……我们会引你走向命中注定的归宿。", instance_npcname("?????#01", instance_id());
 		mes "[?????]";
-		mes "A girl full of betrayal, despair, and hate. We will guide you to your ultimate fate.";
+		mes "遭人背叛、心中只剩绝望和仇恨的女孩啊……我们会引你走向命中注定的归宿。";
 		next;
 		cutin "sara_9sara2",2;
-		npctalk "...";
-		mes "[Sara Irene]";
-		mes "...";
+		npctalk "……";
+		mes "[莎拉·艾琳]";
+		mes "……";
 		next;
 		cutin "sara_beholder",2;
-		npctalk "Sara Irene, 'he' will make your dreams come true.", instance_npcname("?????#01", instance_id());
+		npctalk "莎拉·艾琳，“那位”会让你得偿所愿。", instance_npcname("?????#01", instance_id());
 		mes "[?????]";
-		mes "Sara Irene, 'he' will make your dreams come true.";
+		mes "莎拉·艾琳，“那位”会让你得偿所愿。";
 		next;
 		cutin "sara_beholder",255;
-		mapannounce instance_mapname("1@sara"), "One of the cloaked strangers covers Sara with their cloak and all three figures disappear.",bc_area,"0xffffff";
-		mes "^FF0000One of the cloaked strangers covers Sara with their cloak and all three figures disappear.^000000";
+		mapannounce instance_mapname("1@sara"), "一个黑衣人用斗篷裹住莎拉，三人一同消失了。请各自走西边的出口（16,143），回去找里昂（130,107）报告。",bc_area,"0xffffff";
+		mes "^FF0000一个黑衣人用斗篷裹住莎拉，三人一同消失了。请各自走西边的出口（16,143），回去找里昂（130,107）报告。^000000";
 		close2;
 		viewpoint 1,16,143,1,0x00FF00;
 		donpcevent instance_npcname("Sara Irene#03", instance_id())+"::OnDisable";
@@ -766,7 +768,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "Why daddy?";
+	npctalk "爸爸，为什么？";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk01", instance_id())+"::OnDisable";
@@ -790,7 +792,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "Not mommy!";
+	npctalk "妈妈，不要！";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk02", instance_id())+"::OnDisable";
@@ -814,7 +816,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "Why... why?";
+	npctalk "为什么……为什么？";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk03", instance_id())+"::OnDisable";
@@ -838,7 +840,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "Nooooo...";
+	npctalk "不要啊……";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk04", instance_id())+"::OnDisable";
@@ -862,7 +864,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "...";
+	npctalk "……";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk05", instance_id())+"::OnDisable";
@@ -886,7 +888,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "...Mommy";
+	npctalk "……妈妈。";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk06", instance_id())+"::OnDisable";
@@ -910,7 +912,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "Why does it hurt so much?";
+	npctalk "为什么这么痛？";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk07", instance_id())+"::OnDisable";
@@ -934,7 +936,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk ".........";
+	npctalk "…………";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk08", instance_id())+"::OnDisable";
@@ -958,7 +960,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk ".........";
+	npctalk "…………";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk09", instance_id())+"::OnDisable";
@@ -982,7 +984,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "Nooooo...";
+	npctalk "不要啊……";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk10", instance_id())+"::OnDisable";
@@ -1006,7 +1008,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk ".........";
+	npctalk "…………";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk11", instance_id())+"::OnDisable";
@@ -1030,7 +1032,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "Daddy!";
+	npctalk "爸爸！";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk12", instance_id())+"::OnDisable";
@@ -1054,7 +1056,7 @@ OnEnable:
 	end;
 
 OnTouch:
-	npctalk "Daddy why?!";
+	npctalk "爸爸，为什么要这样？！";
 	sleep2 1000;
 	initnpctimer;
 	donpcevent instance_npcname("Sara Irene#talk13", instance_id())+"::OnDisable";
@@ -1085,81 +1087,81 @@ OnEnable:
 	set .@map$, instance_mapname("1@sara");
 	.@event$ = instance_npcname("#MobsSara01")+"::OnMyMobDead";
 	killmonster .@map$, .@event$;
-	monster .@map$,107,325,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,115,325,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,116,317,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,108,317,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,116,311,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,108,311,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,107,325,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,115,325,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,116,317,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,108,317,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,116,311,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,108,311,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,101,295,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,105,295,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,109,295,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,113,295,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,117,295,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,121,295,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,101,295,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,105,295,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,109,295,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,113,295,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,117,295,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,121,295,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,122,227,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,122,225,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,122,223,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,122,221,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,122,219,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,122,217,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,121,227,"Guard Dog",2545,1, .@event$;
-	monster .@map$,121,225,"Guard Dog",2545,1, .@event$;
-	monster .@map$,121,223,"Guard Dog",2545,1, .@event$;
-	monster .@map$,121,221,"Guard Dog",2545,1, .@event$;
-	monster .@map$,121,219,"Guard Dog",2545,1, .@event$;
-	monster .@map$,121,217,"Guard Dog",2545,1, .@event$;
+	monster .@map$,122,227,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,122,225,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,122,223,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,122,221,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,122,219,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,122,217,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,121,227,"警卫犬",2545,1, .@event$;
+	monster .@map$,121,225,"警卫犬",2545,1, .@event$;
+	monster .@map$,121,223,"警卫犬",2545,1, .@event$;
+	monster .@map$,121,221,"警卫犬",2545,1, .@event$;
+	monster .@map$,121,219,"警卫犬",2545,1, .@event$;
+	monster .@map$,121,217,"警卫犬",2545,1, .@event$;
 
-	monster .@map$,151,231,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,153,231,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,155,231,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,157,231,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,159,231,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,161,231,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,151,231,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,153,231,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,155,231,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,157,231,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,159,231,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,161,231,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,187,215,"Guard Dog",2545,1, .@event$;
-	monster .@map$,187,217,"Guard Dog",2545,1, .@event$;
-	monster .@map$,187,219,"Guard Dog",2545,1, .@event$;
-	monster .@map$,187,221,"Guard Dog",2545,1, .@event$;
-	monster .@map$,187,223,"Guard Dog",2545,1, .@event$;
-	monster .@map$,187,225,"Guard Dog",2545,1, .@event$;
-	monster .@map$,188,215,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,188,217,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,188,219,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,188,221,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,188,223,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,188,225,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,187,215,"警卫犬",2545,1, .@event$;
+	monster .@map$,187,217,"警卫犬",2545,1, .@event$;
+	monster .@map$,187,219,"警卫犬",2545,1, .@event$;
+	monster .@map$,187,221,"警卫犬",2545,1, .@event$;
+	monster .@map$,187,223,"警卫犬",2545,1, .@event$;
+	monster .@map$,187,225,"警卫犬",2545,1, .@event$;
+	monster .@map$,188,215,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,188,217,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,188,219,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,188,221,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,188,223,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,188,225,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,192,250,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,194,250,"Guard Dog",2545,1, .@event$;
-	monster .@map$,196,250,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,198,250,"Guard Dog",2545,1, .@event$;
+	monster .@map$,192,250,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,194,250,"警卫犬",2545,1, .@event$;
+	monster .@map$,196,250,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,198,250,"警卫犬",2545,1, .@event$;
 
-	monster .@map$,196,254,"Guard Dog",2545,1, .@event$;
-	monster .@map$,196,256,"Guard Dog",2545,1, .@event$;
-	monster .@map$,196,258,"Guard Dog",2545,1, .@event$;
-	monster .@map$,199,254,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,199,256,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,199,258,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,196,254,"警卫犬",2545,1, .@event$;
+	monster .@map$,196,256,"警卫犬",2545,1, .@event$;
+	monster .@map$,196,258,"警卫犬",2545,1, .@event$;
+	monster .@map$,199,254,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,199,256,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,199,258,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,204,246,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,204,248,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,204,250,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,204,252,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,204,254,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,206,251,"Guard Dog",2545,1, .@event$;
+	monster .@map$,204,246,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,204,248,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,204,250,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,204,252,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,204,254,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,206,251,"警卫犬",2545,1, .@event$;
 	set 'Sara_Mobs,58;
 	initnpctimer;
 	end;
 
 OnTimer1000:
-	mapannounce instance_mapname("1@sara"), "The guards must be defeated to gain access to the next area.",bc_map,"0xffff00";
+	mapannounce instance_mapname("1@sara"), "打倒本区所有追兵，通往下一区的传送点才会开启。",bc_map,"0xffff00";
 	end;
 
 OnTimer5000:
-	mapannounce instance_mapname("1@sara"), "Several groups of guards have formed to fight you!",bc_map,"0xffff00";
+	mapannounce instance_mapname("1@sara"), "卫兵分成了好几队来围攻你们，小心别漏掉落单的追兵！",bc_map,"0xffff00";
 	stopnpctimer;
 	end;
 
@@ -1167,7 +1169,7 @@ OnMyMobDead:
 	set 'Sara_Mobs,'Sara_Mobs-1;
 	if ('Sara_Mobs < 1) {
 		set 'Sara_Mobs,0;
-		mapannounce instance_mapname("1@sara"), "Sara ran away again! You think she went in the 2 O'clock direction!",bc_map,"0xffff00";
+		mapannounce instance_mapname("1@sara"), "莎拉往 2 点钟方向跑了！从（208,250）传送过去，打倒下一区的追兵。",bc_map,"0xffff00";
 		if (playerattached() > 0)
 			viewpoint 1,208,250,1,0x00FF00;
 		enablenpc instance_npcname("#sara_warp02");
@@ -1187,27 +1189,27 @@ OnEnable:
 	set .@map$, instance_mapname("1@sara");
 	.@event$ = instance_npcname("#MobsSara02")+"::OnMyMobDead";
 	killmonster .@map$, .@event$;
-	monster .@map$,228,312,"Guard Dog",2546,1, .@event$;
-	monster .@map$,227,312,"Guard Dog",2546,1, .@event$;
-	monster .@map$,229,315,"Guard Dog",2546,1, .@event$;
+	monster .@map$,228,312,"警卫犬",2546,1, .@event$;
+	monster .@map$,227,312,"警卫犬",2546,1, .@event$;
+	monster .@map$,229,315,"警卫犬",2546,1, .@event$;
 
-	monster .@map$,247,290,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,248,290,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,249,290,"Payon Soldier",2544,1, .@event$;
+	monster .@map$,247,290,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,248,290,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,249,290,"斐扬卫兵",2544,1, .@event$;
 
-	monster .@map$,223,264,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,230,248,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,227,248,"Payon Soldier",2544,1, .@event$;
+	monster .@map$,223,264,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,230,248,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,227,248,"斐扬卫兵",2544,1, .@event$;
 
-	monster .@map$,238,229,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,225,220,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,228,220,"Payon Soldier",2544,1, .@event$;
+	monster .@map$,238,229,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,225,220,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,228,220,"斐扬卫兵",2544,1, .@event$;
 
-	monster .@map$,220,212,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,223,212,"Payon Soldier",2544,1, .@event$;
+	monster .@map$,220,212,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,223,212,"斐扬卫兵",2544,1, .@event$;
 
-	monster .@map$,219,203,"Guard Dog",2546,1, .@event$;
-	monster .@map$,222,203,"Guard Dog",2546,1, .@event$;
+	monster .@map$,219,203,"警卫犬",2546,1, .@event$;
+	monster .@map$,222,203,"警卫犬",2546,1, .@event$;
 	set 'Sara_Mobs,16;
 	end;
 
@@ -1215,7 +1217,7 @@ OnMyMobDead:
 	set 'Sara_Mobs,'Sara_Mobs-1;
 	if ('Sara_Mobs < 1) {
 		set 'Sara_Mobs,0;
-		mapannounce instance_mapname("1@sara"), "Sara ran away yet again! You think she went in the 5 O'clock direction!",bc_map,"0xffff00";
+		mapannounce instance_mapname("1@sara"), "莎拉又跑远了！快往 5 点钟方向走，从（226,190）传送过去，打倒追兵。",bc_map,"0xffff00";
 		if (playerattached() > 0)
 			viewpoint 1,226,190,1,0x00FF00;
 		enablenpc instance_npcname("#sara_warp03");
@@ -1235,59 +1237,59 @@ OnEnable:
 	set .@map$, instance_mapname("1@sara");
 	.@event$ = instance_npcname("#MobsSara03")+"::OnMyMobDead";
 	killmonster .@map$, .@event$;
-	monster .@map$,255,91,"Guard Dog",2545,1, .@event$;
-	monster .@map$,255,92,"Guard Dog",2545,1, .@event$;
-	monster .@map$,255,93,"Guard Dog",2545,1, .@event$;
-	monster .@map$,255,94,"Guard Dog",2545,1, .@event$;
-	monster .@map$,254,91,"Guard Dog",2545,1, .@event$;
-	monster .@map$,254,92,"Guard Dog",2545,1, .@event$;
-	monster .@map$,254,93,"Guard Dog",2545,1, .@event$;
-	monster .@map$,254,94,"Guard Dog",2545,1, .@event$;
+	monster .@map$,255,91,"警卫犬",2545,1, .@event$;
+	monster .@map$,255,92,"警卫犬",2545,1, .@event$;
+	monster .@map$,255,93,"警卫犬",2545,1, .@event$;
+	monster .@map$,255,94,"警卫犬",2545,1, .@event$;
+	monster .@map$,254,91,"警卫犬",2545,1, .@event$;
+	monster .@map$,254,92,"警卫犬",2545,1, .@event$;
+	monster .@map$,254,93,"警卫犬",2545,1, .@event$;
+	monster .@map$,254,94,"警卫犬",2545,1, .@event$;
 
-	monster .@map$,228,65,"Payon Soldier",2543,1, .@event$;	
-	monster .@map$,228,64,"Payon Soldier",2543,1, .@event$;	
-	monster .@map$,228,63,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,228,62,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,228,65,"斐扬卫兵",2543,1, .@event$;	
+	monster .@map$,228,64,"斐扬卫兵",2543,1, .@event$;	
+	monster .@map$,228,63,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,228,62,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,198,62,"Guard Dog",2546,1, .@event$;
-	monster .@map$,195,56,"Guard Dog",2546,1, .@event$;
-	monster .@map$,195,60,"Guard Dog",2546,1, .@event$;
-	monster .@map$,195,62,"Guard Dog",2546,1, .@event$;
-	monster .@map$,192,56,"Guard Dog",2546,1, .@event$;
-	monster .@map$,192,60,"Guard Dog",2546,1, .@event$;
-	monster .@map$,192,62,"Guard Dog",2546,1, .@event$;
+	monster .@map$,198,62,"警卫犬",2546,1, .@event$;
+	monster .@map$,195,56,"警卫犬",2546,1, .@event$;
+	monster .@map$,195,60,"警卫犬",2546,1, .@event$;
+	monster .@map$,195,62,"警卫犬",2546,1, .@event$;
+	monster .@map$,192,56,"警卫犬",2546,1, .@event$;
+	monster .@map$,192,60,"警卫犬",2546,1, .@event$;
+	monster .@map$,192,62,"警卫犬",2546,1, .@event$;
 
-	monster .@map$,187,68,"Guard Dog",2546,1, .@event$;
-	monster .@map$,188,63,"Guard Dog",2546,1, .@event$;
+	monster .@map$,187,68,"警卫犬",2546,1, .@event$;
+	monster .@map$,188,63,"警卫犬",2546,1, .@event$;
 
-	monster .@map$,120,39,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,121,39,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,121,39,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,120,39,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,121,39,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,121,39,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,93,64,"Guard Dog",2545,1, .@event$;
-	monster .@map$,93,68,"Guard Dog",2545,1, .@event$;
-	monster .@map$,93,72,"Guard Dog",2545,1, .@event$;
-	monster .@map$,93,76,"Guard Dog",2545,1, .@event$;
-	monster .@map$,90,64,"Guard Dog",2545,1, .@event$;
-	monster .@map$,90,68,"Guard Dog",2545,1, .@event$;
-	monster .@map$,90,72,"Guard Dog",2545,1, .@event$;
-	monster .@map$,90,76,"Guard Dog",2545,1, .@event$;
+	monster .@map$,93,64,"警卫犬",2545,1, .@event$;
+	monster .@map$,93,68,"警卫犬",2545,1, .@event$;
+	monster .@map$,93,72,"警卫犬",2545,1, .@event$;
+	monster .@map$,93,76,"警卫犬",2545,1, .@event$;
+	monster .@map$,90,64,"警卫犬",2545,1, .@event$;
+	monster .@map$,90,68,"警卫犬",2545,1, .@event$;
+	monster .@map$,90,72,"警卫犬",2545,1, .@event$;
+	monster .@map$,90,76,"警卫犬",2545,1, .@event$;
 
-	monster .@map$,87,67,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,87,63,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,87,59,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,87,55,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,87,67,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,87,63,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,87,59,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,87,55,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,84,67,"Guard Dog",2546,1, .@event$;
-	monster .@map$,84,63,"Guard Dog",2546,1, .@event$;
-	monster .@map$,84,59,"Guard Dog",2546,1, .@event$;
-	monster .@map$,84,55,"Guard Dog",2546,1, .@event$;
+	monster .@map$,84,67,"警卫犬",2546,1, .@event$;
+	monster .@map$,84,63,"警卫犬",2546,1, .@event$;
+	monster .@map$,84,59,"警卫犬",2546,1, .@event$;
+	monster .@map$,84,55,"警卫犬",2546,1, .@event$;
 
-	monster .@map$,81,67,"Guard Dog",2546,1, .@event$;
-	monster .@map$,81,63,"Guard Dog",2546,1, .@event$;
-	monster .@map$,81,59,"Guard Dog",2546,1, .@event$;
-	monster .@map$,81,55,"Guard Dog",2546,1, .@event$;
-	monster .@map$,81,51,"Guard Dog",2546,1, .@event$;
+	monster .@map$,81,67,"警卫犬",2546,1, .@event$;
+	monster .@map$,81,63,"警卫犬",2546,1, .@event$;
+	monster .@map$,81,59,"警卫犬",2546,1, .@event$;
+	monster .@map$,81,55,"警卫犬",2546,1, .@event$;
+	monster .@map$,81,51,"警卫犬",2546,1, .@event$;
 	set 'Sara_Mobs,45;
 	end;
 
@@ -1295,7 +1297,7 @@ OnMyMobDead:
 	set 'Sara_Mobs,'Sara_Mobs-1;
 	if ('Sara_Mobs < 1) {
 		set 'Sara_Mobs,0;
-		mapannounce instance_mapname("1@sara"), "Sara ran away yet again! *sigh* You think she went in the 12 O'clock direction!",bc_map,"0xffff00";
+		mapannounce instance_mapname("1@sara"), "唉，又让莎拉跑远了！往 12 点钟方向走，从（166,67）传送过去，打倒追兵。",bc_map,"0xffff00";
 		if (playerattached() > 0)
 			viewpoint 1,166,67,1,0x00FF00;
 		enablenpc instance_npcname("#sara_warp04");
@@ -1315,58 +1317,58 @@ OnEnable:
 	set .@map$, instance_mapname("1@sara");
 	.@event$ = instance_npcname("#MobsSara04")+"::OnMyMobDead";
 	killmonster .@map$, .@event$;
-	monster .@map$,155,97,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,157,97,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,159,97,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,161,97,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,155,97,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,157,97,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,159,97,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,161,97,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,201,113,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,204,113,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,207,113,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,210,113,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,213,113,"Payon Soldier",2544,1, .@event$;
+	monster .@map$,201,113,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,204,113,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,207,113,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,210,113,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,213,113,"斐扬卫兵",2544,1, .@event$;
 
-	monster .@map$,201,117,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,204,117,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,207,117,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,210,117,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,213,117,"Payon Soldier",2544,1, .@event$;
+	monster .@map$,201,117,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,204,117,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,207,117,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,210,117,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,213,117,"斐扬卫兵",2544,1, .@event$;
 
-	monster .@map$,223,152,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,223,148,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,223,144,"Payon Soldier",2544,1, .@event$;
+	monster .@map$,223,152,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,223,148,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,223,144,"斐扬卫兵",2544,1, .@event$;
 
-	monster .@map$,221,152,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,221,148,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,221,144,"Payon Soldier",2544,1, .@event$;
+	monster .@map$,221,152,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,221,148,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,221,144,"斐扬卫兵",2544,1, .@event$;
 
-	monster .@map$,151,174,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,153,174,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,155,174,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,157,174,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,159,174,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,151,174,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,153,174,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,155,174,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,157,174,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,159,174,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,151,177,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,153,177,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,155,177,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,157,177,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,159,177,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,151,177,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,153,177,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,155,177,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,157,177,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,159,177,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,151,180,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,153,180,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,155,180,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,157,180,"Payon Soldier",2544,1, .@event$;
-	monster .@map$,159,180,"Payon Soldier",2544,1, .@event$;
+	monster .@map$,151,180,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,153,180,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,155,180,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,157,180,"斐扬卫兵",2544,1, .@event$;
+	monster .@map$,159,180,"斐扬卫兵",2544,1, .@event$;
 
-	monster .@map$,173,139,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,170,139,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,167,139,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,164,139,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,173,139,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,170,139,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,167,139,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,164,139,"斐扬卫兵",2543,1, .@event$;
 
-	monster .@map$,173,137,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,170,137,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,167,137,"Payon Soldier",2543,1, .@event$;
-	monster .@map$,164,137,"Payon Soldier",2543,1, .@event$;
+	monster .@map$,173,137,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,170,137,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,167,137,"斐扬卫兵",2543,1, .@event$;
+	monster .@map$,164,137,"斐扬卫兵",2543,1, .@event$;
 	set 'Sara_Mobs,43;
 	end;
 
@@ -1374,7 +1376,7 @@ OnMyMobDead:
 	set 'Sara_Mobs,'Sara_Mobs-1;
 	if ('Sara_Mobs < 1) {
 		set 'Sara_Mobs,0;
-		mapannounce instance_mapname("1@sara"), "Sara continues to run away! You think she went in the 12 O'clock direction!",bc_map,"0xffff00";
+		mapannounce instance_mapname("1@sara"), "莎拉还在往 12 点钟方向跑！从（155,180）传送过去，请队长找莎拉（152,233）对话。",bc_map,"0xffff00";
 		if (playerattached() > 0)
 			viewpoint 1,155,180,1,0x00FF00;
 		enablenpc instance_npcname("#sara_warp05");
@@ -1408,22 +1410,22 @@ OnEnable:
 	set .@map$, instance_mapname("1@sara");
 	.@event$ = instance_npcname("#BossSara01")+"::OnMyMobDead";
 	killmonster .@map$, .@event$;
-	monster .@map$,150,232,"Payon Soldier",2544,1, .@event$;
-	unittalk $@mobid[0],"I am getting too old for this sh-";
-	monster .@map$,150,227,"Payon Soldier",2544,1, .@event$;
-	unittalk $@mobid[0],"For Payon !!";
-	monster .@map$,150,222,"Payon Soldier",2544,1, .@event$;
-	unittalk $@mobid[0],"For Payon !!";
-	monster .@map$,150,217,"Payon Soldier",2544,1, .@event$;
-	unittalk $@mobid[0],"For Payon !!";
-	monster .@map$,161,232,"Payon Soldier",2544,1, .@event$;
-	unittalk $@mobid[0],"For Payon !!";
-	monster .@map$,161,227,"Payon Soldier",2544,1, .@event$;
-	unittalk $@mobid[0],"For Payon !!";
-	monster .@map$,161,222,"Payon Soldier",2544,1, .@event$;
-	unittalk $@mobid[0],"For Payon !!";
-	monster .@map$,161,217,"Payon Soldier",2544,1, .@event$;
-	unittalk $@mobid[0],"For Payon !!";
+	monster .@map$,150,232,"斐扬卫兵",2544,1, .@event$;
+	unittalk $@mobid[0],"我这把老骨头，可经不起这么折腾……";
+	monster .@map$,150,227,"斐扬卫兵",2544,1, .@event$;
+	unittalk $@mobid[0],"为了斐扬！";
+	monster .@map$,150,222,"斐扬卫兵",2544,1, .@event$;
+	unittalk $@mobid[0],"为了斐扬！";
+	monster .@map$,150,217,"斐扬卫兵",2544,1, .@event$;
+	unittalk $@mobid[0],"为了斐扬！";
+	monster .@map$,161,232,"斐扬卫兵",2544,1, .@event$;
+	unittalk $@mobid[0],"为了斐扬！";
+	monster .@map$,161,227,"斐扬卫兵",2544,1, .@event$;
+	unittalk $@mobid[0],"为了斐扬！";
+	monster .@map$,161,222,"斐扬卫兵",2544,1, .@event$;
+	unittalk $@mobid[0],"为了斐扬！";
+	monster .@map$,161,217,"斐扬卫兵",2544,1, .@event$;
+	unittalk $@mobid[0],"为了斐扬！";
 	areamobuseskill .@map$,155,225,10,2544,"NPC_EMOTION",1,0,0,ET_GO,0;
 	areamobuseskill .@map$,159,236,1,2543,"NPC_EMOTION",1,0,0,ET_SWEAT,0;
 	set 'Sara_Mobs,8;
@@ -1433,7 +1435,7 @@ OnMyMobDead:
 	set 'Sara_Mobs,'Sara_Mobs-1;
 	if ('Sara_Mobs < 1) {
 		set 'Sara_Mobs,0;
-	mapannounce instance_mapname("1@sara"), "Doyen Irene draws this blade!",bc_map,"0xffff00";
+	mapannounce instance_mapname("1@sara"), "卫兵已被击退！艾琳长老拔剑了，准备迎战！",bc_map,"0xffff00";
 		donpcevent instance_npcname("#BossSara02", instance_id())+"::OnEnable";
 	}
 	end;
@@ -1449,12 +1451,12 @@ OnEnable:
 	set .@map$, instance_mapname("1@sara");
 	.@event$ = instance_npcname("#BossSara02")+"::OnMyMobDead";
 	killmonster .@map$, .@event$;
-	monster .@map$,155,226,"Doyen Irene",2542,1, .@event$;
-	unittalk $@mobid[0],"I will have revenge for Sara's mom !!";
+	monster .@map$,155,226,"艾琳长老",2542,1, .@event$;
+	unittalk $@mobid[0],"我要为莎拉的妈妈报仇！";
 	end;
 
 OnMyMobDead:
-	mapannounce instance_mapname("1@sara"), "Doyen Irene has fallen.",bc_map,"0xffff00";
+	mapannounce instance_mapname("1@sara"), "艾琳长老倒下了。请队长到（156,236）与他对话。",bc_map,"0xffff00";
 	donpcevent instance_npcname("Doyen Irene#04", instance_id())+"::OnEnable";
 	end;
 }
@@ -1471,11 +1473,9 @@ OnMyMobDead:
 	end;
 
 OnTouch:
-	if (saramemory == 1) {
-		set saramemory,2;
-	}
-	if (saramemory == 4) {
-		set saramemory,5;
+	if (saramemory == 1 || saramemory == 4) {
+		set saramemory, saramemory + 1;
+		if (cz_day_instance) callfunc "F_CzDayClear", 2;
 	}
 	warp "dali",134,111;
 	end;

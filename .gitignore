@@ -152,3 +152,6 @@ Thumbs.db
 
 # generated files
 generated
+
+# Python caches
+__pycache__/

@@ -20,5 +20,5 @@ void SkillTunaBelly::castendNoDamageId(block_list *src, block_list *target, uint
 	else if (status_get_hp(target) != status_get_max_hp(target))
 		heal = ((2 * skill_lv - 1) * 10) * status_get_max_hp(target) / 100;
 	clif_skill_nodamage(src, *target, getSkillId(), skill_lv);
-	status_heal(target, heal, 0, 0);
+	status_skill_heal(src, target, heal);
 }

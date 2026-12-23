@@ -24,15 +24,11 @@ function	Require_Level	{
 	if (BaseLevel < getarg(0) || JobLevel < getarg(1)) {
 		.@blvl = getarg(0) - BaseLevel;
 		.@jlvl = getarg(1) - JobLevel;
-		mes "Level requirement:";
-		mes ((getarg(0)>1)? 
-			"^bb0000"+getarg(0)+"^000000 (^bb0000Base^000000) / ":"")+"^00bb00"+
-			getarg(1)+"^000000 (^00bb00Job^000000)";
-		mes "You need " +
-			((.@blvl > 0) ? "^bb0000"+.@blvl+"^000000 more base levels " + 
-				((.@jlvl > 0) ? "and " : "") : "") +
-			((.@jlvl > 0) ? "^00bb00"+.@jlvl+"^000000 more job levels " : "") +
-			"to continue.";
+		mes "Required: Base " + getarg(0) + " / Job " + getarg(1) + ".";
+		if (.@blvl > 0)
+			mes "Base levels still needed: " + .@blvl + ".";
+		if (.@jlvl > 0)
+			mes "Job levels still needed: " + .@jlvl + ".";
 		close;
 	}
 	return;
@@ -43,20 +39,26 @@ function Is_Baby	{
 	return ((getarg(0, eaclass())&EAJL_BABY)>0);
 }
 
-// Checks if the player can change to fourth class.
+// Returns the fourth job ID, or -1 if no change is available.
 // Note: This does not include the level checks.
-function	Can_Change_Fourth	{
-	// To change to fourth class you need to be:
-	// * Transcendent Third Class
-	if( !.FourthClass )
-		return false; // Fourth job change disabled
-	if( (eaclass()&(EAJL_THIRD|EAJL_UPPER)) != (EAJL_THIRD|EAJL_UPPER) )
-		return false; // Not Transcendent Third Class
-	if( eaclass()&EAJL_FOURTH )
-		return false; // Already Fourth Class
-	if( roclass(eaclass()|EAJL_FOURTH) < 0 )
-		return false; // Job has no Fourth Class
-	return true;
+function	Get_Fourth_Job	{
+	.@eac = getarg(0);
+	if( Is_Baby(.@eac) || (.@eac&EAJL_FOURTH) )
+		return -1; // No baby or already fourth classes
+	if( .FourthExpanded ) {
+		switch(.@eac) {
+			case EAJ_STAR_EMPEROR:  return roclass(EAJ_SKY_EMPEROR);
+			case EAJ_SOUL_REAPER:   return roclass(EAJ_SOUL_ASCETIC);
+			case EAJ_SUPER_NOVICE_E: return roclass(EAJ_HYPER_NOVICE);
+			case EAJ_REBELLION:     return roclass(EAJ_NIGHT_WATCH);
+			case EAJ_KAGEROUOBORO:  return roclass(EAJ_SHINKIROSHIRANUI);
+			case EAJ_SUMMONER:      return roclass(EAJ_SPIRIT_HANDLER);
+		}
+	}
+	if( !.FourthClass || (.@eac&(EAJL_THIRD|EAJL_UPPER)) != (EAJL_THIRD|EAJL_UPPER) )
+		return -1; // Regular fourth jobs require a Transcendent Third Class
+	// Fourth classes have no separate Transcendent job ID.
+	return roclass((.@eac&(~EAJL_UPPER))|EAJL_FOURTH);
 }
 
 // Checks if the player can change to third class.
@@ -72,6 +74,9 @@ function	Can_Change_Third	{
 		return false; // Not second Class
 	if( eaclass()&EAJL_THIRD )
 		return false; // Already Third Class
+	// Night Watch and Shinkiro/Shiranui use the third class flag but require .FourthExpanded.
+	if( eaclass() == EAJ_REBELLION || eaclass() == EAJ_KAGEROUOBORO )
+		return false;
 	if( roclass(eaclass()|EAJL_THIRD) < 0 )
 		return false; // Job has no third Class
 	if( (eaclass()&EAJ_UPPERMASK) == EAJ_SUPER_NOVICE )
@@ -92,8 +97,8 @@ function	Can_Rebirth	{
 		return false; // Already Rebirthed/ Third Class
 	if( roclass(eaclass()|EAJL_UPPER) < 0 )
 		return false; // Job has no transcended class
-	if( Is_Baby() && !.BabyClass )
-		return false; // No Baby changes allowed
+	if( Is_Baby() )
+		return false; // Babies cannot rebirth, even when baby job changes are enabled.
 	return true;
 }
 
@@ -107,13 +112,9 @@ function	Check_Riding	{
 	// Mounts are considered as another class, which
 	// would make this NPC bigger just to handle with
 	// those special cases.
-	if (checkfalcon() || checkcart() || checkriding() || ismounting()) {
-		mes "Please remove your " +
-			((checkfalcon()) ? "falcon" : "") +
-			((checkcart()) ? "cart" : "") +
-			((checkriding()) ? "Peco" : "") +
-			((ismounting()) ? "mount" : "") +
-			" before proceeding.";
+	if (checkfalcon() || checkcart() || checkriding() || ismounting() ||
+		checkdragon() || checkmadogear() || checkoption(OPTION_WUGRIDER)) {
+		mes "Dismount, leave your Mado Gear and put away your cart or falcon first.";
 		close;
 	}
 	return;
@@ -124,6 +125,27 @@ function	Check_SkillPoints	{
 		close;
 	}
 	return;
+}
+
+// skillpointcount() calls pc_resetskill(sd,2), which can still clear NV_TRICKDEAD.
+// Read the temporary skill list instead. Exclusions: NV_BASIC (shown separately)
+// and IsQuest, IsWedding and IsSpirit from db/re/skill_db.yml.
+function	Used_Skill_Points	{
+	setarray .@excluded[0], 1, 142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,
+		238,334,335,336,408,409,410,446,459,495,496,497,498,499,681,
+		1001,1002,1003,1004,1005,1006,1007,1008,1009,1010,1011,1012,1013,1014,1015,1016,1017,1018,1019,
+		2535,2544,5063,5064,5065,8214;
+	getskilllist;
+	for (.@i = 0; .@i < @skilllist_count; .@i++) {
+		if (inarray(.@excluded, @skilllist_id[.@i]) >= 0)
+			continue;
+		// e_skill_flag: permanent or the original level beneath a temporary bonus.
+		if (@skilllist_flag[.@i] == 0)
+			.@used += @skilllist_lv[.@i];
+		else if (@skilllist_flag[.@i] >= 10)
+			.@used += @skilllist_flag[.@i] - 10;
+	}
+	return .@used;
 }
 
 // addJobOptions is essentially the same like
@@ -138,17 +160,47 @@ function	Job_Options	{
 }
 
 // Begin of the NPC
-	mes .NPCName$;
-	Check_Riding();
-	Check_SkillPoints();
-
-	// initialisation
 	.@eac = eaclass();
-	.@fourth_possible = Can_Change_Fourth();
-	.@third_possible = Can_Change_Third();
-	.@rebirth_possible = Can_Rebirth();
 	.@first_eac = .@eac&EAJ_BASEMASK;
 	.@second_eac = .@eac&EAJ_UPPERMASK;
+	// Only the six regular families can skip rebirth. Expanded jobs also use EAJL_THIRD.
+	.@regular = .@first_eac >= EAJ_SWORDMAN && .@first_eac <= EAJ_THIEF;
+	if (.@regular && (.@eac&(EAJL_THIRD|EAJL_UPPER|EAJL_BABY|EAJL_FOURTH)) == EAJL_THIRD) {
+		mes .NPCName$;
+		mes "Read-only preview: " + jobname(Class) + " (non-trans third job).";
+		.@trans_job = roclass(.@eac|EAJL_UPPER);
+		if (.@trans_job > 0)
+			mes "Same-branch transcendent third job: " + jobname(.@trans_job) + ".";
+		mes "Current levels: Base " + BaseLevel + " / Job " + JobLevel + ".";
+		mes "Skill points used: " + Used_Skill_Points() + "; remaining: " + SkillPoint + ".";
+		mes "Basic Skill (" + getskilllv("NV_BASIC") + ") and free skills are excluded.";
+		next;
+		mes .NPCName$;
+		mes "A class change could affect job quests and make gear unusable.";
+		mes "This preview makes no changes to your character.";
+		mes "You cannot rebirth or advance to fourth job normally. Route correction is not available.";
+		close;
+	}
+	mes .NPCName$;
+	mes "Job changes are free.";
+	.@rebirth_possible = Can_Rebirth();
+	if (Class == Job_Novice && .RebirthClass) {
+		mes "For the six regular job families, rebirth after second job at Base " + .Req_Rebirth[0] + " / Job " + .Req_Rebirth[1] + ".";
+		mes "Follow the same branch through high first, transcendent second and third, then fourth job.";
+	} else if (.@rebirth_possible)
+		mes "Rebirth is recommended for fourth job.";
+	.@fourth_job = Get_Fourth_Job(.@eac);
+	.@third_possible = Can_Change_Third();
+	if (.@regular && !Is_Baby(.@eac)) {
+		if (Is_First_Cls(.@eac&(~EAJL_UPPER)))
+			.@recommended = 50;
+		else if (.@third_possible && (.@eac&EAJL_UPPER))
+			.@recommended = 70;
+		if (JobLevel < .@recommended)
+			mes "For all skill points, wait for Job " + .@recommended + ".";
+	}
+	Check_Riding();
+	Check_SkillPoints();
 	// Note: These are already set in pc.cpp
 	// BaseClass = roclass(.@eac&EAJ_BASEMASK) which is the players First Class
 	// BaseJob = roclass(.@eac&EAJ_UPPERMASK) which is the players Second Class
@@ -164,16 +216,20 @@ function	Job_Options	{
 		Job_Options(.@job_opt, Job_Novice_High);
 	}
 	if( .@third_possible ) {
-		// Third Job change (displayed below rebirth)
 		Require_Level(.Req_Third[0], .Req_Third[1]);
-		Job_Options(.@job_opt, roclass(.@eac|EAJL_THIRD));
+		if (.@regular && !(.@eac&(EAJL_UPPER|EAJL_BABY)))
+			.@special_job = roclass(.@eac|EAJL_THIRD);
+		else
+			Job_Options(.@job_opt, roclass(.@eac|EAJL_THIRD));
 	}
-	if( .@fourth_possible ) {
-		// Fourth Job change (displayed below rebirth)
-		Require_Level(.Req_Fourth[0], .Req_Fourth[1]);
-		Job_Options(.@job_opt, roclass(.@eac|EAJL_FOURTH));
+	if( .@fourth_job > 0 ) {
+		if( .@eac == EAJ_SUMMONER )
+			Require_Level(.Req_SHandler[0], .Req_SHandler[1]);
+		else
+			Require_Level(.Req_Fourth[0], .Req_Fourth[1]);
+		Job_Options(.@job_opt, .@fourth_job);
 	}
-	 
+
 	if (.SecondExpanded && 
 	   (.@eac&EAJ_UPPERMASK) == EAJ_SUPER_NOVICE && // is Super Novice
 	   !(eaclass()&EAJL_THIRD) ) {				 	// not already Expanded SN
@@ -183,27 +239,6 @@ function	Job_Options	{
 			Require_Level(.Req_Exp_SNOVI[0], .Req_Exp_SNOVI[1]);
 			Job_Options(.@job_opt,roclass(.@eac|EAJL_THIRD)); // Expanded SN is "third" cls
 		}
-	}
-
-	// babies don't get to become 4th jobs
-	if (.FourthExpanded && .@eac == EAJ_REBELLION) {
-		Require_Level(.Req_Fourth[0], .Req_Fourth[1]);
-		Job_Options(.@job_opt, roclass(EAJ_NIGHT_WATCH));
-	}
-
-	if (.FourthExpanded && .@eac == EAJ_KAGEROUOBORO) {
-		Require_Level(.Req_Fourth[0], .Req_Fourth[1]);
-		Job_Options(.@job_opt, roclass(EAJ_SHINKIRO_SHIRANUI));
-	}
-
-	if (.FourthExpanded && .@eac == EAJ_SUPER_NOVICE_E) {
-		Require_Level(.Req_Fourth[0], .Req_Fourth[1]);
-		Job_Options(.@job_opt, roclass(EAJ_HYPER_NOVICE));
-	}
-	
-	if (.FourthExpanded && .@eac == EAJ_SUMMONER) {
-		Require_Level(.Req_SHandler[0], .Req_SHandler[1]);
-		Job_Options(.@job_opt, roclass(EAJ_SPIRIT_HANDLER));
 	}
 
 	if (.SecondExpanded && 
@@ -270,7 +305,7 @@ function	Job_Options	{
 		if(.LastJob && lastJob && (.@eac&EAJL_UPPER)) {
 			// Player is rebirth Cls and linear class changes are enforced
 			Require_Level(.Req_Second[0], .Req_Second[1]);
-			Job_Options(.@job_opt, lastJob + Job_Novice_High);
+			Job_Options(.@job_opt, roclass(eaclass(lastJob)|EAJL_UPPER));
 		} else {
 			// Class is not enforced, player can decide.
 			if( .@class1 > 0 ) { // 2-1
@@ -287,108 +322,139 @@ function	Job_Options	{
 	// Displaying the Job Menu defined by .@job_opt.
 	// .@job_opt should not be changed below this line.
 	function Job_Menu;
-	Job_Menu(.@job_opt);
+	Job_Menu(.@job_opt, .@special_job, .@recommended);
 	close;
 
-// Displays the job menu
+// The optional non-trans third job is not a normal job choice.
 function	Job_Menu	{
-	// getarg(0) is the .@job_opt array holding all available job changes.
 	function Confirm_Change;
-	while(true) {
-		.@opt_cnt =  getarraysize(getarg(0));
-		if( .@opt_cnt <= 0 ) {
-			mes "No more jobs are available.";
-			close;
-		}
-
-		.@selected = 0; // Just a single job class given, no select needed
-		if (.@opt_cnt > 1) {
-			// Multiple job classes given. Select one and save it to .@class
-			// After that confirm .@class
-			mes "Select a job.";
+	function Job_Change;
+	.@previous_class = Class;
+	.@base_level = BaseLevel;
+	.@job_level = JobLevel;
+	.@opt_cnt = getarraysize(getarg(0));
+	.@special_job = getarg(1);
+	.@has_menu = .@opt_cnt > 1 || .@special_job > 0;
+	if (.@opt_cnt <= 0 && .@special_job <= 0) {
+		mes "No more jobs are available.";
+		close;
+	}
+	while (true) {
+		.@selected = 0;
+		if (.@has_menu) {
+			if (.@special_job > 0) {
+				mes "The special route skips rebirth and goes straight to third job.";
+				mes "After that, you cannot rebirth or reach fourth job here.";
+			} else
+				mes "Select a job.";
 			.@menu$ = "";
 			for (.@i = 0; .@i < .@opt_cnt; .@i++) {
-				if( getelementofarray(getarg(0), .@i) == Job_Novice_High)
-					.@jobname$ = "^0055FFRebirth^000000";
+				if (getelementofarray(getarg(0), .@i) == Job_Novice_High)
+					.@jobname$ = "^0055FFRebirth (recommended)^000000";
 				else
 					.@jobname$ = jobname(getelementofarray(getarg(0), .@i));
 				.@menu$ = .@menu$ + " ~ " + .@jobname$ + ":";
 			}
-			.@menu$ = .@menu$+" ~ ^777777Cancel^000000";
+			if (.@special_job > 0)
+				.@menu$ += " ~ Special route details" + ":";
+			.@menu$ += " ~ ^777777Cancel^000000";
 			.@selected = select(.@menu$) - 1;
-			if( .@selected < 0 || .@selected >= .@opt_cnt )
+			if (.@selected < 0 || .@selected >= .@opt_cnt + (.@special_job > 0))
 				close;
-			next;
+			clear;
 			mes .NPCName$;
 		}
-		.@class = getelementofarray(getarg(0), .@selected);
+		.@special = .@selected == .@opt_cnt;
+		if (.@special)
+			.@class = .@special_job;
+		else
+			.@class = getelementofarray(getarg(0), .@selected);
 		if ((.@class == Job_Super_Novice || .@class == Job_Super_Baby) &&
 				BaseLevel < .SNovice) {
-			// Special Level Requirement because Super Novice and
-			// Super Baby can both be selected in one of the first class
-			// changes. That's why the Level Requirement is after and not before
-			// the selection.
 			mes "A base level of " + .SNovice +
 				" is required to turn into a " + jobname(.@class) + ".";
 			return;
 		}
-		// Confirm the Class
-		Confirm_Change(.@class, .@opt_cnt > 1);
-		next;
+		if (Confirm_Change(.@class, .@has_menu, getarg(2), .@special)) {
+			clear;
+			mes .NPCName$;
+			if (Class != .@previous_class || BaseLevel < .@base_level || JobLevel != .@job_level) {
+				mes "Your class or level changed. Please start again.";
+				close;
+			}
+			Job_Change(.@class);
+		}
+		if (!.@has_menu)
+			close;
+		clear;
 		mes .NPCName$;
 	}
-	return;
 }
 
-
-// Executes the actual jobchange and closes.
+// jobchange does not return pc_jobchange's result. Verify the actual job ID first.
 function	Job_Change	{
+	Check_Riding();
+	Check_SkillPoints();
 	.@previous_class = Class;
 	.@to_cls = getarg(0);
-	next;
-	mes .NPCName$;
-	mes "You are now " + callfunc("F_InsertArticle", jobname(.@to_cls)) + "!";
-	if (.@to_cls == Job_Novice_High && .LastJob)
-		lastJob = Class; // Saves the lastJob for rebirth
 	jobchange .@to_cls;
-	if (.@to_cls == Job_Novice_High)
+	if (Class == .@previous_class || Class != .@to_cls) {
+		mes "Job change failed. Please check your current job.";
+		close;
+	}
+	if (.@to_cls == Job_Novice_High) {
+		if (.LastJob)
+			lastJob = .@previous_class;
 		resetlvl(1);
-	else if (.@to_cls == Job_Baby) {
+	} else if (.@to_cls == Job_Baby) {
 		resetstatus;
 		resetskill;
 		set SkillPoint,0;
 	}
 	specialeffect2 EF_ANGEL2;
 	specialeffect2 EF_ELECTRIC;
-	if (.@previous_class != Class) {
-		if (.Platinum)
-			callfunc "F_GetPlatinumSkills";
-		if (.GetJobEquip)
-			Get_Job_Equip();
-	}
-	close; // Always closes after the change
+	if (.Platinum)
+		callfunc "F_GetPlatinumSkills";
+	if (.GetJobEquip)
+		Get_Job_Equip();
+	mes "Job changed to " + jobname(Class) + ".";
+	close;
 }
 
 function	Confirm_Change	{
-	// Player confirms he want to change into .@class
-	.@class = getarg(0, -1);
-	.@back = getarg(1, false);
-	if( .@class < 0 || eaclass(.@class) == -1 ) {
+	.@class = getarg(0);
+	.@back = getarg(1);
+	.@recommended = getarg(2);
+	if (.@class <= 0 || eaclass(.@class) == -1) {
 		mes "Unknown Class Error.";
 		close;
 	}
-	mes "Do you want to change into ^0055FF"+jobname(.@class)+"^000000 class?";
-	.@job_option$ = " ~ Change into ^0055FF"+jobname(.@class)+"^000000 class";
-	if( .@class == Job_Novice_High)
-		.@job_option$ = " ~ ^0055FFRebirth^000000";
-	
-	if (select(.@job_option$+": ~ ^777777" + 
-			((.@back) ?"Go back" : "Cancel") + "^000000") == 1) {
-		Job_Change(.@class);
+	if (getarg(3)) {
+		mes "Special route: change directly to " + jobname(.@class) + ".";
+		mes "This blocks rebirth and fourth job here. No correction is available.";
+		if (select("Go back:I understand. Skip rebirth") != 2)
+			return false;
+		clear;
+		mes .NPCName$;
+		mes "Final check: become " + jobname(.@class) + " without rebirth?";
+		mes "You will lose the normal path to rebirth and fourth job.";
+		return select("Go back:Confirm non-trans third job") == 2;
 	}
-	if (!.@back)
-		close; // "Cancel" pressed
-	return;
+	if (.@class == Job_Novice_High)
+		mes "Rebirth resets Base and Job to 1, resets stats and skills, and keeps your job path.";
+	else
+		mes "Do you want to change into ^0055FF"+jobname(.@class)+"^000000 class?";
+	if (select((.@back ? "Go back" : "Cancel"), "Confirm") != 2)
+		return false;
+	if (JobLevel < .@recommended) {
+		clear;
+		mes .NPCName$;
+		mes "Current Job " + JobLevel + "; recommended Job " + .@recommended + ".";
+		mes "Changing now means " + (.@recommended - JobLevel) + " fewer skill points for this stage.";
+		if (select("Keep training:Change early") != 2)
+			close;
+	}
+	return true;
 }
 
 // Function which gives a job related item to the player

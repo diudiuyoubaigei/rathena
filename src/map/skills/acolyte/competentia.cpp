@@ -20,7 +20,7 @@ void SkillCompetentia::castendNoDamageId(block_list* src, block_list* target, ui
 		int32 sp_amount = tstatus->max_sp * (20 * skill_lv) / 100;
 
 		clif_skill_nodamage(nullptr, *target, AL_HEAL, hp_amount);
-		status_heal(target, hp_amount, 0, 0);
+		status_skill_heal(src, target, hp_amount);
 
 		clif_skill_nodamage(nullptr, *target, MG_SRECOVERY, sp_amount);
 		status_heal(target, 0, sp_amount, 0);

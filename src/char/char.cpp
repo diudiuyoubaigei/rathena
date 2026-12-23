@@ -40,6 +40,7 @@
 #include "int_mercenary.hpp"
 #include "int_party.hpp"
 #include "int_storage.hpp"
+#include "cz_market_runtime.hpp"
 
 using namespace rathena;
 using namespace rathena::server_character;
@@ -159,7 +160,7 @@ void char_set_char_online(int32 map_id, uint32 char_id, uint32 account_id) {
 	chlogif_send_setacconline(account_id);
 }
 
-void char_set_char_offline(uint32 char_id, uint32 account_id){
+void char_set_char_offline(uint32 char_id, uint32 account_id, bool keep_login){
 	if ( char_id == -1 )
 	{
 		if( SQL_ERROR == Sql_Query(sql_handle, "UPDATE `%s` SET `online`='0' WHERE `account_id`='%d'", schema_config.char_db, account_id) )
@@ -202,7 +203,7 @@ void char_set_char_offline(uint32 char_id, uint32 account_id){
 	}
 
 	//Remove char if 1- Set all offline, or 2- character is no longer connected to char-server.
-	if (char_id == -1 || character == nullptr || character->fd == -1){
+	if (!keep_login && (char_id == -1 || character == nullptr || character->fd == -1)){
 		chlogif_send_setaccoffline(login_fd,account_id);
 	}
 }
@@ -262,15 +263,19 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 	int32 errors = 0; //If there are any errors while saving, "cp" will not be updated at the end.
 	StringBuf buf;
 
-	if (char_id!=p->char_id) return 0;
+	if (!p || !char_id || char_id != p->char_id || !p->account_id || p->inventory_slots != MAX_INVENTORY || p->zeny < 0)
+		return 1;
 
 	std::shared_ptr<struct mmo_charstatus> cp = util::umap_find( char_get_chardb(), char_id );
 
-	if( cp == nullptr ){
-		cp = std::make_shared<struct mmo_charstatus>();
-		cp->char_id = char_id;
-		char_get_chardb()[cp->char_id] = cp;
-	}
+	// Never diff a checkpoint against a fabricated empty character after reconnect.
+	if (!cp || cp->account_id != p->account_id || cp->inventory_slots > p->inventory_slots)
+		return 1;
+	char last_map[sizeof(p->last_point.map) * 2 + 1], save_map[sizeof(p->save_point.map) * 2 + 1];
+	if (!memchr(p->last_point.map, 0, sizeof(p->last_point.map)) || !memchr(p->save_point.map, 0, sizeof(p->save_point.map)))
+		return 1;
+	Sql_EscapeString(sql_handle, last_map, p->last_point.map);
+	Sql_EscapeString(sql_handle, save_map, p->save_point.map);
 
 	StringBuf_Init(&buf);
 	memset(save_status, 0, sizeof(save_status));
@@ -321,8 +326,8 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 			p->str, p->agi, p->vit, p->int_, p->dex, p->luk,
 			p->option, p->party_id, p->guild_id, p->pet_id, p->hom_id, p->ele_id,
 			p->weapon, p->shield, p->head_top, p->head_mid, p->head_bottom,
-			p->last_point.map, p->last_point.x, p->last_point.y, p->last_point_instanceid,
-			p->save_point.map, p->save_point.x, p->save_point.y, p->rename,
+			last_map, p->last_point.x, p->last_point.y, p->last_point_instanceid,
+			save_map, p->save_point.x, p->save_point.y, p->rename,
 			(unsigned long)p->delete_date, // FIXME: platform-dependent size
 			p->robe, p->character_moves, p->font, p->uniqueitem_counter,
 			p->hotkey_rowshift, p->clan_id, p->title_id, p->show_equip, p->hotkey_rowshift2,
@@ -330,8 +335,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 			p->pow, p->sta, p->wis, p->spl, p->con, p->crt,
 			p->account_id, p->char_id) )
 		{
-			Sql_ShowDebug(sql_handle);
-			errors++;
+			return 1;
 		} else
 			strcat(save_status, " status");
 	}
@@ -351,7 +355,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 		if( SQL_ERROR == Sql_Query(sql_handle, "UPDATE `%s` SET `class`='%d',"
 			"`hair`='%d', `hair_color`='%d', `clothes_color`='%d', `body`='%d',"
 			"`partner_id`='%u', `father`='%u', `mother`='%u', `child`='%u',"
-			"`karma`='%d',`manner`='%d', `fame`='%d', `inventory_slots`='%hu',"
+			"`karma`='%d',`manner`='%d', `fame`='%d', `inventory_slots`=GREATEST(`inventory_slots`,'%hu'),"
 			"`body_direction`='%d',`disable_call`='%d',`disable_partyinvite`='%d',`disable_showcostumes`='%d'"
 			" WHERE  `account_id`='%d' AND `char_id` = '%d'",
 			schema_config.char_db, p->class_,
@@ -361,8 +365,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 			p->body_direction, p->disable_call, p->disable_partyinvite, p->disable_showcostumes,
 			p->account_id, p->char_id) )
 		{
-			Sql_ShowDebug(sql_handle);
-			errors++;
+			return 1;
 		} else
 			strcat(save_status, " status2");
 	}
@@ -376,7 +379,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 		if (mercenary_owner_tosql(char_id, p))
 			strcat(save_status, " mercenary");
 		else
-			errors++;
+			return 1;
 	}
 
 	//memo points
@@ -387,8 +390,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 		//`memo` (`memo_id`,`char_id`,`map`,`x`,`y`)
 		if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id`='%d'", schema_config.memo_db, p->char_id) )
 		{
-			Sql_ShowDebug(sql_handle);
-			errors++;
+			return 1;
 		}
 
 		//insert here.
@@ -396,6 +398,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 		StringBuf_Printf(&buf, "INSERT INTO `%s`(`char_id`,`map`,`x`,`y`) VALUES ", schema_config.memo_db);
 		for( i = 0, count = 0; i < MAX_MEMOPOINTS; ++i )
 		{
+			if (!memchr(p->memo_point[i].map, 0, sizeof(p->memo_point[i].map))) return 1;
 			if( strcmp( "", p->memo_point[i].map ) != 0 ){
 				if( count )
 					StringBuf_AppendStr(&buf, ",");
@@ -408,8 +411,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 		{
 			if( SQL_ERROR == Sql_QueryStr(sql_handle, StringBuf_Value(&buf)) )
 			{
-				Sql_ShowDebug(sql_handle);
-				errors++;
+			return 1;
 			}
 		}
 		strcat(save_status, " memo");
@@ -421,8 +423,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 		//`skill` (`char_id`, `id`, `lv`)
 		if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id`='%d'", schema_config.skill_db, p->char_id) )
 		{
-			Sql_ShowDebug(sql_handle);
-			errors++;
+			return 1;
 		}
 
 		StringBuf_Clear(&buf);
@@ -447,8 +448,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 		{
 			if( SQL_ERROR == Sql_QueryStr(sql_handle, StringBuf_Value(&buf)) )
 			{
-				Sql_ShowDebug(sql_handle);
-				errors++;
+			return 1;
 			}
 		}
 
@@ -468,8 +468,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 	{	//Save friends
 		if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id`='%d'", schema_config.friend_db, char_id) )
 		{
-			Sql_ShowDebug(sql_handle);
-			errors++;
+			return 1;
 		}
 
 		StringBuf_Clear(&buf);
@@ -488,8 +487,7 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 		{
 			if( SQL_ERROR == Sql_QueryStr(sql_handle, StringBuf_Value(&buf)) )
 			{
-				Sql_ShowDebug(sql_handle);
-				errors++;
+			return 1;
 			}
 		}
 		strcat(save_status, " friends");
@@ -512,21 +510,14 @@ int32 char_mmo_char_tosql(uint32 char_id, struct mmo_charstatus* p){
 	if(diff) {
 		if( SQL_ERROR == Sql_QueryStr(sql_handle, StringBuf_Value(&buf)) )
 		{
-			Sql_ShowDebug(sql_handle);
-			errors++;
+			return 1;
 		} else
 			strcat(save_status, " hotkeys");
 	}
 #endif
 
-	if (save_status[0]!='\0' && charserv_config.save_log)
-		ShowInfo("Saved char %d - %s:%s.\n", char_id, p->name, save_status);
-
-	if( !errors ){
-		memcpy( cp.get(), p, sizeof( struct mmo_charstatus ) );
-	}
-
-	return 0;
+	// Only the outer checkpoint may advance the cache, and only after COMMIT.
+	return errors;
 }
 
 /// Saves an array of 'item' entries into the specified table.
@@ -534,19 +525,18 @@ int32 char_memitemdata_to_sql(const struct item items[], int32 max, int32 id, en
 	StringBuf buf;
 	SqlStmt stmt{ *sql_handle };
 	int32 i, j, offset = 0, errors = 0;
-	const char *tablename, *selectoption, *printname;
-	struct item item; // temp storage variable
-	bool* flag; // bit array for inventory matching
+	const char *tablename, *selectoption;
+	struct item item{}; // temp storage variable
+	if (!items || max < 0 || max > MAX_STORAGE || id <= 0) return 1;
+	std::vector<uint8> flag(max);
 	bool found;
 
 	switch (tableswitch) {
 		case TABLE_INVENTORY:
-			printname = "Inventory";
 			tablename = schema_config.inventory_db;
 			selectoption = "char_id";
 			break;
 		case TABLE_CART:
-			printname = "Cart";
 			tablename = schema_config.cart_db;
 			selectoption = "char_id";
 			break;
@@ -558,12 +548,10 @@ int32 char_memitemdata_to_sql(const struct item items[], int32 max, int32 id, en
 				return 1;
 			}
 
-			printname = storage_info->name;
 			tablename = storage_info->table;
 			selectoption = "account_id";
 			} break;
 		case TABLE_GUILD_STORAGE:
-			printname = "Guild Storage";
 			tablename = schema_config.guild_storage_db;
 			selectoption = "guild_id";
 			break;
@@ -600,32 +588,43 @@ int32 char_memitemdata_to_sql(const struct item items[], int32 max, int32 id, en
 		return 1;
 	}
 
-	stmt.BindColumn(0, SQLDT_INT32, &item.id);
-	stmt.BindColumn(1, SQLDT_UINT32, &item.nameid);
-	stmt.BindColumn(2, SQLDT_INT16, &item.amount);
-	stmt.BindColumn(3, SQLDT_UINT32, &item.equip);
-	stmt.BindColumn(4, SQLDT_CHAR, &item.identify);
-	stmt.BindColumn(5, SQLDT_CHAR, &item.refine);
-	stmt.BindColumn(6, SQLDT_CHAR, &item.attribute);
-	stmt.BindColumn(7, SQLDT_UINT32, &item.expire_time);
-	stmt.BindColumn(8, SQLDT_UINT32, &item.bound);
-	stmt.BindColumn(9, SQLDT_UINT64, &item.unique_id);
-	stmt.BindColumn(10, SQLDT_INT8, &item.enchantgrade);
+	if (stmt.BindColumn(0, SQLDT_INT32, &item.id) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(1, SQLDT_UINT32, &item.nameid) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(2, SQLDT_INT16, &item.amount) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(3, SQLDT_UINT32, &item.equip) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(4, SQLDT_CHAR, &item.identify) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(5, SQLDT_CHAR, &item.refine) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(6, SQLDT_CHAR, &item.attribute) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(7, SQLDT_UINT32, &item.expire_time) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(8, SQLDT_CHAR, &item.bound) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(9, SQLDT_UINT64, &item.unique_id) != SQL_SUCCESS) return 1;
+	if (stmt.BindColumn(10, SQLDT_INT8, &item.enchantgrade) != SQL_SUCCESS) return 1;
 	if (tableswitch == TABLE_INVENTORY){
-		stmt.BindColumn(11, SQLDT_CHAR, &item.favorite);
-		stmt.BindColumn(12, SQLDT_UINT32, &item.equipSwitch);
+		if (stmt.BindColumn(11, SQLDT_CHAR, &item.favorite) != SQL_SUCCESS) return 1;
+		if (stmt.BindColumn(12, SQLDT_UINT32, &item.equipSwitch) != SQL_SUCCESS) return 1;
 	}
 	for( i = 0; i < MAX_SLOTS; ++i )
-		stmt.BindColumn(11+offset+i, SQLDT_UINT32, &item.card[i]);
+		if (stmt.BindColumn(11+offset+i, SQLDT_UINT32, &item.card[i]) != SQL_SUCCESS) return 1;
 	for( i = 0; i < MAX_ITEM_RDM_OPT; ++i ) {
-		stmt.BindColumn(11+offset+MAX_SLOTS+i*3, SQLDT_INT16, &item.option[i].id);
-		stmt.BindColumn(12+offset+MAX_SLOTS+i*3, SQLDT_INT16, &item.option[i].value);
-		stmt.BindColumn(13+offset+MAX_SLOTS+i*3, SQLDT_CHAR, &item.option[i].param);
+		if (stmt.BindColumn(11+offset+MAX_SLOTS+i*3, SQLDT_INT16, &item.option[i].id) != SQL_SUCCESS) return 1;
+		if (stmt.BindColumn(12+offset+MAX_SLOTS+i*3, SQLDT_INT16, &item.option[i].value) != SQL_SUCCESS) return 1;
+		if (stmt.BindColumn(13+offset+MAX_SLOTS+i*3, SQLDT_CHAR, &item.option[i].param) != SQL_SUCCESS) return 1;
 	}
-	// bit array indicating which inventory items have already been matched
-	flag = (bool*) aCalloc(max, sizeof(bool));
+	// Read and validate the entire previous image before performing even one deletion.
+	if (stmt.NumRows() > static_cast<uint64>(max)) return 1;
+	std::vector<struct item> previous;
+	previous.reserve(stmt.NumRows());
+	int32 row;
+	while ((row = stmt.NextRow()) == SQL_SUCCESS) {
+		if (item.id <= 0 || !item.nameid || item.amount < 1 || item.amount > MAX_AMOUNT || previous.size() >= static_cast<size_t>(max)) return 1;
+		previous.push_back(item);
+	}
+	if (row != SQL_NO_DATA || previous.size() != stmt.NumRows()) return 1;
+	for (i = 0; i < max; ++i) {
+		if (items[i].nameid && (items[i].amount < 1 || items[i].amount > MAX_AMOUNT)) return 1;
+	}
 
-	while( SQL_SUCCESS == stmt.NextRow() )
+	for (const auto& item : previous)
 	{
 		found = false;
 		// search for the presence of the item in the char's inventory
@@ -673,12 +672,11 @@ int32 char_memitemdata_to_sql(const struct item items[], int32 max, int32 id, en
 						StringBuf_Printf(&buf, ", `option_val%d`=%d", j, items[i].option[j].value);
 						StringBuf_Printf(&buf, ", `option_parm%d`=%d", j, items[i].option[j].param);
 					}
-					StringBuf_Printf(&buf, " WHERE `id`='%d' LIMIT 1", item.id);
+					StringBuf_Printf(&buf, " WHERE `id`='%d' AND `%s`='%d' LIMIT 1", item.id, selectoption, id);
 
 					if( SQL_ERROR == Sql_QueryStr(sql_handle, StringBuf_Value(&buf)) )
 					{
-						Sql_ShowDebug(sql_handle);
-						errors++;
+			return 1;
 					}
 				}
 
@@ -688,10 +686,9 @@ int32 char_memitemdata_to_sql(const struct item items[], int32 max, int32 id, en
 		}
 		if( !found )
 		{// Item not present in inventory, remove it.
-			if( SQL_ERROR == Sql_Query(sql_handle, "DELETE from `%s` where `id`='%d' LIMIT 1", tablename, item.id) )
+			if( SQL_ERROR == Sql_Query(sql_handle, "DELETE from `%s` where `id`='%d' AND `%s`='%d' LIMIT 1", tablename, item.id, selectoption, id) )
 			{
-				Sql_ShowDebug(sql_handle);
-				errors++;
+			return 1;
 			}
 		}
 	}
@@ -738,12 +735,10 @@ int32 char_memitemdata_to_sql(const struct item items[], int32 max, int32 id, en
 
 	if( found && SQL_ERROR == Sql_QueryStr(sql_handle, StringBuf_Value(&buf)) )
 	{
-		Sql_ShowDebug(sql_handle);
-		errors++;
+			return 1;
 	}
 
-	ShowInfo("Saved %s (%d) data to table %s for %s: %d\n", printname, stor_id, tablename, selectoption, id);
-	aFree(flag);
+
 
 	return errors;
 }
@@ -752,7 +747,7 @@ bool char_memitemdata_from_sql(struct s_storage* p, int32 max, int32 id, enum st
 	StringBuf buf;
 	SqlStmt stmt{ *sql_handle };
 	int32 i,j, offset = 0, max2;
-	struct item item, *storage;
+	struct item item{}, *storage;
 	const char *tablename, *selectoption, *printname;
 
 	switch (tableswitch) {
@@ -826,32 +821,40 @@ bool char_memitemdata_from_sql(struct s_storage* p, int32 max, int32 id, enum st
 		return false;
 	}
 
-	stmt.BindColumn(0, SQLDT_INT32, &item.id);
-	stmt.BindColumn(1, SQLDT_UINT32, &item.nameid);
-	stmt.BindColumn(2, SQLDT_INT16, &item.amount);
-	stmt.BindColumn(3, SQLDT_UINT32, &item.equip);
-	stmt.BindColumn(4, SQLDT_CHAR, &item.identify);
-	stmt.BindColumn(5, SQLDT_CHAR, &item.refine);
-	stmt.BindColumn(6, SQLDT_CHAR, &item.attribute);
-	stmt.BindColumn(7, SQLDT_UINT32, &item.expire_time);
-	stmt.BindColumn(8, SQLDT_CHAR, &item.bound);
-	stmt.BindColumn(9, SQLDT_ULONGLONG, &item.unique_id);
-	stmt.BindColumn(10, SQLDT_INT8, &item.enchantgrade);
+	if (stmt.BindColumn(0, SQLDT_INT32, &item.id) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(1, SQLDT_UINT32, &item.nameid) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(2, SQLDT_INT16, &item.amount) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(3, SQLDT_UINT32, &item.equip) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(4, SQLDT_CHAR, &item.identify) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(5, SQLDT_CHAR, &item.refine) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(6, SQLDT_CHAR, &item.attribute) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(7, SQLDT_UINT32, &item.expire_time) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(8, SQLDT_CHAR, &item.bound) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(9, SQLDT_ULONGLONG, &item.unique_id) != SQL_SUCCESS) return false;
+	if (stmt.BindColumn(10, SQLDT_INT8, &item.enchantgrade) != SQL_SUCCESS) return false;
 	if (tableswitch == TABLE_INVENTORY){
-		stmt.BindColumn(11, SQLDT_CHAR, &item.favorite);
-		stmt.BindColumn(12, SQLDT_UINT32, &item.equipSwitch);
+		if (stmt.BindColumn(11, SQLDT_CHAR, &item.favorite) != SQL_SUCCESS) return false;
+		if (stmt.BindColumn(12, SQLDT_UINT32, &item.equipSwitch) != SQL_SUCCESS) return false;
 	}
 	for( i = 0; i < MAX_SLOTS; ++i )
-		stmt.BindColumn(11+offset+i, SQLDT_UINT32, &item.card[i]);
+		if (stmt.BindColumn(11+offset+i, SQLDT_UINT32, &item.card[i]) != SQL_SUCCESS) return false;
  	for( i = 0; i < MAX_ITEM_RDM_OPT; ++i ) {
-		stmt.BindColumn(11+offset+MAX_SLOTS+i*3, SQLDT_INT16, &item.option[i].id);
-		stmt.BindColumn(12+offset+MAX_SLOTS+i*3, SQLDT_INT16, &item.option[i].value);
-		stmt.BindColumn(13+offset+MAX_SLOTS+i*3, SQLDT_CHAR, &item.option[i].param);
+		if (stmt.BindColumn(11+offset+MAX_SLOTS+i*3, SQLDT_INT16, &item.option[i].id) != SQL_SUCCESS) return false;
+		if (stmt.BindColumn(12+offset+MAX_SLOTS+i*3, SQLDT_INT16, &item.option[i].value) != SQL_SUCCESS) return false;
+		if (stmt.BindColumn(13+offset+MAX_SLOTS+i*3, SQLDT_CHAR, &item.option[i].param) != SQL_SUCCESS) return false;
  	}
 
-	for( i = 0; i < max && SQL_SUCCESS == stmt.NextRow(); ++i )
-		memcpy(&storage[i], &item, sizeof(item));
-
+	// A partial read must never become the next full, destructive save.
+	if (max < 0 || max2 < 0 || stmt.NumRows() > static_cast<uint64>(std::min(max, max2)))
+		return false;
+	int32 row;
+	for (i = 0; (row = stmt.NextRow()) == SQL_SUCCESS; ++i) {
+		if (item.id <= 0 || i >= max || i >= max2 || !item.nameid || item.amount <= 0 || item.amount > MAX_AMOUNT)
+			return false;
+		storage[i] = item;
+	}
+	if (row != SQL_NO_DATA || static_cast<uint64>(i) != stmt.NumRows())
+		return false;
 	p->amount = i;
 	ShowInfo("Loaded %s data from table %s for %s: %d (total: %d)\n", printname, tablename, selectoption, id, p->amount);
 
@@ -1023,8 +1026,8 @@ int32 char_mmo_chars_fromsql( char_session_data& sd, CHARACTER_INFO chars[], uin
 int32 char_mmo_char_fromsql(uint32 char_id, struct mmo_charstatus* p, bool load_everything) {
 	int32 i;
 	SqlStmt stmt{ *sql_handle };
-	struct s_point_str tmp_point;
-	struct s_skill tmp_skill;
+	struct s_point_str tmp_point{};
+	struct s_skill tmp_skill{};
 	uint16 skill_count = 0;
 	struct s_friend tmp_friend;
 #ifdef HOTKEY_SAVING
@@ -1134,7 +1137,7 @@ int32 char_mmo_char_fromsql(uint32 char_id, struct mmo_charstatus* p, bool load_
 		SqlStmt_ShowDebug(stmt);
 		return 0;
 	}
-	if( SQL_ERROR == stmt.NextRow() )
+	if( stmt.NumRows() != 1 || SQL_SUCCESS != stmt.NextRow() || p->char_id != char_id )
 	{
 		ShowError("Requested non-existant character id: %d!\n", char_id);
 		return 0;
@@ -1157,12 +1160,13 @@ int32 char_mmo_char_fromsql(uint32 char_id, struct mmo_charstatus* p, bool load_
 	||	SQL_ERROR == stmt.BindColumn(0, SQLDT_STRING, &tmp_point.map, sizeof(tmp_point.map), nullptr, nullptr)
 	||	SQL_ERROR == stmt.BindColumn(1, SQLDT_INT16,  &tmp_point.x, 0, nullptr, nullptr)
 	||	SQL_ERROR == stmt.BindColumn(2, SQLDT_INT16,  &tmp_point.y, 0, nullptr, nullptr) )
-		SqlStmt_ShowDebug(stmt);
+		return 0;
 
 	for( i = 0; i < MAX_MEMOPOINTS && SQL_SUCCESS == stmt.NextRow(); ++i )
 	{
 		memcpy(&p->memo_point[i], &tmp_point, sizeof(tmp_point));
 	}
+	if (static_cast<uint64>(i) != stmt.NumRows()) return 0;
 	StringBuf_AppendStr(&msg_buf, " memo");
 
 	//read skill
@@ -1173,12 +1177,10 @@ int32 char_mmo_char_fromsql(uint32 char_id, struct mmo_charstatus* p, bool load_
 		||	SQL_ERROR == stmt.BindColumn(0, SQLDT_UINT16, &tmp_skill.id  , 0, nullptr, nullptr)
 		||	SQL_ERROR == stmt.BindColumn(1, SQLDT_UINT8 , &tmp_skill.lv  , 0, nullptr, nullptr)
 		||	SQL_ERROR == stmt.BindColumn(2, SQLDT_UINT8 , &tmp_skill.flag, 0, nullptr, nullptr) )
-		SqlStmt_ShowDebug(stmt);
-
-	if( tmp_skill.flag != SKILL_FLAG_PERM_GRANTED )
-		tmp_skill.flag = SKILL_FLAG_PERMANENT;
+		return 0;
 
 	for( i = 0; skill_count < MAX_SKILL && SQL_SUCCESS == stmt.NextRow(); i++ ) {
+		if (tmp_skill.flag != SKILL_FLAG_PERM_GRANTED) tmp_skill.flag = SKILL_FLAG_PERMANENT;
 		if( tmp_skill.id > 0 ) {
 			memcpy(&p->skill[i], &tmp_skill, sizeof(tmp_skill));
 			skill_count++;
@@ -1186,6 +1188,7 @@ int32 char_mmo_char_fromsql(uint32 char_id, struct mmo_charstatus* p, bool load_
 		else
 			ShowWarning("mmo_char_fromsql: ignoring invalid skill (id=%u,lv=%u) of character %s (AID=%d,CID=%d)\n", tmp_skill.id, tmp_skill.lv, p->name, p->account_id, p->char_id);
 	}
+	if (skill_count != stmt.NumRows()) return 0;
 	StringBuf_Printf(&msg_buf, " %d skills", skill_count);
 
 	//read friends
@@ -1196,10 +1199,11 @@ int32 char_mmo_char_fromsql(uint32 char_id, struct mmo_charstatus* p, bool load_
 	||	SQL_ERROR == stmt.BindColumn(0, SQLDT_INT32,    &tmp_friend.account_id, 0, nullptr, nullptr)
 	||	SQL_ERROR == stmt.BindColumn(1, SQLDT_INT32,    &tmp_friend.char_id, 0, nullptr, nullptr)
 	||	SQL_ERROR == stmt.BindColumn(2, SQLDT_STRING, &tmp_friend.name, sizeof(tmp_friend.name), nullptr, nullptr) )
-		SqlStmt_ShowDebug(stmt);
+		return 0;
 
 	for( i = 0; i < MAX_FRIENDS && SQL_SUCCESS == stmt.NextRow(); ++i )
 		memcpy(&p->friends[i], &tmp_friend, sizeof(tmp_friend));
+	if (static_cast<uint64>(i) != stmt.NumRows()) return 0;
 	StringBuf_AppendStr(&msg_buf, " friends");
 
 #ifdef HOTKEY_SAVING
@@ -1212,20 +1216,21 @@ int32 char_mmo_char_fromsql(uint32 char_id, struct mmo_charstatus* p, bool load_
 	||	SQL_ERROR == stmt.BindColumn(1, SQLDT_UCHAR,  &tmp_hotkey.type, 0, nullptr, nullptr)
 	||	SQL_ERROR == stmt.BindColumn(2, SQLDT_UINT32,   &tmp_hotkey.id, 0, nullptr, nullptr)
 	||	SQL_ERROR == stmt.BindColumn(3, SQLDT_UINT16, &tmp_hotkey.lv, 0, nullptr, nullptr) )
-		SqlStmt_ShowDebug(stmt);
+		return 0;
 
-	while( SQL_SUCCESS == stmt.NextRow() )
+	for (i = 0; SQL_SUCCESS == stmt.NextRow(); ++i)
 	{
 		if( hotkey_num >= 0 && hotkey_num < MAX_HOTKEYS_DB )
 			memcpy(&p->hotkeys[hotkey_num], &tmp_hotkey, sizeof(tmp_hotkey));
 		else
 			ShowWarning("mmo_char_fromsql: ignoring invalid hotkey (hotkey=%d,type=%u,id=%u,lv=%u) of character %s (AID=%d,CID=%d)\n", hotkey_num, tmp_hotkey.type, tmp_hotkey.id, tmp_hotkey.lv, p->name, p->account_id, p->char_id);
 	}
+	if (static_cast<uint64>(i) != stmt.NumRows()) return 0;
 	StringBuf_AppendStr(&msg_buf, " hotkeys");
 #endif
 
 	/* Mercenary Owner DataBase */
-	mercenary_owner_fromsql(char_id, p);
+	if (!mercenary_owner_fromsql(char_id, p)) return 0;
 	StringBuf_AppendStr(&msg_buf, " mercenary");
 
 
@@ -1502,11 +1507,11 @@ int32 char_make_new_char( struct char_session_data* sd, char* name_, int32 str, 
 
 	//Insert the new char entry to the database
 	if( SQL_ERROR == Sql_Query(sql_handle, "INSERT INTO `%s` (`account_id`, `char_num`, `name`, `class`, `zeny`, `status_point`, `str`, `agi`, `vit`, `int`, `dex`, `luk`, `max_hp`, `hp`,"
-		"`max_sp`, `sp`, `hair`, `hair_color`, `last_map`, `last_x`, `last_y`, `save_map`, `save_x`, `save_y`, `sex`, `last_instanceid`, `body`) VALUES ("
-		"'%d', '%d', '%s', '%d', '%d',  '%d', '%d', '%d', '%d', '%d', '%d', '%d', '%u', '%u', '%u', '%u', '%d', '%d', '%s', '%d', '%d', '%s', '%d', '%d', '%c', '0', '%d')",
+		"`max_sp`, `sp`, `hair`, `hair_color`, `last_map`, `last_x`, `last_y`, `save_map`, `save_x`, `save_y`, `sex`, `last_instanceid`, `body`, `inventory_slots`) VALUES ("
+		"'%d', '%d', '%s', '%d', '%d',  '%d', '%d', '%d', '%d', '%d', '%d', '%d', '%u', '%u', '%u', '%u', '%d', '%d', '%s', '%d', '%d', '%s', '%d', '%d', '%c', '0', '%d', '%d')",
 		schema_config.char_db, sd->account_id , slot, esc_name, start_job, charserv_config.start_zeny, status_points, str, agi, vit, int_, dex, luk,
 		(40 * (100 + vit)/100) , (40 * (100 + vit)/100 ),  (11 * (100 + int_)/100), (11 * (100 + int_)/100), hair_style, hair_color,
-		tmp_start_point[start_point_idx].map, tmp_start_point[start_point_idx].x, tmp_start_point[start_point_idx].y, tmp_start_point[start_point_idx].map, tmp_start_point[start_point_idx].x, tmp_start_point[start_point_idx].y, sex, start_job ) )
+		tmp_start_point[start_point_idx].map, tmp_start_point[start_point_idx].x, tmp_start_point[start_point_idx].y, tmp_start_point[start_point_idx].map, tmp_start_point[start_point_idx].x, tmp_start_point[start_point_idx].y, sex, start_job, MAX_INVENTORY ) )
 	{
 		Sql_ShowDebug(sql_handle);
 		return -2; //No, stop the procedure!
@@ -1552,39 +1557,25 @@ enum e_char_del_response char_delete(struct char_session_data* sd, uint32 char_i
 	size_t len;
 	int32 i;
 
+	if (!sd) return CHAR_DELETE_NOTFOUND;
 	ARR_FIND(0, MAX_CHARS, i, sd->found_char[i] == char_id);
+	if (i == MAX_CHARS) return CHAR_DELETE_NOTFOUND;
 
-	// Such a character does not exist in the account
-	if (i == MAX_CHARS) {
-		ShowInfo("Char deletion aborted: %s, Account ID: %u, Character ID: %u\n", name, sd->account_id, char_id);
-		return CHAR_DELETE_NOTFOUND;
-	}
-
-	if (SQL_ERROR == Sql_Query(sql_handle, "SELECT `name`,`account_id`,`party_id`,`guild_id`,`base_level`,`homun_id`,`partner_id`,`father`,`mother`,`elemental_id`,`delete_date` FROM `%s` WHERE `account_id`='%u' AND `char_id`='%u'", schema_config.char_db, sd->account_id, char_id)){
-		Sql_ShowDebug(sql_handle);
+	// This path also handles legacy immediate deletion. No family, party or
+	// asset cleanup may start before the market and writer fences pass.
+	cz_char::Transaction tx;
+	if (!cz_market_runtime::lock_delete(tx, *sd, char_id) ||
+		Sql_Query(sql_handle, "SELECT `name`,account_id,party_id,guild_id,base_level,homun_id,partner_id,father,mother,elemental_id,delete_date "
+			"FROM `%s` WHERE account_id=%u AND char_id=%u FOR UPDATE", schema_config.char_db, sd->account_id, char_id) != SQL_SUCCESS ||
+		!cz_char::one() || Sql_GetData(sql_handle, 0, &data, &len) != SQL_SUCCESS || !data || len >= sizeof(name) ||
+		!cz_char::column(1,account_id) || account_id != sd->account_id || !cz_char::column(2,party_id) ||
+		!cz_char::column(3,guild_id) || !cz_char::column(4,base_level) || !cz_char::column(5,hom_id) ||
+		!cz_char::column(6,partner_id) || !cz_char::column(7,father_id) || !cz_char::column(8,mother_id) ||
+		!cz_char::column(9,elemental_id) || !cz_char::column(10,delete_date))
 		return CHAR_DELETE_DATABASE;
-	}
 
-	if( SQL_SUCCESS != Sql_NextRow(sql_handle) )
-	{
-		ShowInfo("Char deletion aborted: %s, Account ID: %u, Character ID: %u\n", name, sd->account_id, char_id);
-		Sql_FreeResult(sql_handle);
-		return CHAR_DELETE_NOTFOUND;
-	}
-
-	Sql_GetData(sql_handle, 0, &data, &len); safestrncpy(name, data, NAME_LENGTH);
-	Sql_GetData(sql_handle, 1, &data, nullptr); account_id = atoi(data);
-	Sql_GetData(sql_handle, 2, &data, nullptr); party_id = atoi(data);
-	Sql_GetData(sql_handle, 3, &data, nullptr); guild_id = atoi(data);
-	Sql_GetData(sql_handle, 4, &data, nullptr); base_level = atoi(data);
-	Sql_GetData(sql_handle, 5, &data, nullptr); hom_id = atoi(data);
-	Sql_GetData(sql_handle, 6, &data, nullptr); partner_id = atoi(data);
-	Sql_GetData(sql_handle, 7, &data, nullptr); father_id = atoi(data);
-	Sql_GetData(sql_handle, 8, &data, nullptr); mother_id = atoi(data);
-	Sql_GetData(sql_handle, 9, &data, nullptr); elemental_id = atoi(data);
-	Sql_GetData(sql_handle,10, &data, nullptr); delete_date = strtoul(data, nullptr, 10);
-
-	Sql_EscapeStringLen(sql_handle, esc_name, name, zmin(len, NAME_LENGTH));
+	safestrncpy(name, data, NAME_LENGTH);
+	if (Sql_EscapeStringLen(sql_handle, esc_name, name, len) >= sizeof(esc_name)) return CHAR_DELETE_DATABASE;
 	Sql_FreeResult(sql_handle);
 
 	//check for config char del condition [Lupus]
@@ -1728,9 +1719,10 @@ enum e_char_del_response char_delete(struct char_session_data* sd, uint32 char_i
 			Sql_ShowDebug(sql_handle);
 	}
 
-	/* delete character */
-	if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id`='%d'", schema_config.char_db, char_id) )
-		Sql_ShowDebug(sql_handle);
+	/* Keep the account and character locked through the final write. */
+	if (!cz_char::changed(Sql_Query(sql_handle, "DELETE FROM `%s` WHERE account_id=%u AND char_id=%u AND online=0",
+		schema_config.char_db, account_id, char_id)) || !tx.commit())
+		return CHAR_DELETE_DATABASE;
 
 	/* No need as we used inter_guild_leave [Skotlex]
 	// Also delete info from guildtables.
@@ -2093,7 +2085,7 @@ int32 char_loadName(uint32 char_id, char* name){
 int32 char_search_mapserver( const std::string& map, uint32 ip, uint16 port ){
 	for(int32 i = 0; i < ARRAYLENGTH(map_server); i++)
 	{
-		if (session_isValid(map_server[i].fd)
+		if (map_server[i].checkpoint_ready && session_isActive(map_server[i].fd)
 		&& (ip == (uint32)-1 || map_server[i].ip == ip)
 		&& (port == (uint16)-1 || map_server[i].port == port))
 		{
@@ -2225,6 +2217,11 @@ TIMER_FUNC(char_online_data_cleanup){
 		}
 	}
 
+	return 0;
+}
+
+static TIMER_FUNC(cz_market_due_timer) {
+	cz_market_runtime::sweep();
 	return 0;
 }
 
@@ -3245,6 +3242,10 @@ bool CharacterServer::initialize( int32 argc, char *argv[] ){
 	// Online Data timers (checking if char still connected)
 	add_timer_func_list(char_online_data_cleanup, "online_data_cleanup");
 	add_timer_interval(gettick() + 1000, char_online_data_cleanup, 0, 0, 600 * 1000);
+
+	// Recover overdue escrow after restart, then continue on the char event loop.
+	add_timer_func_list(cz_market_due_timer, "cz_market_due_timer");
+	add_timer_interval(gettick() + 1000, cz_market_due_timer, 0, 0, 10 * 1000);
 
 	// periodically remove players that have not logged in for a long time from clans
 	add_timer_func_list(char_clan_member_cleanup, "clan_member_cleanup");

@@ -16,41 +16,13 @@
 
 #include "char.hpp"
 #include "inter.hpp"
+#include "cz_checkpoint.hpp"
+#include "cz_life_farm.hpp"
+#include "cz_market_desk.inc"
+#include "cz_home_desk.inc"
 #include "int_guild.hpp"
 
-/**
- * Save inventory entries to SQL
- * @param char_id: Character ID to save
- * @param p: Inventory entries
- * @return 0 if success, or error count
- */
-int32 inventory_tosql(uint32 char_id, struct s_storage* p)
-{
-	return char_memitemdata_to_sql(p->u.items_inventory, MAX_INVENTORY, char_id, TABLE_INVENTORY, p->stor_id);
-}
-
-/**
- * Save storage entries to SQL
- * @param char_id: Character ID to save
- * @param p: Storage entries
- * @return 0 if success, or error count
- */
-int32 storage_tosql(uint32 account_id, struct s_storage* p)
-{
-	return char_memitemdata_to_sql(p->u.items_storage, MAX_STORAGE, account_id, TABLE_STORAGE, p->stor_id);
-}
-
-/**
- * Save cart entries to SQL
- * @param char_id: Character ID to save
- * @param p: Cart entries
- * @return 0 if success, or error count
- */
-int32 cart_tosql(uint32 char_id, struct s_storage* p)
-{
-	return char_memitemdata_to_sql(p->u.items_cart, MAX_CART, char_id, TABLE_CART, p->stor_id);
-}
-
+// Personal writes have no unversioned SQL entry point; use cz_char::commit.
 /**
  * Fetch inventory entries from table
  * @param char_id: Character ID to fetch
@@ -409,115 +381,7 @@ bool mapif_parse_itembound_retrieve(int32 fd)
  * @param entries Inventory/cart/storage entries
  * @param result
  */
-void mapif_storage_data_loaded(int32 fd, uint32 account_id, char type, struct s_storage* entries, bool result) {
-	uint16 size = sizeof(struct s_storage) + 10;
-	
-	WFIFOHEAD(fd, size);
-	WFIFOW(fd, 0) = 0x388a;
-	WFIFOW(fd, 2) = size;
-	WFIFOB(fd, 4) = type;
-	WFIFOL(fd, 5) = account_id;
-	WFIFOB(fd, 9) = result;
-	memcpy(WFIFOP(fd, 10), entries, sizeof(struct s_storage));
-	WFIFOSET(fd, size);
-}
-
-/**
- * Tells player if inventory/cart/storage is saved
- * IZ 0x388b <account_id>.L <result>.B <type>.B
- * @param fd
- * @param account_id
- * @param char_id
- * @param success
- * @param type
- * @param stor_id
- */
-void mapif_storage_saved(int32 fd, uint32 account_id, uint32 char_id, bool success, char type, uint8 stor_id) {
-	WFIFOHEAD(fd,9);
-	WFIFOW(fd, 0) = 0x388b;
-	WFIFOL(fd, 2) = account_id;
-	WFIFOB(fd, 6) = success;
-	WFIFOB(fd, 7) = type;
-	WFIFOB(fd, 8) = stor_id;
-	WFIFOSET(fd,9);
-}
-
-/**
- * Requested inventory/cart/storage data for a player
- * ZI 0x308a <type>.B <account_id>.L <char_id>.L <storage_id>.B <mode>.B
- * @param fd
- */
-bool mapif_parse_StorageLoad(int32 fd) {
-	uint32 aid, cid;
-	int32 type;
-	uint8 stor_id, mode;
-	struct s_storage stor;
-	bool res = true;
-
-	type = RFIFOB(fd,2);
-	aid = RFIFOL(fd,3);
-	cid = RFIFOL(fd,7);
-	stor_id = RFIFOB(fd,11);
-
-	memset(&stor, 0, sizeof(struct s_storage));
-	stor.stor_id = stor_id;
-
-	//ShowInfo("Loading storage for AID=%d.\n", aid);
-	switch (type) {
-		case TABLE_INVENTORY: res = inventory_fromsql(cid, &stor); break;
-		case TABLE_STORAGE:
-			res = storage_fromsql(aid, &stor);
-			break;
-		case TABLE_CART:      res = cart_fromsql(cid, &stor);      break;
-		default:
-			res = false;
-			break;
-	}
-
-	mode = RFIFOB(fd, 12);
-	stor.state.put = (mode&STOR_MODE_PUT) ? 1 : 0;
-	stor.state.get = (mode&STOR_MODE_GET) ? 1 : 0;
-
-	mapif_storage_data_loaded(fd, aid, type, &stor, res);
-	return true;
-}
-
-/**
- * Asking to save player's inventory/cart/storage data
- * ZI 0x308b <size>.W <type>.B <account_id>.L <char_id>.L <entries>.?B
- * @param fd
- */
-bool mapif_parse_StorageSave(int32 fd) {
-	int32 aid, cid, type;
-	struct s_storage stor;
-	bool res = false;
-
-	type = RFIFOB(fd, 4);
-	aid = RFIFOL(fd, 5);
-	cid = RFIFOL(fd, 9);
-	
-	memset(&stor, 0, sizeof(struct s_storage));
-	memcpy(&stor, RFIFOP(fd, 13), sizeof(struct s_storage));
-
-	//ShowInfo("Saving storage data for AID=%d.\n", aid);
-	switch(type){
-		case TABLE_INVENTORY:
-			res = inventory_tosql(cid, &stor) == 0;
-			break;
-		case TABLE_STORAGE:
-			res = storage_tosql(aid, &stor) == 0;
-			break;
-		case TABLE_CART:
-			res = cart_tosql(cid, &stor) == 0;
-			break;
-		default:
-			res = false;
-			break;
-	}
-	mapif_storage_saved(fd, aid, cid, res, type, stor.stor_id);
-	return true;
-}
-
+// All personal containers now use the fenced load and grouped checkpoint protocol.
 
 /*==========================================
  * Parse packet from map-server
@@ -530,8 +394,14 @@ bool inter_storage_parse_frommap(int32 fd)
 #ifdef BOUND_ITEMS
 		case 0x3056: mapif_parse_itembound_retrieve(fd); break;
 #endif
-		case 0x308a: mapif_parse_StorageLoad(fd); break;
-		case 0x308b: mapif_parse_StorageSave(fd); break;
+		case cz_house::request: return cz_house::receive(fd);
+		case cz_desk::request: return cz_desk::receive(fd);
+		case cz_save::farm_request: return cz_char::receive_farm(fd, cz_char::farm_detail::authorize_farm);
+		case cz_save::index_request:
+		case cz_save::load_request:
+		case cz_save::save_request:
+		case cz_save::check_request:
+			return cz_char::receive(fd);
 		default:
 			return false;
 	}

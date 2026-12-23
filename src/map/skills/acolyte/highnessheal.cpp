@@ -44,7 +44,7 @@ void SkillHighnessHeal::castendNoDamageId(block_list *src, block_list *target, u
 	clif_skill_nodamage(src, *target, getSkillId(), heal);
 	if( tsc && tsc->getSCE(SC_AKAITSUKI) && heal )
 		heal = ~heal + 1;
-	t_exp heal_get_jobexp = status_heal(target,heal,0,0);
+	t_exp heal_get_jobexp = status_skill_heal(src, target, heal);
 
 	if(sd && dstsd && heal > 0 && sd != dstsd && battle_config.heal_exp > 0){
 		heal_get_jobexp = heal_get_jobexp * battle_config.heal_exp / 100;

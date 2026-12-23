@@ -439,9 +439,9 @@ static void cashshop_read_db( void ){
  * @return true: success, false: fail
  */
 bool cashshop_buylist( map_session_data* sd, uint32 kafrapoints, int32 n, const PACKET_CZ_SE_PC_BUY_CASHITEM_LIST_sub* item_list ){
-	uint32 totalcash = 0;
-	uint32 totalweight = 0;
-	int32 i,new_;
+	uint64 totalcash = 0;
+	uint64 totalweight = 0;
+	int32 i;
 
 	if( sd == nullptr || item_list == nullptr ){
 		clif_cashshop_result( sd, 0, CASHSHOP_RESULT_ERROR_UNKNOWN );
@@ -451,8 +451,9 @@ bool cashshop_buylist( map_session_data* sd, uint32 kafrapoints, int32 n, const 
 		return false;
 	}
 
-	new_ = 0;
-
+	if (n <= 0 || n > MAX_INVENTORY || kafrapoints > INT32_MAX)
+		return false;
+	pc_inventory_plan plan(*sd);
 	for( i = 0; i < n; ++i ){
 		t_itemid nameid = item_list[i].itemId;
 		uint32 quantity = item_list[i].amount;
@@ -478,7 +479,7 @@ bool cashshop_buylist( map_session_data* sd, uint32 kafrapoints, int32 n, const 
 			return false;
 		}
 
-		if( quantity > 99 ){
+		if( quantity == 0 || quantity > 99 ){
 			// Client blocks buying more than 99 items of the same type at the same time, this means someone forged a packet with a higher quantity
 			clif_cashshop_result( sd, nameid, CASHSHOP_RESULT_ERROR_UNKNOWN );
 			return false;
@@ -507,27 +508,32 @@ bool cashshop_buylist( map_session_data* sd, uint32 kafrapoints, int32 n, const 
 #endif
 		}
 
-		switch( pc_checkadditem( sd, nameid, quantity ) ){
-			case CHKADDITEM_EXIST:
-				break;
-
-			case CHKADDITEM_NEW:
-				new_ += id->inventorySlotNeeded(quantity);
-				break;
-
-			case CHKADDITEM_OVERAMOUNT:
-				clif_cashshop_result( sd, nameid, CASHSHOP_RESULT_ERROR_OVER_PRODUCT_TOTAL_CNT );
+		for (int32 prior = 0; prior < i; ++prior) {
+			if (item_list[prior].itemId == nameid && item_list[prior].tab == tab) {
+				clif_cashshop_result(sd, nameid, CASHSHOP_RESULT_ERROR_OVER_PRODUCT_TOTAL_CNT);
 				return false;
+			}
+		}
+		const uint8 bound = tab == CASHSHOP_TAB_PERMANENT && (id->equip & EQP_COSTUME) ? BOUND_ACCOUNT : BOUND_NONE;
+		const auto result = plan.give(nameid, quantity, bound);
+		if (result != ADDITEM_SUCCESS) {
+			clif_cashshop_result(sd, nameid, result == ADDITEM_OVERWEIGHT ? CASHSHOP_RESULT_ERROR_INVENTORY_WEIGHT :
+				result == ADDITEM_OVERITEM ? CASHSHOP_RESULT_ERROR_INVENTORY_ITEMCNT : CASHSHOP_RESULT_ERROR_OVER_PRODUCT_TOTAL_CNT);
+			return false;
 		}
 
-		totalcash += cash_item->price * quantity;
-		totalweight += itemdb_weight( nameid ) * quantity;
+		totalcash += uint64(cash_item->price) * quantity;
+		if (totalcash > INT32_MAX) {
+			clif_cashshop_result(sd, nameid, CASHSHOP_RESULT_ERROR_OVER_PRODUCT_TOTAL_CNT);
+			return false;
+		}
+		totalweight += uint64(itemdb_weight(nameid)) * quantity;
 	}
 
 	if( ( totalweight + sd->weight ) > sd->max_weight ){
 		clif_cashshop_result( sd, 0, CASHSHOP_RESULT_ERROR_INVENTORY_WEIGHT );
 		return false;
-	}else if( pc_inventoryblank( sd ) < new_ ){
+	}else if( pc_inventoryblank( sd ) < plan.new_slots ){
 		clif_cashshop_result( sd, 0, CASHSHOP_RESULT_ERROR_INVENTORY_ITEMCNT );
 		return false;
 	}
@@ -581,6 +587,11 @@ bool cashshop_buylist( map_session_data* sd, uint32 kafrapoints, int32 n, const 
 
 				item_tmp.nameid = nameid;
 				item_tmp.identify = 1;
+				// The free daily grant must not turn into transferable currency. Bind only
+				// costume instances purchased here, not copies earned in the game.
+				if( item_list[i].tab == CASHSHOP_TAB_PERMANENT && ( id->equip & EQP_COSTUME ) ){
+					item_tmp.bound = BOUND_ACCOUNT;
+				}
 
 				switch( pc_additem( sd, &item_tmp, get_amt, LOG_TYPE_CASH ) ){
 					case ADDITEM_OVERWEIGHT:

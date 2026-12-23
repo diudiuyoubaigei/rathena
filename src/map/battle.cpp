@@ -21,6 +21,7 @@
 #include "battleground.hpp"
 #include "chrif.hpp"
 #include "clif.hpp"
+#include "cz_instance.hpp"
 #include "elemental.hpp"
 #include "guild.hpp"
 #include "homunculus.hpp"
@@ -38,6 +39,7 @@
 using namespace rathena;
 
 struct Battle_Config battle_config;
+static int32 cz_instance_friends = 0;
 static struct eri *delay_damage_ers; //For battle delay damage structures.
 
 #ifndef MAX_ENEMY_SEARCH_COUNT
@@ -2060,6 +2062,12 @@ int64 battle_calc_damage(block_list *src,block_list *bl,struct Damage *d,int64 d
 		if (!battle_status_block_damage(src, bl, tsc, d, damage, skill_id, skill_lv)) // Statuses that reduce damage to 0.
 			return 0;
 	}
+
+	// Weapon damage reaches here once per hand. Fixed hits bypass this path;
+	// do not scale the sum again when displaying, delaying or redirecting it.
+	if (sd && src->type == BL_MOB && !skill_id && !skill_lv && !d->isspdamage &&
+		(flag & (BF_WEAPONMASK | BF_SKILLMASK)) == (BF_WEAPON | BF_NORMAL))
+		damage = cz_instance::normal_damage(*static_cast<const mob_data*>(src), damage);
 
 	return damage;
 }
@@ -8841,6 +8849,7 @@ static const struct _battle_data {
 	{ "pet_legacy_formula",                 &battle_config.pet_legacy_formula,              0,      0,      1,              },
 	{ "pet_distance_check",                 &battle_config.pet_distance_check,              5,      0,      50,             },
 	{ "pet_hide_check",                     &battle_config.pet_hide_check,                  1,      0,      1,              },
+	{ "feature.cz_instance_friends",        &cz_instance_friends,                           0,      0,      1,              },
 	{ "instance_block_leave",               &battle_config.instance_block_leave,            1,      0,      1,              },
 	{ "instance_block_leaderchange",        &battle_config.instance_block_leaderchange,     1,      0,      1,              },
 	{ "instance_block_invite",              &battle_config.instance_block_invite,           1,      0,      1,              },

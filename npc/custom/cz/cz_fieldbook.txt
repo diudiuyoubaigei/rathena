@@ -1,0 +1,430 @@
+//===== cz 服务器：怪物图鉴 ====================================
+// 实地目击按外形认种，击杀按原生事件归属。图鉴只记录见闻，不代替交卡。
+-	script	cz_fieldbook	-1,{
+	end;
+OnInit:
+	bindatcmd "observe", strnpcinfo(3) + "::OnObserve", 0, 100;
+	bindatcmd "cztrail", strnpcinfo(3) + "::OnTrail", 0, 100;
+	end;
+
+OnTrail:
+	// 排队重放时没有命令前缀；也不接受指向他人的 # 命令。
+	if (charat(.@atcmd_command$, 0) != "@") end;
+	if (.@atcmd_numparameters) {
+		dispbottom "只查本人，请直接输入 @cztrail。";
+		end;
+	}
+	.@seen = cz_fb_seen < 0 ? 0 : cz_fb_seen;
+	.@killed = cz_fb_killed < 0 ? 0 : cz_fb_killed;
+	dispbottom "[怪物图鉴] 本角色累计目击 " + .@seen + " 种，击杀 " + .@killed + " 种。";
+	callfunc "F_CzFBTarget";
+	setarray .@how$[1], "目击", "击杀", "目击和击杀";
+	// 只消费本次查询的 12 格副本；跳过残缺记录后再补足三组。
+	copyarray .@order[0], cz_fb_order[0], 12;
+	while (.@shown < 3 && getarraysize(.@order)) {
+		.@latest = max(.@order);
+		if (.@latest < 4) break; // 从序号 1 开始，低两位是当地类别。
+		.@s = inarray(.@order, .@latest);
+		if (.@s < 0) break;
+		.@order[.@s] = 0;
+		.@kind = .@latest & 3;
+		if (!.@kind) continue;
+		.@key$ = cz_fb_key$[.@s];
+		if (countstr(.@key$, ":") != 1) continue;
+		explode .@pair$, .@key$, ":";
+		if (getstrlen(.@pair$[0]) > 5) continue;
+		.@id = atoi(.@pair$[0]);
+		if (.@id <= 0 || .@id > 65535 || .@pair$[0] != "" + .@id) continue;
+		if (getmonsterinfo(.@id, MOB_ID) != .@id) continue;
+		// 旧副本可能已关闭，保留当时的地图代号，不查询现存地图。
+		.@map$ = .@pair$[1];
+		.@len = getstrlen(.@map$);
+		if (!.@len || .@len > 11) continue;
+		for (.@j = 0; .@j < .@len; .@j++)
+			if (strpos("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@#-", charat(.@map$, .@j)) < 0) break;
+		if (.@j < .@len) continue;
+		if (inarray(.@keys$, .@key$) >= 0) continue;
+		.@keys$[.@shown] = .@key$;
+		dispbottom "[足迹] " + getmonsterinfo(.@id, MOB_NAME) + " #" + .@id + "  " + .@how$[.@kind] + "：" + callfunc("F_CzMapName", .@map$);
+		.@shown++;
+	}
+	if (!.@shown) {
+		if (.@seen || .@killed)
+			dispbottom "暂无可显示的近期足迹，旧记录可按怪物编号查阅。";
+		else
+			dispbottom "还没留下足迹。走近怪物输入 @observe，或击杀普通怪物。";
+	}
+	dispbottom "普隆德拉 166,189 卡片图鉴管理员：选“怪物图鉴”查看最近 12 组、反查掉落。";
+	end;
+
+OnObserve:
+	if (.@atcmd_numparameters) {
+		dispbottom "[怪物图鉴] 走近怪物后直接输入 @observe，不用加参数。";
+		end;
+	}
+	if (isdead() || getmapxy(.@map$, .@x, .@y, BL_PC) != 0) {
+		dispbottom "[怪物图鉴] 现在无法观察。";
+		end;
+	}
+	// 本分支的 getareaunits 先遍历单位再筛范围，仅手动调用，空场也冷却。
+	.@now = gettimetick(2);
+	if (@cz_fb_after > .@now) {
+		dispbottom "[怪物图鉴] 再等 " + (@cz_fb_after - .@now) + " 秒就能观察。";
+		end;
+	}
+	@cz_fb_after = .@now + 5;
+	.@count = getareaunits(BL_MOB, .@map$, .@x - 6, .@y - 6, .@x + 6, .@y + 6, .@gid[0]);
+	for (.@i = 0; .@i < .@count && .@i < 24 && .@n < 5; .@i++) {
+		if (!unitexists(.@gid[.@i]))
+			continue;
+		getunitdata .@gid[.@i], .@u;
+		if (.@u[UMOB_HP] <= 0 || .@u[UMOB_MASTERAID] ||
+			(.@u[UMOB_SCOPTION] & (OPTION_HIDE | OPTION_CLOAK | OPTION_INVISIBLE | OPTION_CHASEWALK)))
+			continue;
+		.@id = .@u[UMOB_CLASS];
+		if (.@id <= 0 || (.@id >= 21064 && .@id <= 21066) || inarray(.@found, .@id) >= 0)
+			continue;
+		if (getmonsterinfo(.@id, MOB_ID) != .@id)
+			continue;
+		.@new += callsub(L_Record, .@id, .@map$, 1);
+		.@names$ += (.@n ? "、" : "") + getmonsterinfo(.@id, MOB_NAME) + "#" + .@id;
+		.@found[.@n] = .@id;
+		.@n++;
+	}
+	if (.@n)
+		dispbottom "[怪物图鉴] " + .@map$ + " 目击：" + .@names$ + "（新增 " + .@new + " 种）。";
+	else
+		dispbottom "[怪物图鉴] 周围 6 格没认出怪物。再靠近些，换个位置试试。";
+	end;
+
+OnNPCKillEvent:
+	// 有专属死亡事件的怪物不走此处；killedrid 是种类，killedgid 才是现场单位。
+	if (killedrid <= 0)
+		end;
+	if (callsub(L_Record, killedrid, strcharinfo(3), 2))
+		dispbottom "[怪物图鉴] 首次击杀：" + getmonsterinfo(killedrid, MOB_NAME) + "#" + killedrid + "。";
+	end;
+
+L_Record:
+	.@id = getarg(0);
+	.@map$ = getarg(1);
+	.@kind = getarg(2);
+	.@key$ = .@id + ":" + .@map$;
+	// 最近 12 组怪物和地图。序号低两位分别标记当地目击、击杀；连续同类不重复写入。
+	if (cz_fb_key$[cz_fb_last] == .@key$ && (cz_fb_order[cz_fb_last] & .@kind))
+		return 0;
+	.@slot = inarray(cz_fb_key$, .@key$);
+	if (.@slot >= 0)
+		.@old = cz_fb_order[.@slot] & 3;
+	// 仅新击杀地点核对现场，避免对话排队后把已消失或异图的单位记在当前地图。
+	if (.@kind == 2 && !(.@old & 2)) {
+		if (!unitexists(killedgid) || getmonsterinfo(.@id, MOB_ID) != .@id)
+			return 0;
+		getunitdata killedgid, .@u;
+		if (.@u[UMOB_MAPID] != mapname2id(.@map$) || .@u[UMOB_HP] > 0)
+			return 0;
+	}
+	if (.@slot < 0) {
+		.@slot = getarraysize(cz_fb_key$);
+		if (.@slot >= 12)
+			.@slot = inarray(cz_fb_order, min(cz_fb_order));
+		cz_fb_key$[.@slot] = .@key$;
+	}
+	.@seq = (cz_fb_order[cz_fb_last] >> 2) + 1;
+	cz_fb_order[.@slot] = (.@seq << 2) | .@old | .@kind;
+	cz_fb_last = .@slot;
+	// 每 31 种共用一个 64 位角色变量，每种两位。仅首次点亮时写入，足迹翻页不清除。
+	.@page = .@id / 31;
+	.@shift = (.@id % 31) * 2;
+	if ((cz_fb_bits[.@page] >> .@shift) & .@kind)
+		return 0;
+	cz_fb_bits[.@page] |= .@kind << .@shift;
+	if (.@kind == 1)
+		cz_fb_seen++;
+	else
+		cz_fb_killed++;
+	return 1;
+}
+
+// 只另存本人选中的种类编号。两项进度始终查角色图鉴，不用某一地图的类别代替。
+function	script	F_CzFBProgress	{
+	.@id = getarg(0);
+	if (.@id <= 0 || .@id > 65535) return "";
+	.@flags = (cz_fb_bits[.@id / 31] >> ((.@id % 31) * 2)) & 3;
+	if (!.@flags || getmonsterinfo(.@id, MOB_ID) != .@id) return "";
+	if (.@flags == 1) return "1/2，已目击，还需亲手击杀。";
+	if (.@flags == 2) return "1/2，已亲手击杀，还需靠近后输入 @observe 目击。";
+	return "2/2，已目击并亲手击杀，研究完成。";
+}
+
+// 只展示确切匹配的历史地图，不以当前刷怪或副本是否存在为准。
+function	script	F_CzFBPlace	{
+	.@key$ = getarg(0);
+	if (countstr(.@key$, ":") != 1) return "";
+	explode .@pair$, .@key$, ":";
+	if (.@pair$[0] != "" + getarg(1)) return "";
+	.@map$ = .@pair$[1];
+	.@len = getstrlen(.@map$);
+	if (!.@len || .@len > 11) return "";
+	for (.@j = 0; .@j < .@len; .@j++)
+		if (strpos("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@#-", charat(.@map$, .@j)) < 0) return "";
+	.@place$ = callfunc("F_CzMapName", .@map$);
+	if (.@place$ != .@map$)
+		.@place$ += "（" + .@map$ + "）";
+	return .@place$;
+}
+
+// @cztrail 的三组摘要之外，独立找目标最近一次有效足迹，最多查本人的 12 格。
+function	script	F_CzFBTarget	{
+	.@id = cz_fb_target;
+	if (!.@id) {
+		dispbottom "[研究目标] 尚未追踪。可在怪物图鉴的怪物详情中选定目标。";
+		return;
+	}
+	.@progress$ = callfunc("F_CzFBProgress", .@id);
+	if (.@progress$ == "") {
+		dispbottom "[研究目标] 原目标资料已失效，请在怪物图鉴更换或取消追踪。";
+		return;
+	}
+	dispbottom "[研究目标] " + getmonsterinfo(.@id, MOB_NAME) + " #" + .@id + "：" + .@progress$;
+	for (.@i = 0; .@i < 12; .@i++) {
+		.@order = cz_fb_order[.@i];
+		if (.@order < 4 || !(.@order & 3) || .@order <= .@latest) continue;
+		.@place$ = callfunc("F_CzFBPlace", cz_fb_key$[.@i], .@id);
+		if (.@place$ == "") continue;
+		.@latest = .@order;
+		.@last$ = .@place$;
+	}
+	if (.@latest)
+		dispbottom "[研究目标] 最近遇到过的地方：" + .@last$;
+	else
+		dispbottom "[研究目标] 最近 12 组没有保留地点，研究进度仍在。";
+	return;
+}
+
+// 仅由卡片图鉴管理员打开。先取近期足迹快照，同种在不同地图的记录合并展示。
+function	script	F_CzFieldBook	{
+	setarray .@how$[1], "目击", "击杀", "目击和击杀";
+	copyarray .@order[0], cz_fb_order[0], 12;
+	while (getarraysize(.@order)) {
+		.@latest = max(.@order);
+		if (.@latest < 4) break;
+		.@s = inarray(.@order, .@latest);
+		if (.@s < 0) break;
+		.@order[.@s] = 0;
+		if (!(.@latest & 3)) continue;
+		.@key$ = cz_fb_key$[.@s];
+		if (getstrlen(.@key$) > 17 || inarray(.@keys$, .@key$) >= 0) continue;
+		explode .@pair$, .@key$, ":";
+		if (getstrlen(.@pair$[0]) > 5) continue;
+		.@id = atoi(.@pair$[0]);
+		.@place$ = callfunc("F_CzFBPlace", .@key$, .@id);
+		if (.@place$ == "" || callfunc("F_CzFBProgress", .@id) == "") continue;
+		// 同一怪物和地图只留最新一组。用校验过的历史代号分组，不按中文名合并。
+		.@keys$[.@n] = .@key$;
+		.@area = inarray(.@maps$, .@pair$[1]);
+		if (.@area < 0) {
+			.@area = .@areas;
+			.@maps$[.@area] = .@pair$[1];
+			.@titles$[.@area] = .@place$;
+			.@areas++;
+		}
+		.@group[.@n] = .@area;
+		.@count[.@area]++;
+		.@mob[.@n] = .@id;
+		.@places$[.@n] = .@place$;
+		.@kind[.@n] = .@latest & 3;
+		.@n++;
+	}
+	while (1) {
+		mes "[怪物图鉴]";
+		mes "手动目击 ^0000FF" + cz_fb_seen + "^000000 种，击杀 ^0000FF" + cz_fb_killed + "^000000 种。";
+		mes "靠近怪物输入 ^0000FF@observe^000000，按外形辨认周围 6 格内最多 5 种。普通怪物的击杀由系统自动记入。";
+		mes "保留最近 12 组怪物和地图。查阅免费，不交卡，也不增加卡片加成。";
+		if (cz_fb_target) {
+			.@progress$ = callfunc("F_CzFBProgress", cz_fb_target);
+			if (.@progress$ == "")
+				mes "原研究目标资料已失效，可更换或取消追踪。";
+			else
+				mes "追踪中：" + getmonsterinfo(cz_fb_target, MOB_NAME) + " #" + cz_fb_target + "　" + .@progress$;
+		} else
+			mes "在怪物详情中选一只追踪，随时用 @cztrail 查看进度。";
+		next;
+		.@mode = select("最近记录与掉落:从近期记录反查掉落来源:按怪物编号翻旧记录:离开:我的研究目标:按地图翻足迹:找未收录卡片");
+		if (.@mode == 4)
+			return;
+		if (.@mode == 5) {
+			if (!cz_fb_target) {
+				mes "尚未追踪。从最近记录、掉落来源或编号打开怪物详情，选‘设为研究目标’。";
+				next;
+				continue;
+			}
+			.@action = select("查看目标足迹与掉落:返回图鉴另选目标:取消追踪");
+			if (.@action == 3) {
+				cz_fb_target = 0;
+				mes "已取消追踪，图鉴记录不变。";
+				next;
+			}
+			if (.@action != 1) continue;
+			.@id = cz_fb_target;
+		} else if (.@mode == 3) {
+			mes "输入怪物编号，0 返回。只能查到自己目击或击杀过的怪物。";
+			next;
+			if (input(.@id, 0, 65535) != 0 || .@id == 0)
+				continue;
+		} else {
+			.@query$ = "";
+			if (.@mode == 2) {
+				mes "输入物品名的一部分或完整物品编号，查找近期遇到过的掉落来源。";
+				next;
+				if (input(.@query$, 1, 48) != 0)
+					continue;
+				// 反查词统一加前缀，即使玩家输入“!”也不会触发缺卡筛选。
+				.@query$ = "?" + .@query$;
+			} else if (.@mode == 7) {
+				.@query$ = "!";
+				mes "[找未收录卡片] 只查本角色最近 12 组足迹中的普通掉落。";
+				mes "未收录不等于可交。背包里的卡片请在“交一张卡片”中核对。";
+			}
+L_Maps:
+			if (.@mode == 6) {
+				if (!.@areas) {
+					mes "最近 12 组里还没有可翻看的地图。去野外试试 @observe，或击杀普通怪物吧。";
+					next;
+					continue;
+				}
+				mes "[按地图翻足迹] 只列本角色最近 12 组，按最近到访的顺序排列。";
+				.@menu$ = "";
+				// 地名只进正文，选项用行号和最多 11 字节的原代号。
+				for (.@i = 0; .@i < .@areas; .@i++) {
+					mes (.@i + 1) + ". " + .@titles$[.@i] + "　" + .@count[.@i] + " 种";
+					.@menu$ += (.@i + 1) + ". " + .@maps$[.@i] + ":";
+				}
+				.@where = select(.@menu$ + "返回图鉴") - 1;
+				clear;
+				if (.@where < 0 || .@where >= .@areas) continue;
+				mes "[当地足迹] " + .@titles$[.@where];
+			}
+			.@menu$ = "";
+			.@brief$ = "";
+			.@m = 0;
+			for (.@i = 0; .@i < .@n; .@i++) {
+				.@id = .@mob[.@i];
+				if (.@mode == 6) {
+					if (.@group[.@i] != .@where) continue;
+					mes .@how$[.@kind[.@i]] + "：" + getmonsterinfo(.@id, MOB_NAME) + " #" + .@id;
+				} else if (inarray(.@mob, .@id) != .@i)
+					continue;
+				if (.@query$ != "") {
+					if (!callsub(L_Drops, .@id, .@query$))
+						continue;
+				}
+				.@ids[.@m] = .@id;
+				.@m++;
+				.@menu$ += replacestr(getmonsterinfo(.@id, MOB_NAME), ":", "：") + " #" + .@id + ":";
+				.@brief$ += "#" + .@id + ":";
+			}
+			if (!.@m) {
+				if (!.@n)
+					mes "暂无有效足迹。去野外试试 @observe，或击杀普通怪物吧。";
+				else if (.@mode == 7)
+					mes "近期足迹的普通掉落里没找到未收录的普通卡片。";
+				else
+					mes "近期记录里没找到这种掉落。";
+				next;
+				continue;
+			}
+			// 按完整菜单的字节数降级，不截断中文，也不改变选项与怪物的对应关系。
+			.@tail$ = .@mode == 6 ? "重选地图:返回图鉴" : "返回";
+			if (getstrlen(.@menu$ + .@tail$) >= 255) {
+				.@menu$ = .@brief$;
+				if (.@mode != 6 && .@mode != 7)
+					for (.@i = 0; .@i < .@m; .@i++)
+						mes getmonsterinfo(.@ids[.@i], MOB_NAME) + " #" + .@ids[.@i];
+			}
+			.@pick = select(.@menu$ + .@tail$) - 1;
+			clear;
+			if (.@mode == 6 && .@pick == .@m) goto L_Maps;
+			if (.@pick < 0 || .@pick >= .@m)
+				continue;
+			.@id = .@ids[.@pick];
+		}
+		.@progress$ = callfunc("F_CzFBProgress", .@id);
+		if (.@progress$ == "") {
+			mes .@mode == 5 ? "原研究目标资料已失效，可更换或取消追踪。" : "图鉴里没有这只怪物的资料。";
+			next;
+			continue;
+		}
+		mes "[" + getmonsterinfo(.@id, MOB_NAME) + " #" + .@id + "]";
+		mes "等级 " + getmonsterinfo(.@id, MOB_LV) + "，基础 HP " + getmonsterinfo(.@id, MOB_MAXHP) + "。";
+		mes (.@id == cz_fb_target ? "追踪中：" : "研究进度：") + .@progress$;
+		if (inarray(.@mob, .@id) < 0)
+			mes "足迹已翻页，未保留当时的地图。";
+		for (.@i = 0; .@i < .@n; .@i++) {
+			if (.@mob[.@i] != .@id)
+				continue;
+			mes .@how$[.@kind[.@i]] + "：" + .@places$[.@i];
+		}
+		mes "^0000FF普通掉落参考^000000（不含额外奖励，实际概率可能不同）";
+		if (!callsub(L_Drops, .@id, ""))
+			mes "没有列出普通掉落。";
+		next;
+		if (.@id == cz_fb_target) continue;
+		.@choice$ = cz_fb_target ? "更换研究目标为" : "设为研究目标：";
+		.@choice$ += replacestr(getmonsterinfo(.@id, MOB_NAME), ":", "：") + " #" + .@id;
+		if (getstrlen("返回图鉴:" + .@choice$) >= 255) .@choice$ = "追踪怪物 #" + .@id;
+		if (select("返回图鉴:" + .@choice$) == 2) {
+			cz_fb_target = .@id;
+			mes "已追踪 " + getmonsterinfo(.@id, MOB_NAME) + " #" + .@id + "。输入 @cztrail 查看进度和最近地点。";
+			next;
+		}
+	}
+
+L_Drops:
+	// 只在查阅时取普通掉落；全局数组会有上次查询的尾项，严格按此次计数取快照。
+	// 空串看详情，“?原文”反查，“!”列缺卡。后两种都按怪物各查一次。
+	.@id = getarg(0);
+	.@query$ = getarg(1);
+	.@missing = .@query$ == "!";
+	if (.@query$ != "") .@query$ = delchar(.@query$, 0);
+	if (!getmobdrops(.@id))
+		return 0;
+	.@count = $@MobDrop_count;
+	if (.@count <= 0)
+		return 0;
+	copyarray .@items[0], $@MobDrop_item[0], .@count;
+	if (.@query$ == "")
+		copyarray .@rates[0], $@MobDrop_rate[0], .@count;
+	for (.@i = 0; .@i < .@count; .@i++) {
+		.@item = .@items[.@i];
+		if (.@query$ != "") {
+			if (.@query$ == "" + .@item || strpos(getitemname(.@item), .@query$) >= 0)
+				return 1;
+			continue;
+		}
+		.@rate = .@rates[.@i];
+		// 与卡册的编号、类型和角色收录标记一致；不判断背包实物的交付条件。
+		// 脚本逻辑运算不短路，分开判断，非卡片不查子类型、不扫查重表。
+		.@normal = 0;
+		if (.@item > 0 && .@item <= INT_MAX) {
+			if (getiteminfo(.@item, ITEMINFO_TYPE) == IT_CARD)
+				.@normal = getiteminfo(.@item, ITEMINFO_SUBTYPE) == CARD_NORMAL;
+		}
+		if (.@missing) {
+			if (!.@normal || .@rate <= 0) continue;
+			if (inarray(.@cards, .@item) >= 0) continue;
+			if (getd("cz_album_" + .@item)) continue;
+			if (!.@found) mes getmonsterinfo(.@id, MOB_NAME) + " #" + .@id + "：";
+			mes "　" + getitemname(.@item) + " #" + .@item;
+			.@cards[.@found] = .@item;
+			.@found++;
+			continue;
+		}
+		.@card$ = "";
+		if (.@normal)
+			.@card$ = getd("cz_album_" + .@item) ? "（已交卡）" : "（未交卡）";
+		mes getitemname(.@item) + " #" + .@item + " " + sprintf("%d.%02d%%", .@rate / 100, .@rate % 100) + .@card$;
+	}
+	if (.@missing) return .@found;
+	return .@query$ == "";
+}

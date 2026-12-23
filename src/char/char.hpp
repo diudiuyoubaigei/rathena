@@ -216,6 +216,7 @@ struct mmo_map_server {
 	uint16 port;
 	int32 users;
 	std::vector<std::string> maps;
+	bool checkpoint_ready = false;
 };
 extern struct mmo_map_server map_server[MAX_MAP_SERVERS];
 
@@ -231,6 +232,7 @@ struct auth_node {
 	int32 group_id;
 	unsigned changing_mapservers : 1;
 	uint8 version;
+	uint64 source_epoch{}, source_operation{}; // only for a committed map redirect
 };
 
 std::unordered_map<uint32, std::shared_ptr<struct auth_node>>& char_get_authdb();
@@ -296,7 +298,7 @@ int32 char_lan_subnetcheck(uint32 ip);
 int32 char_count_users(void);
 void char_db_setoffline( std::shared_ptr<struct online_char_data> character, int32 server );
 void char_set_char_online(int32 map_id, uint32 char_id, uint32 account_id);
-void char_set_char_offline(uint32 char_id, uint32 account_id);
+void char_set_char_offline(uint32 char_id, uint32 account_id, bool keep_login = false);
 void char_set_all_offline(int32 id);
 void char_disconnect_player(uint32 account_id);
 TIMER_FUNC(char_chardb_waiting_disconnect);

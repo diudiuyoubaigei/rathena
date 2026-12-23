@@ -388,6 +388,7 @@ struct skill_unit : public block_list {
 /// Skill unit group
 struct s_skill_unit_group {
 	int32 src_id; /// Caster ID/RID, if player is account_id
+	int32 heal_caster_char_id = 0; /// Only manual healing fields; independent of skill formula values.
 	int32 party_id; /// Party ID
 	int32 guild_id; /// Guild ID
 	int32 bg_id; /// Battleground ID

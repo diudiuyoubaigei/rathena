@@ -3,8 +3,10 @@
 
 #include "chrif.hpp"
 
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <thread>
 
 #include <common/cbasetypes.hpp>
 #include <common/ers.hpp>
@@ -18,6 +20,7 @@
 #include "battle.hpp"
 #include "clan.hpp"
 #include "clif.hpp"
+#include "cz_life_farm.hpp"
 #include "elemental.hpp"
 #include "guild.hpp"
 #include "homunculus.hpp"
@@ -41,12 +44,12 @@ static bool char_init_done = false; //server already initialized? Used for Inter
 
 static const int32 packet_len_table[0x3d] = { // U - used, F - free
 	60, 3,-1,-1,10,-1, 6,-1,	// 2af8-2aff: U->2af8, U->2af9, U->2afa, U->2afb, U->2afc, U->2afd, U->2afe, U->2aff
-	 6,-1,18, 7,-1, -1, 28 + MAP_NAME_LENGTH_EXT, 10,	// 2b00-2b07: U->2b00, U->2b01, U->2b02, U->2b03, U->2b04, U->2b05, U->2b06, U->2b07
+	 6,-1,38,23,-1, -1, 44 + MAP_NAME_LENGTH_EXT, 10,	// 2b00-2b07: U->2b00, U->2b01, U->2b02, U->2b03, U->2b04, U->2b05, U->2b06, U->2b07
 	 6,30, 10, -1,86, 7,44,34,	// 2b08-2b0f: U->2b08, U->2b09, U->2b0a, U->2b0b, U->2b0c, U->2b0d, U->2b0e, U->2b0f
-	11,10,10, 0,11, -1, 0,10,	// 2b10-2b17: U->2b10, U->2b11, U->2b12, F->2b13, U->2b14, U->2b15, F->2b16, U->2b17
-	 2,10, 2,-1,-1,-1, 2, 7,	// 2b18-2b1f: U->2b18, U->2b19, U->2b1a, U->2b1b, U->2b1c, U->2b1d, U->2b1e, U->2b1f
+	11,10,10, 0,11, -1, 0,26,	// 2b10-2b17: U->2b10, U->2b11, U->2b12, F->2b13, U->2b14, U->2b15, F->2b16, U->2b17
+	 0, 0, 2,-1,-1,-1, 2, 7,	// 2b18-2b1f: F->2b18, F->2b19, U->2b1a, U->2b1b, U->2b1c, U->2b1d, U->2b1e, U->2b1f
 	-1,10, 8, 2, 2,14,19,19,	// 2b20-2b27: U->2b20, U->2b21, U->2b22, U->2b23, U->2b24, U->2b25, U->2b26, U->2b27
-	-1, 0, 6,15, 0, 6,-1,-1,	// 2b28-2b2f: U->2b28, F->2b29, U->2b2a, U->2b2b, F->2b2c, U->2b2d, U->2b2e, U->2b2f
+	-1, 3, 6,15, 0, 6,-1,-1,	// 2b28-2b2f: U->2b28, U->2b29, U->2b2a, U->2b2b, F->2b2c, U->2b2d, U->2b2e, U->2b2f
  };
 
 //Used Packets:
@@ -81,8 +84,6 @@ static const int32 packet_len_table[0x3d] = { // U - used, F - free
 //2b14: Incoming, chrif_accountban -> 'not sure: kick the player with message XY'
 //2b15: Outgoing, chrif_skillcooldown_save -> request to save skillcooldown
 //2b17: Outgoing, chrif_char_offline -> 'tell the charserver that the char is now offline'
-//2b18: Outgoing, chrif_char_reset_offline -> 'set all players OFF!'
-//2b19: Outgoing, chrif_char_online -> 'tell the charserver that the char .. is online'
 //2b1a: Outgoing, chrif_buildfamelist -> 'Build the fame ranking lists and send them'
 //2b1b: Incoming, chrif_recvfamelist -> 'Receive fame ranking lists'
 //2b1c: Outgoing, chrif_save_scdata -> 'Send sc_data of player for saving.'
@@ -98,7 +99,7 @@ static const int32 packet_len_table[0x3d] = { // U - used, F - free
 //2b26: Outgoing, chrif_authreq -> 'client authentication request'
 //2b27: Incoming, chrif_authfail -> 'client authentication failed'
 //2b28: Outgoing, chrif_req_charban -> 'ban a specific char '
-//2b29: FREE
+//2b29: Incoming, completed roster reconciliation
 //2b2a: Outgoing, chrif_req_charunban -> 'unban a specific char '
 //2b2b: Incoming, chrif_parse_ack_vipActive -> vip info result
 //2b2c: FREE
@@ -113,6 +114,7 @@ static uint32 char_ip = 0;
 static uint16 char_port = 6121;
 static char userid[NAME_LENGTH], passwd[NAME_LENGTH];
 static int32 chrif_state = 0;
+static bool shutdown_send_failed = false; // A cancelled login has no remaining auth node to count.
 int32 other_mapserver_count=0; //Holds count of how many other map servers are online (apart of this instance) [Skotlex]
 char charserver_name[NAME_LENGTH];
 
@@ -133,35 +135,37 @@ struct auth_node* chrif_auth_check(uint32 account_id, uint32 char_id, enum sd_st
 	return ( node && node->char_id == char_id && node->state == state ) ? node : nullptr;
 }
 
-bool chrif_auth_delete(uint32 account_id, uint32 char_id, enum sd_state state) {
-	struct auth_node *node;
+void chrif_detach(map_session_data& sd) {
+	if (session_isValid(sd.fd) && session[sd.fd]->session_data == &sd)
+		session[sd.fd]->session_data = nullptr;
+	sd.fd = 0;
+}
 
-	if ( (node = chrif_auth_check(account_id, char_id, state) ) ) {
-		int32 fd = node->sd ? node->sd->fd : node->fd;
-
-		if ( session[fd] && session[fd]->session_data == node->sd )
-			session[fd]->session_data = nullptr;
-
-		if ( node->char_dat )
-			aFree(node->char_dat);
-
-		if ( node->sd ) {
-			if (node->sd->regs.vars)
-				node->sd->regs.vars->destroy(node->sd->regs.vars, script_reg_destroy);
-
-			if (node->sd->regs.arrays)
-				node->sd->regs.arrays->destroy(node->sd->regs.arrays, script_free_array_db);
-
-			node->sd->~map_session_data();
-			aFree(node->sd);
-		}
-
-		ers_free(auth_db_ers, node);
-		idb_remove(auth_db,account_id);
-
-		return true;
+static void chrif_free_auth(auth_node* node) {
+	if (node->char_dat) aFree(node->char_dat);
+	if (node->sd) {
+		chrif_detach(*node->sd);
+		map_freeblock(node->sd);
 	}
-	return false;
+	ers_free(auth_db_ers, node);
+}
+
+bool chrif_auth_delete(uint32 account_id, uint32 char_id, enum sd_state state) {
+	auto* node = chrif_auth_check(account_id, char_id, state);
+	if (!node) return false;
+
+	// A successful login has already transferred sd to the map. All other
+	// login removals, including timeouts and kicks, must release its own fence.
+	if (state == ST_LOGIN && node->sd && node->sd->checkpoint.session.epoch) {
+		chrif_char_offline(node->sd);
+		if (node->sd->mapindex) {
+			auto* mapdata = map_getmapdata(node->sd->m);
+			if (mapdata && mapdata->instance_id > 0) instance_delusers(mapdata->instance_id);
+		}
+	}
+	idb_remove(auth_db,account_id);
+	chrif_free_auth(node);
+	return true;
 }
 
 //Moves the sd character to the auth_db structure.
@@ -194,11 +198,9 @@ static bool chrif_sd_to_auth(TBL_PC* sd, enum sd_state state) {
 
 static bool chrif_auth_logout(TBL_PC* sd, enum sd_state state) {
 
-	if(sd->fd && state == ST_LOGOUT) { //Disassociate player, and free it after saving ack returns. [Skotlex]
+	if(sd->fd && state == ST_LOGOUT && !sd->checkpoint.selecting) { //Disassociate player, and free it after saving ack returns. [Skotlex]
 		//fd info must not be lost for ST_MAPCHANGE as a final packet needs to be sent to the player.
-		if ( session[sd->fd] )
-			session[sd->fd]->session_data = nullptr;
-		sd->fd = 0;
+		chrif_detach(*sd);
 	}
 
 	return chrif_sd_to_auth(sd, state);
@@ -260,7 +262,7 @@ void chrif_setport(uint16 port) {
 
 // says whether the char-server is connected or not
 int32 chrif_isconnected(void) {
-	return (session_isValid(char_fd) && chrif_state == 2);
+	return (session_isActive(char_fd) && chrif_state == 2);
 }
 
 /**
@@ -275,57 +277,31 @@ int32 chrif_isconnected(void) {
  *  CSAVE_CART: Character changed cart data
  */
 int32 chrif_save(map_session_data *sd, int32 flag) {
-	uint16 mmo_charstatus_len = 0;
-
 	nullpo_retr(-1, sd);
-
-	pc_makesavestatus(sd);
+	if (!sd->checkpoint.initialised()) return -1; // No status or companion writes for an incomplete login.
+	if (sd->checkpoint.departing) return cz_map::save(*sd,flag) ? 0 : -1;
+	if (sd->state.pc_loaded || sd->state.autotrade) pc_makesavestatus(sd);
 
 	if ( (flag&CSAVE_QUITTING) && sd->state.active) { //Store player data which is quitting
 		if (chrif_isconnected()) {
 			chrif_save_scdata(sd);
 			chrif_skillcooldown_save(*sd);
 		}
-		if ( !(flag&CSAVE_AUTOTRADE) && !chrif_auth_logout(sd, (flag&CSAVE_QUIT) ? ST_LOGOUT : ST_MAPCHANGE) )
+		if ( !(flag&CSAVE_AUTOTRADE) && !chrif_auth_logout(sd, (flag&CSAVE_QUIT) ? ST_LOGOUT : ST_MAPCHANGE) ) {
 			ShowError("chrif_save: Failed to set up player %d:%d for proper quitting!\n", sd->status.account_id, sd->status.char_id);
+			if (!global_core->is_running()) shutdown_send_failed = true;
+		}
 	}
 
-	chrif_check(-1); //Character is saved on reconnect.
-
-	chrif_bsdata_save(sd, ((flag&CSAVE_QUITTING) && !(flag&CSAVE_AUTOTRADE)));
-
-	if (sd->storage.dirty)
-		storage_storagesave(sd);
-	if (flag&CSAVE_INVENTORY)
-		intif_storage_save(sd,&sd->inventory);
-	if (flag&CSAVE_CART)
-		intif_storage_save(sd,&sd->cart);
-
-	//For data sync
-	if (sd->state.storage_flag == 2)
-		storage_guild_storagesave(sd->status.account_id, sd->status.guild_id, flag);
-	if (sd->premiumStorage.dirty)
-		storage_premiumStorage_save(sd);
-
-	if (flag&CSAVE_QUITTING)
-		sd->state.storage_flag = 0; //Force close it.
-
-	//Saving of registry values.
-	if (sd->vars_dirty)
-		intif_saveregistry(sd);
-
-	mmo_charstatus_len = sizeof(sd->status) + 13;
-	WFIFOHEAD(char_fd, mmo_charstatus_len);
-	WFIFOW(char_fd,0) = 0x2b01;
-	WFIFOW(char_fd,2) = mmo_charstatus_len;
-	WFIFOL(char_fd,4) = sd->status.account_id;
-	WFIFOL(char_fd,8) = sd->status.char_id;
-	WFIFOB(char_fd,12) = (flag&CSAVE_QUIT) ? 1 : 0; //Flag to tell char-server this character is quitting.
-
-	// Copy the whole status into the packet
-	memcpy( WFIFOP( char_fd, 13 ), &sd->status, sizeof( struct mmo_charstatus ) );
-
-	WFIFOSET(char_fd, WFIFOW(char_fd,2));
+	// Capture the final state even while disconnected. Never save one side of a move alone.
+	if (chrif_isconnected()) {
+		chrif_bsdata_save(sd, ((flag&CSAVE_QUITTING) && !(flag&CSAVE_AUTOTRADE)));
+		if (sd->state.storage_flag == 2)
+			storage_guild_storagesave(sd->status.account_id,sd->status.guild_id,flag);
+	}
+	if (flag & CSAVE_QUITTING) sd->state.storage_flag = 0;
+	if (!cz_map::save(*sd,flag)) return -1;
+	chrif_check(-1);
 
 	if( sd->status.pet_id > 0 && sd->pd )
 		intif_save_petdata(sd->status.account_id,&sd->pd->pet);
@@ -355,7 +331,7 @@ int32 chrif_connect(int32 fd) {
 	WFIFOW(fd,0) = 0x2af8;
 	memcpy(WFIFOP(fd,2), userid, NAME_LENGTH);
 	memcpy(WFIFOP(fd,26), passwd, NAME_LENGTH);
-	WFIFOL(fd,50) = 0;
+	WFIFOL(fd,50) = cz_save::abi;
 	WFIFOL(fd,54) = htonl(clif_getip());
 	WFIFOW(fd,58) = htons(clif_getport());
 	WFIFOSET(fd,60);
@@ -414,23 +390,30 @@ int32 chrif_removemap(int32 fd) {
 	return 0;
 }
 
-// received after a character has been "final saved" on the char-server
-static void chrif_save_ack(int32 fd) {
-	chrif_auth_delete(RFIFOL(fd,2), RFIFOL(fd,6), ST_LOGOUT);
+static void chrif_select_ack(int32 fd) {
+	const uint32 aid = RFIFOL(fd,2);
+	auto* node = chrif_search(aid);
+	if (!node || node->state != ST_LOGOUT || !node->sd) return;
+	auto& sd = *node->sd;
+	const auto& state = sd.checkpoint;
+	if (!state.selecting || !state.ready_select || !state.final_operation || RFIFOQ(fd,7) != state.session.epoch ||
+		RFIFOQ(fd,15) != state.final_operation) return;
+	if (session_isActive(sd.fd) && session[sd.fd]->session_data == &sd) {
+		clif_charselectok(aid,RFIFOB(fd,6));
+		if (!RFIFOB(fd,6)) clif_authfail_fd(sd.fd,0);
+	} else chrif_char_offline(&sd);
+	chrif_auth_delete(aid,node->char_id,ST_LOGOUT);
 }
 
 // request to move a character between mapservers
 int32 chrif_changemapserver(map_session_data* sd, uint32 ip, uint16 port) {
 	nullpo_retr(-1, sd);
 
-	if (other_mapserver_count < 1) {//No other map servers are online!
-		clif_authfail_fd(sd->fd, 0);
-		return -1;
-	}
-
+	const auto& state = sd->checkpoint;
+	if (!state.changing || !state.final_operation || state.pending || !session_isActive(sd->fd) ||
+		session[sd->fd]->session_data != sd || other_mapserver_count < 1) return -1;
 	chrif_check(-1);
-
-	WFIFOHEAD( char_fd, 37 + MAP_NAME_LENGTH_EXT );
+	WFIFOHEAD( char_fd, 53 + MAP_NAME_LENGTH_EXT );
 	WFIFOW(char_fd, 0) = 0x2b05;
 	WFIFOL(char_fd, 2) = sd->id;
 	WFIFOL(char_fd, 6) = sd->login_id1;
@@ -445,20 +428,26 @@ int32 chrif_changemapserver(map_session_data* sd, uint32 ip, uint16 port) {
 	WFIFOB( char_fd, offset + 10 ) = sd->status.sex;
 	WFIFOL( char_fd, offset + 11 ) = htonl( session[sd->fd]->client_addr );
 	WFIFOL( char_fd, offset + 15 ) = sd->group_id;
-	WFIFOSET( char_fd, 37 + MAP_NAME_LENGTH_EXT );
+	WFIFOQ(char_fd,offset + 19) = state.session.epoch;
+	WFIFOQ(char_fd,offset + 27) = state.final_operation;
+	WFIFOSET( char_fd, 53 + MAP_NAME_LENGTH_EXT );
 
 	return 0;
 }
 
 /// map-server change (mapserv) request acknowledgement (positive or negative)
 /// R 2b06 <account_id>.L <login_id1>.L <login_id2>.L <char_id>.L <map>.16B <x>.W <y>.W <ip>.L <port>.W
-int32 chrif_changemapserverack(uint32 account_id, int32 login_id1, int32 login_id2, uint32 char_id, const char* map, int16 x, int16 y, uint32 ip, uint16 port) {
+int32 chrif_changemapserverack(uint32 account_id, int32 login_id1, int32 login_id2, uint32 char_id, const char* map, int16 x, int16 y, uint32 ip, uint16 port, uint64 epoch, uint64 operation) {
 	struct auth_node *node;
 
 	if ( !( node = chrif_auth_check(account_id, char_id, ST_MAPCHANGE) ) )
 		return -1;
 
-	if ( !login_id1 ) {
+	if (!node->sd || !node->sd->checkpoint.sent_handoff || epoch != node->sd->checkpoint.session.epoch ||
+		operation != node->sd->checkpoint.final_operation || (login_id1 && login_id1 != node->login_id1) || login_id2 != node->login_id2) return -1;
+	if (!session_isActive(node->sd->fd) || session[node->sd->fd]->session_data != node->sd) {
+		chrif_char_offline(node->sd);
+	} else if ( !login_id1 ) {
 		ShowError("map server change failed.\n");
 		clif_authfail_fd(node->fd, 0);
 		chrif_char_offline(node->sd);
@@ -480,23 +469,17 @@ int32 chrif_changemapserverack(uint32 account_id, int32 login_id1, int32 login_i
  * 0x2af9 <errCode>B
  */
 int32 chrif_connectack(int32 fd) {
-	if (RFIFOB(fd,2)) {
-		ShowFatalError("Connection to char-server failed %d, please check conf/import/map_conf userid and passwd.\n", RFIFOB(fd,2));
+	if (RFIFOB(fd,2) != cz_save::accepted) {
+		ShowFatalError("Char-server rejected connection or incompatible checkpoint configuration (%d).\n", RFIFOB(fd,2));
 		exit(EXIT_FAILURE);
 	}
 
 	ShowStatus("Successfully logged on to Char Server (Connection: '" CL_WHITE "%d" CL_RESET "').\n",fd);
 	chrif_state = 1;
-	chrif_connected = 1;
+	chrif_connected = 0;
 
 	chrif_sendmap(fd);
 
-	npc_event_runall(script_config.inter_init_event_name);
-	if( !char_init_done ) {
-		npc_event_runall(script_config.inter_init_once_event_name);
-		guild_castle_map_init();
-		intif_clan_requestclans();
-	}
 
 	return 0;
 }
@@ -511,26 +494,13 @@ static int32 chrif_reconnect(DBKey key, DBData *data, va_list ap) {
 		case ST_LOGIN:
 			if ( node->sd && node->char_dat == nullptr ) {//Since there is no way to request the char auth, make it fail.
 				pc_authfail(node->sd);
-				chrif_char_offline(node->sd);
 				chrif_auth_delete(node->account_id, node->char_id, ST_LOGIN);
 			}
 			break;
 		case ST_LOGOUT:
-			//Re-send final save
-			chrif_save(node->sd, CSAVE_QUIT|CSAVE_INVENTORY|CSAVE_CART);
+		case ST_MAPCHANGE:
+			if (node->sd) cz_map::recover(*node->sd,true);
 			break;
-		case ST_MAPCHANGE: { //Re-send map-change request.
-			map_session_data *sd = node->sd;
-			uint32 ip;
-			uint16 port;
-
-			if( map_mapname2ipport(sd->mapindex,&ip,&port) == 0 )
-				chrif_changemapserver(sd, ip, port);
-			else //too much lag/timeout is the closest explanation for this error.
-				clif_authfail_fd(sd->fd, 3);
-
-			break;
-			}
 	}
 
 	return 0;
@@ -542,9 +512,16 @@ void chrif_on_ready(void) {
 	ShowStatus("Map Server is now online.\n");
 
 	chrif_state = 2;
+	chrif_connected = 1;
+	npc_event_runall(script_config.inter_init_event_name);
+	if( !char_init_done ) {
+		npc_event_runall(script_config.inter_init_once_event_name);
+		guild_castle_map_init();
+		intif_clan_requestclans();
+	}
 
-	//If there are players online, send them to the char-server. [Skotlex]
-	send_users_tochar();
+	// The character server has now reconciled the entire retained roster.
+	cz_map::recover_online(true);
 
 	//Auth db reconnect handling
 	auth_db->foreach(auth_db,chrif_reconnect);
@@ -586,7 +563,7 @@ int32 chrif_sendmapack(int32 fd) {
 
 	ShowStatus( "Map-server connected to char-server '" CL_WHITE "%s" CL_RESET "' (whispername: %s).\n", charserver_name, wisp_server_name );
 
-	chrif_on_ready();
+	if (send_users_tochar() < 0) set_eof(fd);
 
 	return 0;
 }
@@ -647,6 +624,19 @@ void chrif_authreq(map_session_data *sd, bool autotrade) {
 /*==========================================
  * Auth confirmation ack
  *------------------------------------------*/
+static int32 chrif_release(uint32 aid, uint32 cid, uint64 epoch, uint64 op) {
+	chrif_check(-1);
+	if (!aid || !cid || !epoch) return -1;
+	WFIFOHEAD(char_fd,26);
+	WFIFOW(char_fd,0) = 0x2b17;
+	WFIFOL(char_fd,2) = cid;
+	WFIFOL(char_fd,6) = aid;
+	WFIFOQ(char_fd,10) = epoch;
+	WFIFOQ(char_fd,18) = op;
+	WFIFOSET(char_fd,26);
+	return chrif_isconnected() ? 0 : -1; // WFIFOSET may have attempted a send.
+}
+
 void chrif_authok(int32 fd) {
 	uint32 account_id, group_id, char_id;
 	uint32 login_id1,login_id2;
@@ -656,9 +646,14 @@ void chrif_authok(int32 fd) {
 	bool changing_mapservers;
 	TBL_PC* sd;
 
-	//Check if both servers agree on the struct's size
-	if( RFIFOW(fd,2) - 25 != sizeof(struct mmo_charstatus) ) {
-		ShowError("chrif_authok: Data size mismatch! %d != %" PRIuPTR "\n", RFIFOW(fd,2) - 25, sizeof(struct mmo_charstatus));
+	if (RFIFOW(fd,2) != 25 + sizeof(mmo_charstatus) + sizeof(cz_save::Session)) {
+		set_eof(fd);
+		return;
+	}
+	cz_save::Session checkpoint{};
+	std::memcpy(&checkpoint,RFIFOP(fd,25+sizeof(mmo_charstatus)),sizeof(checkpoint));
+	if (!checkpoint.epoch || checkpoint.bank_enabled > 1 || checkpoint.directory_enabled > 1 || checkpoint.transfer_enabled > 1) {
+		set_eof(fd);
 		return;
 	}
 
@@ -668,33 +663,32 @@ void chrif_authok(int32 fd) {
 	expiration_time = (time_t)(int32)RFIFOL(fd,16);
 	group_id = RFIFOL(fd,20);
 	changing_mapservers = (RFIFOB(fd,24)) > 0;
-	status = (struct mmo_charstatus*)RFIFOP(fd,25);
+	mmo_charstatus snapshot{};
+	std::memcpy(&snapshot,RFIFOP(fd,25),sizeof(snapshot));
+	status = &snapshot;
+	if (status->account_id != account_id) { set_eof(fd); return; }
 	char_id = status->char_id;
 
-	//Check if we don't already have player data in our server
-	//Causes problems if the currently connected player tries to quit or this data belongs to an already connected player which is trying to re-auth.
-	if ( ( sd = map_id2sd(account_id) ) != nullptr )
+	// The TCP client may disappear while char opens a new fence. An unclaimed
+	// snapshot is released by its exact epoch, never by the identity of a newer node.
+	sd = map_id2sd(account_id);
+	node = chrif_search(account_id);
+	if (sd || !node || !node->sd || node->state != ST_LOGIN || node->account_id != account_id ||
+		node->char_id != char_id || node->login_id1 != login_id1 || node->sd->checkpoint.session.epoch) {
+		if ((!sd || sd->checkpoint.session.epoch != checkpoint.epoch) &&
+			(!node || !node->sd || node->sd->checkpoint.session.epoch != checkpoint.epoch))
+			chrif_release(account_id,char_id,checkpoint.epoch,0);
 		return;
-
-	if ( ( node = chrif_search(account_id) ) == nullptr )
-		return; // should not happen
-
-	if ( node->state != ST_LOGIN )
-		return; //character in logout phase, do not touch that data.
-
-	if ( node->sd == nullptr ) {
-		/*
-		//When we receive double login info and the client has not connected yet,
-		//discard the older one and keep the new one.
-		chrif_auth_delete(node->account_id, node->char_id, ST_LOGIN);
-		*/
-		return; // should not happen
 	}
-
 	sd = node->sd;
+	sd->checkpoint.session = checkpoint;
 
-	if( global_core->is_running() &&
-		node->char_dat == nullptr &&
+	// During shutdown the only purpose of a late auth reply is to release its fence.
+	if (!global_core->is_running()) {
+		chrif_auth_delete(account_id, char_id, ST_LOGIN);
+		return;
+	}
+	if( node->char_dat == nullptr &&
 		node->account_id == account_id &&
 		node->char_id == char_id &&
 		node->login_id1 == login_id1 )
@@ -705,7 +699,6 @@ void chrif_authok(int32 fd) {
 		pc_authfail(sd);
 	}
 
-	chrif_char_offline(sd); //Set him offline, the char server likely has it set as online already.
 	chrif_auth_delete(account_id, char_id, ST_LOGIN);
 }
 
@@ -730,7 +723,8 @@ void chrif_authfail(int32 fd) {/* HELLO WORLD. ip in RFIFOL 15 is not being used
 		node->sex == sex &&
 		node->state == ST_LOGIN )
 	{// found a match
-		clif_authfail_fd(node->fd, 0);
+		if (node->sd && session_isActive(node->fd) && session[node->fd]->session_data == node->sd)
+			clif_authfail_fd(node->fd, 0);
 		chrif_auth_delete(account_id, char_id, ST_LOGIN);
 	}
 }
@@ -743,21 +737,12 @@ void chrif_authfail(int32 fd) {/* HELLO WORLD. ip in RFIFOL 15 is not being used
 int32 auth_db_cleanup_sub(DBKey key, DBData *data, va_list ap) {
 	struct auth_node *node = (struct auth_node *)db_data2ptr(data);
 	
-	if(DIFF_TICK(gettick(),node->node_created)>60000) {
-		const char* states[] = { "Login", "Logout", "Map change" };
-		switch (node->state) {
-			case ST_LOGOUT:
-				//Re-save attempt (->sd should never be null here).
-				node->node_created = gettick(); //Refresh tick (avoid char-server load if connection is really bad)
-				chrif_save(node->sd, CSAVE_QUIT|CSAVE_INVENTORY|CSAVE_CART);
-				break;
-			default:
-				//Clear data. any connected players should have timed out by now.
-				ShowInfo("auth_db: Node (state %s) timed out for %d:%d\n", states[node->state], node->account_id, node->char_id);
-				chrif_char_offline_nsd(node->account_id, node->char_id);
-				chrif_auth_delete(node->account_id, node->char_id, node->state);
-				break;
-		}
+	if (node->state == ST_LOGOUT || node->state == ST_MAPCHANGE) {
+		if (node->sd) cz_map::recover(*node->sd,false);
+		return 0;
+	}
+	if (DIFF_TICK(gettick(),node->node_created) > 60000) {
+		chrif_auth_delete(node->account_id,node->char_id,ST_LOGIN);
 		return 1;
 	}
 	return 0;
@@ -765,6 +750,7 @@ int32 auth_db_cleanup_sub(DBKey key, DBData *data, va_list ap) {
 
 TIMER_FUNC(auth_db_cleanup){
 	chrif_check(0);
+	cz_map::recover_online(false);
 	auth_db->foreach(auth_db, auth_db_cleanup_sub);
 	return 0;
 }
@@ -775,18 +761,28 @@ TIMER_FUNC(auth_db_cleanup){
 int32 chrif_charselectreq(map_session_data* sd, uint32 s_ip) {
 	nullpo_retr(-1, sd);
 
-	if( !sd || !sd->id || !sd->login_id1 )
-		return -1;
-
+	auto& state = sd->checkpoint;
+	if (!sd->id || !sd->login_id1 || !session_isActive(sd->fd) || session[sd->fd]->session_data != sd) return -1;
 	chrif_check(-1);
-
-	WFIFOHEAD(char_fd,18);
+	if (!state.selecting) {
+		if (!sd->state.active || state.busy() || !state.initialised() || sd->state.autotrade) return -1;
+		state.selecting = true;
+		state.select_ip = s_ip;
+		// Run native logout scripts before freezing; retain only the return socket until the committed ACK.
+		map_quit(sd);
+		return 0;
+	}
+	if (!state.final_operation || state.pending || sd->state.active) return -1;
+	WFIFOHEAD(char_fd,38);
 	WFIFOW(char_fd, 0) = 0x2b02;
 	WFIFOL(char_fd, 2) = sd->id;
 	WFIFOL(char_fd, 6) = sd->login_id1;
 	WFIFOL(char_fd,10) = sd->login_id2;
 	WFIFOL(char_fd,14) = htonl(s_ip);
-	WFIFOSET(char_fd,18);
+	WFIFOL(char_fd,18) = sd->status.char_id;
+	WFIFOQ(char_fd,22) = state.session.epoch;
+	WFIFOQ(char_fd,30) = state.final_operation;
+	WFIFOSET(char_fd,38);
 
 	return 0;
 }
@@ -1429,31 +1425,16 @@ int32 chrif_skillcooldown_load(int fd) {
  * Tell char-server charcter disconnected [Wizputer]
  *-----------------------------------------*/
 int32 chrif_char_offline( const map_session_data* sd ) {
-	chrif_check(-1);
-
-	WFIFOHEAD(char_fd,10);
-	WFIFOW(char_fd,0) = 0x2b17;
-	WFIFOL(char_fd,2) = sd->status.char_id;
-	WFIFOL(char_fd,6) = sd->status.account_id;
-	WFIFOSET(char_fd,10);
-
-	return 0;
-}
-int32 chrif_char_offline_nsd(uint32 account_id, uint32 char_id) {
-	chrif_check(-1);
-
-	WFIFOHEAD(char_fd,10);
-	WFIFOW(char_fd,0) = 0x2b17;
-	WFIFOL(char_fd,2) = char_id;
-	WFIFOL(char_fd,6) = account_id;
-	WFIFOSET(char_fd,10);
-
-	return 0;
+	if (!sd) return -1;
+	const int32 result = (sd->checkpoint.pending || sd->checkpoint.payout || cz_map::farm_pending(*sd)) ? -1 : chrif_release(sd->status.account_id,sd->status.char_id,sd->checkpoint.session.epoch,sd->checkpoint.final_operation);
+	if (result != 0) {
+		ShowWarning("chrif_char_offline: Cannot send fenced release for %u:%u.\n", sd->status.account_id, sd->status.char_id);
+		if (!global_core->is_running()) shutdown_send_failed = true;
+	}
+	return result;
 }
 
-/*=========================================
- * Tell char-server to reset all chars offline [Wizputer]
- *-----------------------------------------*/
+// Best effort only, for the existing crash handler. This is not a commit barrier.
 int32 chrif_flush_fifo(void) {
 	chrif_check(-1);
 
@@ -1464,41 +1445,13 @@ int32 chrif_flush_fifo(void) {
 	return 0;
 }
 
-/*=========================================
- * Tell char-server to reset all chars offline [Wizputer]
- *-----------------------------------------*/
-int32 chrif_char_reset_offline(void) {
-	chrif_check(-1);
-
-	WFIFOHEAD(char_fd,2);
-	WFIFOW(char_fd,0) = 0x2b18;
-	WFIFOSET(char_fd,2);
-
-	return 0;
-}
-
-/*=========================================
- * Tell char-server charcter is online [Wizputer]
- *-----------------------------------------*/
-
-int32 chrif_char_online( const map_session_data* sd ) {
-	chrif_check(-1);
-
-	WFIFOHEAD(char_fd,10);
-	WFIFOW(char_fd,0) = 0x2b19;
-	WFIFOL(char_fd,2) = sd->status.char_id;
-	WFIFOL(char_fd,6) = sd->status.account_id;
-	WFIFOSET(char_fd,10);
-
-	return 0;
-}
-
-
 /// Called when the connection to Char Server is disconnected.
 void chrif_on_disconnect(void) {
 	if( chrif_connected != 1 )
 		ShowWarning("Connection to Char Server lost.\n\n");
 	chrif_connected = 0;
+	chrif_state = 0;
+	cz_map::disconnect_online();
 
 	other_mapserver_count = 0; //Reset counter. We receive ALL maps from all map-servers on reconnect.
 	map_eraseallipport();
@@ -1759,6 +1712,7 @@ int32 chrif_parse(int32 fd) {
 			if (RFIFOREST(fd) < 4)
 				return 0;
 			packet_len = RFIFOW(fd,2);
+			if (packet_len < 4) { set_eof(fd); return 0; }
 		}
 
 		if ((int32)RFIFOREST(fd) < packet_len)
@@ -1769,11 +1723,15 @@ int32 chrif_parse(int32 fd) {
 		switch(cmd) {
 			case 0x2af9: chrif_connectack(fd); break;
 			case 0x2afb: chrif_sendmapack(fd); break;
+			case 0x2b29:
+				if (chrif_state != 1 || RFIFOB(fd,2) != cz_save::accepted) { set_eof(fd); return 0; }
+				chrif_on_ready();
+				break;
 			case 0x2afd: chrif_authok(fd); break;
 			case 0x2b00: map_setusers(RFIFOL(fd,2)); chrif_keepalive(fd); break;
-			case 0x2b03: clif_charselectok(RFIFOL(fd,2), RFIFOB(fd,6)); break;
+			case 0x2b03: chrif_select_ack(fd); break;
 			case 0x2b04: chrif_recvmap(fd); break;
-			case 0x2b06: chrif_changemapserverack( RFIFOL( fd, 2 ), RFIFOL( fd, 6 ), RFIFOL( fd, 10 ), RFIFOL( fd, 14 ), RFIFOCP( fd, 18 ), RFIFOW( fd, 18 + MAP_NAME_LENGTH_EXT ), RFIFOW( fd, 18 + MAP_NAME_LENGTH_EXT + 2 ), RFIFOL( fd, 18 + MAP_NAME_LENGTH_EXT + 4 ), RFIFOW( fd, 18 + MAP_NAME_LENGTH_EXT + 8 ) ); break;
+			case 0x2b06: chrif_changemapserverack( RFIFOL( fd, 2 ), RFIFOL( fd, 6 ), RFIFOL( fd, 10 ), RFIFOL( fd, 14 ), RFIFOCP( fd, 18 ), RFIFOW( fd, 18 + MAP_NAME_LENGTH_EXT ), RFIFOW( fd, 18 + MAP_NAME_LENGTH_EXT + 2 ), RFIFOL( fd, 18 + MAP_NAME_LENGTH_EXT + 4 ), RFIFOW( fd, 18 + MAP_NAME_LENGTH_EXT + 8 ), RFIFOQ(fd,28+MAP_NAME_LENGTH_EXT), RFIFOQ(fd,36+MAP_NAME_LENGTH_EXT) ); break;
 			case 0x2b09: map_addnickdb(RFIFOL(fd,2), RFIFOCP(fd,6)); break;
 			case 0x2b0b: chrif_skillcooldown_load(fd); break;
 			case 0x2b0d: chrif_changedsex(fd); break;
@@ -1785,7 +1743,7 @@ int32 chrif_parse(int32 fd) {
 			case 0x2b1e: chrif_update_ip(fd); break;
 			case 0x2b1f: chrif_disconnectplayer(fd); break;
 			case 0x2b20: chrif_removemap(fd); break;
-			case 0x2b21: chrif_save_ack(fd); break;
+			case 0x2b21: set_eof(fd); return 0; // never accept unfenced logout ACKs
 			case 0x2b22: chrif_updatefamelist_ack(fd); break;
 			case 0x2b24: chrif_keepalive_ack(fd); break;
 			case 0x2b25: chrif_deadopt(RFIFOL(fd,2), RFIFOL(fd,6), RFIFOL(fd,10)); break;
@@ -1804,6 +1762,119 @@ int32 chrif_parse(int32 fd) {
 	return 0;
 }
 
+// The inter parser dispatches game events. Mirror its private framing table only,
+// so unrelated replies (including directory pages) can be skipped without replay.
+static constexpr int32 inter_lengths[] = {
+	-1,-1,27,-1, -1, 0,37,-1, 10+NAME_LENGTH,-1, 0, 0,  0, 0,  0, 0, //0x3800
+	 0, 0, 0, 0,  0, 0, 0, 0, -1,11, 0, 0,  0, 0,  0, 0, //0x3810
+	39,-1,15,15, 15+NAME_LENGTH,17+MAP_NAME_LENGTH_EXT, 7,-1,  0, 0, 0, 0,  0, 0,  0, 0, //0x3820
+	10,-1,15, 0, 79,19, 7,-1,  0,-1,-1,-1, 14,67,186,-1, //0x3830
+	-1,10, 0,18,  0, 0, 0, 0, -1,75,-1,11, 11,-1, 38, 0, //0x3840
+	-1,-1, 7, 7,  7,11, 8,-1,  0, 0, 0, 0,  0, 0,  0, 0, //0x3850
+	-1, 7,-1, 7, 14, 0, 0, 0,  0, 0, 0, 0,  0, 0,  0, 0, //0x3860
+	-1, 3, 3, 0,  0, 0, 0, 0,  0, 0, 0, 0, -1, 3,  3, 0, //0x3870
+	12,-1, 7, 3,  0, 0, 0, 0,  0, 0, 0, 0, -1,-1, -1,-1, //0x3880
+	-1,-1, 7, 3,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0,  0, 0, //0x3890
+	-1,-1, 8, 0, -1,-1, 0, 0,  0, 0, 0, 0,  0, 0,  0, 0, //0x38A0
+};
+
+// Consume one complete frame, returning 0 for a partial frame and -1 on error.
+static int32 chrif_drain_frame(int32 fd) {
+	const size_t rest = RFIFOREST(fd);
+	if (rest < 2) return 0;
+	const uint16 cmd = RFIFOW(fd,0);
+	int32 len = 0;
+	if (cmd >= 0x2af8 && cmd < 0x2af8 + ARRAYLENGTH(packet_len_table))
+		len = packet_len_table[cmd-0x2af8];
+	else if (cmd >= 0x3800 && cmd < 0x3800 + ARRAYLENGTH(inter_lengths))
+		len = inter_lengths[cmd-0x3800];
+	if (!len || cmd == 0x2b21) return -1; // Unknown boundaries or unfenced ACK.
+	if (len == -1) {
+		if (rest < 4) return 0;
+		len = RFIFOW(fd,2);
+		if (len < 4) return -1;
+	}
+	if (rest < static_cast<size_t>(len)) return 0;
+
+	if (cmd == cz_save::load_result || cmd == cz_save::save_result || cmd == cz_save::farm_result) {
+		// Validates epoch, operation, revision and checksum. A final ACK may
+		// destroy the auth node; never retain player pointers across dispatch.
+		if (intif_parse(fd) != 1) return -1;
+	} else {
+		if (cmd == 0x2afd) chrif_authok(fd); // release late auth, never start a login
+		else if (cmd == 0x2b27) chrif_authfail(fd);
+		RFIFOSKIP(fd,len);
+	}
+	return session_isActive(fd) && RFIFOREST(fd) == rest - len ? 1 : -1;
+}
+
+static int32 chrif_drain_node(DBKey key, DBData* data, va_list ap) {
+	auto* node = static_cast<auth_node*>(db_data2ptr(data));
+	auto* sd = node->sd;
+	if (!sd) return 0;
+	chrif_detach(*sd); // No client redirects or UI callbacks during shutdown.
+	if (node->state == ST_LOGIN) {
+		// Wait for any outstanding auth response to learn the epoch to release.
+		if (sd->checkpoint.session.epoch) chrif_auth_delete(node->account_id,node->char_id,ST_LOGIN);
+	} else if (cz_map::farm_pending(*sd)) {
+		// Resolve or query the durable farm receipt before releasing this snapshot.
+		cz_map::recover(*sd,false);
+	} else if (sd->checkpoint.final_operation) {
+		cz_map::redirect(*sd);
+	} else {
+		cz_map::recover(*sd,false); // Only normal receipt lookups, never a fake reconnect.
+	}
+	return 0;
+}
+
+bool chrif_drain_saves() {
+	using Clock = std::chrono::steady_clock;
+	const auto deadline = Clock::now() + std::chrono::seconds(10);
+	auto next_check = Clock::now();
+	const int32 fd = char_fd;
+	auto* link = chrif_isconnected() ? session[fd] : nullptr;
+	if (!link && !db_size(auth_db)) return !shutdown_send_failed;
+	auto connected = [&]() {
+		return link && fd == char_fd && chrif_isconnected() && session[fd] == link;
+	};
+	const char* failure = "char connection lost";
+	while (connected()) {
+		const auto now = Clock::now();
+		if (now >= deadline) { failure = "deadline exceeded"; break; }
+		if (now >= next_check) {
+			gettick_nocache(); // Refresh the clock used by normal checkpoint recovery.
+			auth_db->foreach(auth_db,chrif_drain_node);
+			next_check = now + std::chrono::milliseconds(100);
+			if (!connected()) break;
+		}
+
+		// Use the existing nonblocking server socket only. Neither do_sockets
+		// nor do_timer is safe here: they can re-enter logout or run game logic.
+		const size_t queued = link->wdata_size;
+		if (queued && (link->func_send(fd) < 0 || !connected())) break;
+		bool progressed = link->wdata_size < queued;
+		int32 result;
+		while ((result = chrif_drain_frame(fd)) > 0) {
+			progressed = true;
+			if (!connected() || Clock::now() >= deadline) break;
+		}
+		if (!connected()) break;
+		if (result < 0) { failure = "invalid char frame"; break; }
+		if (link->rdata_pos) RFIFOFLUSH(fd);
+		// An empty FIFO alone proves nothing. Only the validated final receipt
+		// (or cancellation of a login that never saved) removes the auth node.
+		if (!db_size(auth_db) && !link->wdata_size) return !shutdown_send_failed;
+		if (Clock::now() >= deadline) { failure = "deadline exceeded"; break; }
+		if (!RFIFOSPACE(fd)) { failure = "incomplete frame exceeds char FIFO"; break; }
+		const size_t buffered = link->rdata_size;
+		if (link->func_recv(fd) < 0 || !connected()) break;
+		if (!progressed && link->rdata_size == buffered)
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+	}
+	ShowError("chrif_drain_saves: %s; %u character session(s) unconfirmed. No forced offline reset.\n", failure, db_size(auth_db));
+	return false;
+}
+
 // unused
 TIMER_FUNC(send_usercount_tochar){
 	chrif_check(-1);
@@ -1820,31 +1891,34 @@ TIMER_FUNC(send_usercount_tochar){
  * Send to char the number of client connected to map
  *------------------------------------------*/
 int32 send_users_tochar(void) {
-	int32 users = 0, i = 0;
-	map_session_data* sd;
-	struct s_mapiterator* iter;
-
-	chrif_check(-1);
-
-	users = map_usercount();
-
-	WFIFOHEAD(char_fd, 6+8*users);
-	WFIFOW(char_fd,0) = 0x2aff;
-
-	iter = mapit_getallusers();
-
-	for( sd = (TBL_PC*)mapit_first(iter); mapit_exists(iter); sd = (TBL_PC*)mapit_next(iter) ) {
-		WFIFOL(char_fd,6+8*i) = sd->status.account_id;
-		WFIFOL(char_fd,6+8*i+4) = sd->status.char_id;
-		i++;
-	}
-
+	if (!session_isActive(char_fd) || chrif_state != 1) return -1;
+	// Include auth nodes retaining a final snapshot, not just characters visible on a map.
+	std::vector<cz_save::Resume> roster;
+	auto collect = [&](const map_session_data* sd, bool leaving) {
+		if (!sd || !sd->checkpoint.session.epoch) return;
+		const auto& state = sd->checkpoint;
+		const auto op = state.pending ? state.pending->manifest.key.operation :
+			(state.farm ? cz_map::farm_operation(*sd) : state.payout ? state.payout->key.operation : state.final_operation);
+		roster.push_back({{sd->status.account_id,sd->status.char_id,state.session.epoch,op,state.session.revision},static_cast<uint8>(leaving)});
+	};
+	auto* iter = mapit_getallusers();
+	for (auto* sd = (TBL_PC*)mapit_first(iter); mapit_exists(iter); sd = (TBL_PC*)mapit_next(iter))
+		if (sd->state.active) collect(sd,false);
 	mapit_free(iter);
-
-	WFIFOW(char_fd,2) = 6 + 8*users;
-	WFIFOW(char_fd,4) = users;
-	WFIFOSET(char_fd, 6+8*users);
-
+	DBIterator* nodes = db_iterator(auth_db);
+	for (auto* data = nodes->first(nodes,nullptr); nodes->exists(nodes); data = nodes->next(nodes,nullptr)) {
+		auto* n = static_cast<auth_node*>(db_data2ptr(data));
+		if (n && n->state != ST_LOGIN) collect(n->sd,true);
+	}
+	dbi_destroy(nodes);
+	const size_t size = 6 + sizeof(cz_save::Resume) * roster.size();
+	if (size > UINT16_MAX) return -1; // Never treat a truncated list as proof of an abandoned session.
+	WFIFOHEAD(char_fd,size);
+	WFIFOW(char_fd,0) = 0x2aff;
+	WFIFOW(char_fd,2) = static_cast<uint16>(size);
+	WFIFOW(char_fd,4) = static_cast<uint16>(roster.size());
+	if (!roster.empty()) std::memcpy(WFIFOP(char_fd,6),roster.data(),size-6);
+	WFIFOSET(char_fd,size);
 	return 0;
 }
 
@@ -1900,21 +1974,7 @@ int32 chrif_removefriend(uint32 char_id, int32 friend_id) {
 int32 auth_db_final(DBKey key, DBData *data, va_list ap) {
 	struct auth_node *node = (struct auth_node *)db_data2ptr(data);
 
-	if (node->char_dat)
-		aFree(node->char_dat);
-
-	if (node->sd) {
-		if (node->sd->regs.vars)
-			node->sd->regs.vars->destroy(node->sd->regs.vars, script_reg_destroy);
-
-		if (node->sd->regs.arrays)
-			node->sd->regs.arrays->destroy(node->sd->regs.arrays, script_free_array_db);
-
-		node->sd->~map_session_data();
-		aFree(node->sd);
-	}
-
-	ers_free(auth_db_ers, node);
+	chrif_free_auth(node);
 
 	return 0;
 }
@@ -1965,7 +2025,7 @@ void do_init_chrif(void) {
 	add_timer_interval(gettick() + 1000, check_connect_char_server, 0, 0, 10 * 1000);
 
 	// wipe stale data for timed-out client connection requests
-	add_timer_interval(gettick() + 1000, auth_db_cleanup, 0, 0, 30 * 1000);
+	add_timer_interval(gettick() + 1000, auth_db_cleanup, 0, 0, 1000);
 
 	// send the user count every 10 seconds, to hide the charserver's online counting problem
 	add_timer_interval(gettick() + 1000, send_usercount_tochar, 0, 0, UPDATE_INTERVAL);

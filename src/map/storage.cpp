@@ -142,6 +142,10 @@ int32 storage_storageopen(map_session_data *sd)
 		return 1;
 	}
 
+	if (sd->checkpoint.web && sd->checkpoint.web->opening.operation && sd->checkpoint.web->current.slot) return 1;
+	sd->checkpoint.quick_storage = false;
+	sd->checkpoint.wanted = 0;
+	sd->checkpoint.reads[cz_save::extended] = {};
 	sd->state.storage_flag = 1;
 	storage_sortitem(sd->storage.u.items_storage, ARRAYLENGTH(sd->storage.u.items_storage));
 	clif_storagelist(sd, sd->storage.u.items_storage, ARRAYLENGTH(sd->storage.u.items_storage), storage_getName(0));
@@ -158,23 +162,7 @@ int32 storage_storageopen(map_session_data *sd)
  */
 int32 compare_item(struct item *a, struct item *b)
 {
-	if( a->nameid == b->nameid &&
-		a->identify == b->identify &&
-		a->refine == b->refine &&
-		a->attribute == b->attribute &&
-		a->expire_time == b->expire_time &&
-		a->bound == b->bound &&
-		a->unique_id == b->unique_id
-		)
-	{
-		int32 i;
-
-		for (i = 0; i < MAX_SLOTS && (a->card[i] == b->card[i]); i++);
-
-		return (i == MAX_SLOTS);
-	}
-
-	return 0;
+	return a && b && pc_same_stack(*a, *b);
 }
 
 /**
@@ -333,6 +321,7 @@ int32 storage_delitem(map_session_data* sd, struct s_storage *stor, int32 index,
  */
 void storage_storageadd(map_session_data* sd, struct s_storage *stor, int32 index, int32 amount)
 {
+	if (!sd || !stor || !cz_map::storage_access(*sd)) return;
 	enum e_storage_add result;
 
 	nullpo_retv(sd);
@@ -366,6 +355,7 @@ void storage_storageadd(map_session_data* sd, struct s_storage *stor, int32 inde
  */
 void storage_storageget(map_session_data *sd, struct s_storage *stor, int32 index, int32 amount, bool favorite)
 {
+	if (!sd || !stor || !cz_map::storage_access(*sd)) return;
 	unsigned char flag = 0;
 	enum e_storage_add result;
 
@@ -393,6 +383,7 @@ void storage_storageget(map_session_data *sd, struct s_storage *stor, int32 inde
  */
 void storage_storageaddfromcart(map_session_data *sd, struct s_storage *stor, int32 index, int32 amount)
 {
+	if (!sd || !stor || !cz_map::storage_access(*sd)) return;
 	enum e_storage_add result;
 	nullpo_retv(sd);
 
@@ -430,6 +421,7 @@ void storage_storageaddfromcart(map_session_data *sd, struct s_storage *stor, in
  */
 void storage_storagegettocart(map_session_data* sd, struct s_storage *stor, int32 index, int32 amount)
 {
+	if (!sd || !stor || !cz_map::storage_access(*sd)) return;
 	unsigned char flag = 0;
 	enum e_storage_add result;
 
@@ -482,6 +474,7 @@ void storage_storageclose(map_session_data *sd)
 	}
 	
 	if( sd->state.storage_flag == 1 ){
+		sd->checkpoint.quick_storage = false;
 		sd->state.storage_flag = 0;
 		clif_storageclose( *sd );
 	}
@@ -1118,6 +1111,7 @@ void storage_guild_storage_quit(map_session_data* sd, int32 flag)
 void storage_premiumStorage_open(map_session_data *sd) {
 	nullpo_retv(sd);
 
+	sd->checkpoint.quick_storage = false;
 	sd->state.storage_flag = 3;
 	storage_sortitem(sd->premiumStorage.u.items_storage, ARRAYLENGTH(sd->premiumStorage.u.items_storage));
 	clif_storagelist(sd, sd->premiumStorage.u.items_storage, ARRAYLENGTH(sd->premiumStorage.u.items_storage), storage_getName(sd->premiumStorage.stor_id));
@@ -1149,14 +1143,9 @@ bool storage_premiumStorage_load(map_session_data *sd, uint8 num, uint8 mode) {
 		return 0;
 	}
 
-	if (sd->premiumStorage.stor_id != num)
-		return intif_storage_request(sd, TABLE_STORAGE, num, mode);
-	else {
-		sd->premiumStorage.state.put = (mode&STOR_MODE_PUT) ? 1 : 0;
-		sd->premiumStorage.state.get = (mode&STOR_MODE_GET) ? 1 : 0;
-		storage_premiumStorage_open(sd);
-	}
-	return 1;
+	if (!num || num >= cz_save::slots || mode > STOR_MODE_ALL || sd->checkpoint.busy()) return false;
+	// A cached A cannot bypass an outstanding read for B. Every intent supersedes the previous read.
+	return intif_storage_request(sd,TABLE_STORAGE,num,mode);
 }
 
 /**
@@ -1186,6 +1175,7 @@ void storage_premiumStorage_close(map_session_data *sd) {
 	}
 
 	if( sd->state.storage_flag == 3 ){
+		sd->checkpoint.quick_storage = false;
 		sd->state.storage_flag = 0;
 		clif_storageclose( *sd );
 	}

@@ -1,0 +1,480 @@
+// 普隆德拉委托板。短程巡猎归当前职业；每日交付次数归账号，进度和周纪念归本人。
+// 周一的公历日序，与服务器时区一致；元旦不拆周，也不按 86400 秒猜夏令时。
+function	script	F_CzWeekStart	{
+	.@y = gettime(DT_YEAR) - 1;
+	return .@y * 365 + .@y / 4 - .@y / 100 + .@y / 400 + gettime(DT_DAYOFYEAR) - (gettime(DT_DAYOFWEEK) + 6) % 7;
+}
+
+function	script	F_CzDayKind	{
+	.@today = getarg(0);
+	if (cz_day_hunt == .@today) return 1;
+	if (cz_day_life == .@today) return 2;
+	if (cz_day_instance == .@today) return 3;
+	return 0;
+}
+
+function	script	F_CzDayReset	{
+	cz_day_hunt = 0;
+	cz_day_life = 0;
+	cz_day_instance = 0;
+	cz_day_hits = 0;
+	return;
+}
+
+function	script	F_CzOrderStatus	{
+	.@day = gettime(DT_YYYYMMDD);
+	if (#cz_board_paid >= .@day) return "今天账号已交付，明天再来。";
+	.@kind = callfunc("F_CzDayKind", .@day);
+	if (!.@kind) return "未接取。任选狩猎、生活或副本。";
+	setarray .@task$[1], "狩猎", "生活", "副本";
+	setarray .@need[1], 12, 3, 1;
+	return .@task$[.@kind] + " " + cz_day_hits + "/" + .@need[.@kind] + (cz_day_hits >= .@need[.@kind] ? "，可回城交付。" : "");
+}
+
+function	script	F_CzTrailStatus	{
+	if (!cz_trail_job) return "未接取。";
+	.@changed = cz_trail_job != Class + 1;
+	.@bad = cz_trail_hits < 0 || cz_trail_hits > 12;
+	// 今日行程已单列进度，只补经验。这里不重算接单定额，也不替交付做决定。
+	if (!getarg(0, 0)) {
+		if (.@changed) .@text$ = "职业已改变，旧单不能交付。";
+		else if (.@bad) .@text$ = "进度异常，不能交付。";
+		else {
+			.@text$ = "本职 " + cz_trail_hits + "/12";
+			if (cz_trail_hits < 12) {
+				.@text$ += "，还差 " + (12 - cz_trail_hits) + " 只";
+				.@text$ += (Hp <= 0 ? "，请先复活。" : (cz_can_train() ? "。" : "，暂不计数。"));
+			} else .@text$ += (Hp <= 0 ? "，复活后再交付。" : "，数量达标。");
+		}
+	}
+	if (.@changed && !.@bad) .@text$ += "旧单剩余 " + (12 - cz_trail_hits) + " 只。";
+	if (cz_trail_base < 0 || cz_trail_exp < 0 || (!cz_trail_base && !cz_trail_exp))
+		return .@text$ + "接单定额异常，无法试算，请勿交付。";
+	.@text$ += "已锁经验：基础 " + cz_trail_base + "，职业 " + cz_trail_exp + "。";
+	if (.@changed || .@bad) return .@text$;
+	.@route = cz_exp_routes();
+	if (.@route < 0 || .@route > 7) return .@text$ + "等级上限未知，无法试算。";
+	.@base$ = (.@route & 1) ? "" + cz_trail_base : "0（满级）";
+	.@job$ = (.@route & 2) ? "" + cz_trail_exp : "0（满级）";
+	.@text$ += "按当前上限试算：基础 " + .@base$ + "，职业 " + .@job$ + "。";
+	if (cz_trail_hits < 12) .@text$ += "尚不能交付。";
+	else if (Hp > 0 && !((.@route & 1) && cz_trail_base) && !((.@route & 2) && cz_trail_exp))
+		.@text$ += "按此交付只结单，不发经验。";
+	return .@text$;
+}
+
+prontera,172,185,4	script	冒险委托板::cz_board	4_BOARD3,{
+	.@day = gettime(DT_YYYYMMDD);
+	.@week = callfunc("F_CzWeekStart");
+	.@kind = callfunc("F_CzDayKind", .@day);
+	mes "[冒险委托板]";
+	mes "^295E87每日^000000  " + callfunc("F_CzOrderStatus");
+	mes "^295E87巡猎^000000  " + callfunc("F_CzTrailStatus");
+	callsub S_Week, .@week, 1;
+	mes "在野外用 @czorders 查委托，@czseason 查足迹和印册。";
+	next;
+	.@op = select("每日三选一:短程巡猎:本周足迹:节庆印册:离开:今日行程");
+	if (.@day != gettime(DT_YYYYMMDD)) goto L_Refresh;
+	if (.@op == 6) {
+		.@class = Class;
+		.@trail = cz_trail_job;
+		.@paid = #cz_board_paid;
+		mes "[今日行程] " + jobname(Class) + "  基础 " + BaseLevel + " 级";
+		callsub S_Plan, 1;
+		next;
+		// 行程只选页面。重新核对后沿用下方原分流，接单、交付和盖章仍须本人确认。
+		.@daily$ = .@paid >= .@day ? "每日记录" : (.@kind ? "每日进度与交付" : "每日接单");
+		.@op = select(.@daily$ + ":短程巡猎:本周足迹与盖章:节庆印册:离开");
+		if (.@day != gettime(DT_YYYYMMDD) || .@week != callfunc("F_CzWeekStart") || Class != .@class ||
+			cz_trail_job != .@trail || #cz_board_paid != .@paid || .@kind != callfunc("F_CzDayKind", .@day)) goto L_Refresh;
+	}
+	if (.@op == 5) close;
+	if (.@op == 4) goto L_Season;
+	if (.@op == 3) goto L_Week;
+	if (.@op == 2) goto L_Trail;
+	mes "[每日三选一]";
+	mes "每账号每天交一单，进度由接单角色完成。服务器零点换日，换单不保留进度。";
+	mes "交付后恢复生命、魔力，记入本周足迹。节日期间可同时收集当季印记。";
+	if (#cz_board_paid >= .@day) {
+		mes "今天已经交付。原有签到和点数另算，不用补签。";
+		close;
+	}
+	setarray .@goal$[1], "有效狩猎 12 只普通练级怪，与自身相差不超过 15 级。均分队伍需有实际贡献。", "成功钓获、采药、采矿、料理或领取成熟作物共 3 次。整批收获计 1 次。", "通关波利村、莎拉的记忆、幽灵皇宫或古城中的任一处。请走完最终领奖或出口。";
+	setarray .@need[1], 12, 3, 1;
+	if (!.@kind) {
+		next;
+		.@pick = select("普通狩猎:生活手艺:副本通关:先不接");
+		if (.@pick > 3) close;
+		mes "[每日三选一]";
+		mes .@goal$[.@pick];
+		next;
+		if (select("接下这一单:取消") != 1) close;
+		if (.@day != gettime(DT_YYYYMMDD) || #cz_board_paid >= .@day || callfunc("F_CzDayKind", .@day)) goto L_Refresh;
+		callfunc "F_CzDayReset";
+		if (.@pick == 1) cz_day_hunt = .@day;
+		if (.@pick == 2) cz_day_life = .@day;
+		if (.@pick == 3) cz_day_instance = .@day;
+		mes callfunc("F_CzOrderStatus");
+		close;
+	}
+	// 只确认本次看到的单据，菜单停留期间进度也可能变化。
+	.@cid = getcharid(0);
+	.@aid = getcharid(3);
+	.@paid = #cz_board_paid;
+	.@hits = cz_day_hits;
+	if (.@cid <= 0 || .@aid <= 0 || .@kind < 1 || .@kind > 3 || .@kind != callfunc("F_CzDayKind", .@day)) goto L_Refresh;
+	if (.@hits < 0 || .@hits > .@need[.@kind]) goto L_Refresh;
+	mes .@goal$[.@kind];
+	mes callfunc("F_CzOrderStatus");
+	next;
+	.@choice = select("保留任务:放弃并清空本单进度:交付");
+	if (.@choice == 1) close;
+	if (.@choice != 2 && .@choice != 3) goto L_Refresh;
+	if (.@day != gettime(DT_YYYYMMDD) || #cz_board_paid >= .@day || .@kind != callfunc("F_CzDayKind", .@day)) goto L_Refresh;
+	if (getcharid(0) != .@cid || getcharid(3) != .@aid || Hp <= 0 || #cz_board_paid != .@paid || cz_day_hits != .@hits) goto L_Refresh;
+	if ((cz_day_hunt == .@day) + (cz_day_life == .@day) + (cz_day_instance == .@day) != 1) goto L_Refresh;
+	.@task$ = .@kind == 1 ? "狩猎" : (.@kind == 2 ? "生活" : "副本");
+	.@order$ = .@task$ + " " + .@hits + "/" + .@need[.@kind];
+	if (.@choice == 3) {
+		if (cz_day_hits < .@need[.@kind]) {
+			mes "还差 " + (.@need[.@kind] - cz_day_hits) + " 次。";
+			close;
+		}
+		.@saved_week = cz_board_week;
+		.@mask = cz_board_mask;
+		if (.@week != callfunc("F_CzWeekStart") || .@mask < 0 || .@mask > 7) goto L_Refresh;
+		.@recorded = .@saved_week == .@week && (.@mask & (1 << (.@kind - 1)));
+		mes "[每日交付] 已完成：" + .@order$ + "。";
+		mes "交付将恢复生命和魔力，使用本账号今天唯一的交付机会。";
+		mes "本周足迹：" + .@task$ + (.@recorded ? "已记录，不重复累计。" : "将记入。");
+		if (select("保留任务:确认交付本单") != 2) close;
+	} else {
+		mes "[放弃每日委托] " + .@order$;
+		mes "放弃将清空本单全部进度，无法恢复。";
+		if (select("保留任务:确认放弃本单") != 2) close;
+	}
+	if (.@day != gettime(DT_YYYYMMDD) || #cz_board_paid >= .@day || .@kind != callfunc("F_CzDayKind", .@day)) goto L_Refresh;
+	if (getcharid(0) != .@cid || getcharid(3) != .@aid || Hp <= 0 || #cz_board_paid != .@paid || cz_day_hits != .@hits) goto L_Refresh;
+	if ((cz_day_hunt == .@day) + (cz_day_life == .@day) + (cz_day_instance == .@day) != 1) goto L_Refresh;
+	if (.@choice == 2) {
+		callfunc "F_CzDayReset";
+		mes "已撤下，可重新选择。";
+		close;
+	}
+	if (.@choice != 3 || cz_day_hits != .@need[.@kind] || .@week != callfunc("F_CzWeekStart")) goto L_Refresh;
+	if (cz_board_week != .@saved_week || cz_board_mask != .@mask) goto L_Refresh;
+	#cz_board_paid = .@day;
+	callfunc "F_CzDayReset";
+	if (cz_board_week != .@week) {
+		cz_board_week = .@week;
+		cz_board_mask = 0;
+	}
+	cz_board_mask |= 1 << (.@kind - 1);
+	cz_board_count++;
+	percentheal 100,100;
+	mes "本单已交付，生命和魔力已恢复。本角色共交付 " + cz_board_count + " 单。";
+	for (.@i = 0; .@i < getarraysize(.festival$); .@i++) {
+		if (getd("$@cz_holiday_" + .index[.@i]) && !cz_season_stamp[.@i]) {
+			cz_season_stamp[.@i] = .@day;
+			mes "获得节庆印记：" + .festival$[.@i] + "。";
+		}
+	}
+	if ((cz_board_mask & 2) && (cz_board_mask & 5)) mes "本周足迹已齐，可以回来盖章了。";
+	close;
+
+L_Trail:
+	mes "[短程巡猎]";
+	mes "四转前可重复。狩猎 12 只等级差不超过 15 的普通练级怪。均分时须在同图有效参战，辅助也算。";
+	if (cz_trail_job) {
+		// 只在本次对话内比对所见的单据；等级上限在交付时另查。
+		.@class = Class;
+		.@trail_job = cz_trail_job;
+		.@trail_hits = cz_trail_hits;
+		.@trail_base = cz_trail_base;
+		.@trail_exp = cz_trail_exp;
+		mes callfunc("F_CzTrailStatus");
+		if (cz_trail_job == Class + 1) mes "交付须在转职前。经验不吃倍率，交付时复核等级上限，两项均为 0 时只结单。";
+		next;
+		.@choice = select("保留:撤下并清空本单进度:交付");
+		if (.@choice == 1) close;
+		if (.@choice != 2 && .@choice != 3) goto L_Refresh;
+		if (Class != .@class || cz_trail_job != .@trail_job || cz_trail_hits != .@trail_hits ||
+			cz_trail_base != .@trail_base || cz_trail_exp != .@trail_exp) goto L_Refresh;
+		if (.@choice == 3) {
+			if (cz_trail_job != Class + 1 || cz_trail_hits != 12 || Hp <= 0) goto L_Refresh;
+			if (cz_trail_base < 0 || cz_trail_exp < 0 || (!cz_trail_base && !cz_trail_exp)) goto L_Refresh;
+			.@route = cz_exp_routes();
+			if (.@route < 0 || .@route > 7) goto L_Refresh;
+			.@b = (.@route & 1) ? cz_trail_base : 0;
+			.@j = (.@route & 2) ? cz_trail_exp : 0;
+		}
+		cz_trail_job = 0;
+		cz_trail_hits = 0;
+		cz_trail_base = 0;
+		cz_trail_exp = 0;
+		if (.@choice == 2) {
+			mes "已撤下。";
+			close;
+		}
+		if (.@b > 0 || .@j > 0) getexp2 .@b, .@j;
+		mes "巡猎已交付。结算值：基础经验 " + .@b + "，职业经验 " + .@j + ((.@b || .@j) ? "。" : "。本次只结单，不发经验。");
+		close;
+	}
+	mes "接取时锁定本职定额，不吃倍率。满级经验线不发放，转职前请先交单。";
+	if (!cz_can_train()) {
+		mes "当前职业或等级不适用，可选每日委托。";
+		close;
+	}
+	.@class = Class;
+	.@route = cz_exp_routes();
+	// 每条取接单时下一级 2%（向下取整，最低 1），同时受等级平方的定额上限约束。
+	.@b = ((.@route & 1) && NextBaseExp > 0) ? min(max(1, NextBaseExp / 50), BaseLevel * BaseLevel * 5) : 0;
+	.@j = ((.@route & 2) && NextJobExp > 0) ? min(max(1, NextJobExp / 50), BaseLevel * BaseLevel * 5) : 0;
+	if (!.@b && !.@j) close;
+	mes "本单：基础 " + .@b + " / 职业 " + .@j + "。";
+	next;
+	if (select("接下巡猎:取消") != 1) close;
+	if (!cz_can_train() || Class != .@class || cz_trail_job) goto L_Refresh;
+	cz_trail_base = .@b;
+	cz_trail_exp = .@j;
+	cz_trail_hits = 0;
+	cz_trail_job = Class + 1;
+	mes "已接下。可在转职大师页查看练级建议。";
+	close;
+
+L_Week:
+	mes "[本周足迹]";
+	mes "周一零点重置。用同一角色交付一次生活，再任选一次狩猎或副本，顺序不限。";
+	mes "已收集 " + cz_board_weeks + " 枚周章。四转后按升到下一级所需的基础、职业经验各取 2%，向下取整，满级线不计。";
+	.@ready = callsub(S_Week, .@week, 1);
+	if (!.@ready) close;
+	.@cid = getcharid(0);
+	.@class = Class;
+	.@blv = BaseLevel;
+	.@jlv = JobLevel;
+	.@mask = cz_board_mask;
+	.@seen_route = cz_exp_routes();
+	if (.@cid <= 0 || .@mask < 0 || .@mask > 7 || .@seen_route < 0 || .@seen_route > 7) goto L_Refresh;
+	.@seen_b = ((.@seen_route & 5) == 5) ? NextBaseExp / 50 : 0;
+	.@seen_j = ((.@seen_route & 6) == 6) ? NextJobExp / 50 : 0;
+	mes jobname(.@class) + "  基础 " + .@blv + " 级 / 职业 " + .@jlv + " 级";
+	if (!(.@seen_route & 4)) mes "未四转，预计基础经验 0，职业经验 0。";
+	else {
+		mes "预计基础经验 +" + .@seen_b + (!(.@seen_route & 1) ? "（已满级）" : (.@seen_b ? "" : "（向下取整为 0）"));
+		mes "预计职业经验 +" + .@seen_j + (!(.@seen_route & 2) ? "（已满级）" : (.@seen_j ? "" : "（向下取整为 0）"));
+	}
+	if (!.@seen_b && !.@seen_j) mes "本次只盖章，不发经验。";
+	next;
+	if (select("盖章:稍后") != 1) close;
+	if (.@week != callfunc("F_CzWeekStart") || cz_board_week != .@week || cz_board_seal >= .@week || Hp <= 0) goto L_Refresh;
+	if (getcharid(0) != .@cid || Class != .@class || BaseLevel != .@blv || JobLevel != .@jlv) goto L_Refresh;
+	if (cz_board_mask != .@mask || !(cz_board_mask & 2) || !(cz_board_mask & 5)) goto L_Refresh;
+	.@route = cz_exp_routes();
+	if (.@route < 0 || .@route > 7 || .@route != .@seen_route) goto L_Refresh;
+	.@b = ((.@route & 5) == 5) ? NextBaseExp / 50 : 0;
+	.@j = ((.@route & 6) == 6) ? NextJobExp / 50 : 0;
+	if (.@b != .@seen_b || .@j != .@seen_j) goto L_Refresh;
+	cz_board_seal = .@week;
+	cz_board_weeks++;
+	if (.@b > 0 || .@j > 0) getexp2 .@b, .@j;
+	mes "本周盖章完成！基础经验 +" + .@b + "，职业经验 +" + .@j + "。";
+	close;
+
+L_Season:
+	mes "[节庆印册]";
+	mes "活动期内由本角色交付每日委托，记录首次日期。节期重叠时，一单可得多枚印记。";
+	mes "每账号每天只能交付一单，换角色也不能再领。";
+	mes "打开任一页后，可用节庆日历免费查日期。";
+	next;
+	.@view = select("只看仍缺:只看当季:查看全部:离开");
+	if (.@view == 4) close;
+	if (.@day != gettime(DT_YYYYMMDD)) goto L_Refresh;
+	mes "[节庆印册]";
+	callsub S_Season, .@view;
+	if (select("离开:节庆日历（免费）") != 2) close;
+
+L_Calendar:
+	clear;
+	.@year = gettime(DT_YEAR);
+	mes "[节庆日历] 服务器公历 " + .@year + " 年，请选月份。";
+	.@month = select("取消:1月:2月:3月:4月:5月:6月:7月:8月:9月:10月:11月:12月") - 1;
+	if (.@month < 1 || .@month > 12) close;
+	.@days = 31;
+	if (.@month == 2)
+		.@days = 28 + (.@year % 400 == 0 || (.@year % 4 == 0 && .@year % 100 != 0));
+	else if (.@month == 4 || .@month == 6 || .@month == 9 || .@month == 11)
+		.@days = 30;
+	.@menu$ = "取消:换月份";
+	for (.@i = 1; .@i <= .@days; .@i++) .@menu$ += ":" + .@i + "日";
+	clear;
+	mes "[节庆日历] " + .@year + " 年 " + .@month + " 月，请选日期。";
+	.@dom = select(.@menu$) - 2;
+	if (.@dom == 0) goto L_Calendar;
+	if (.@dom < 1 || .@dom > .@days) close;
+	if (.@year != gettime(DT_YEAR)) goto L_Refresh;
+
+	clear;
+	mes "[节庆日历] " + .@year + " 年 " + .@month + " 月 " + .@dom + " 日";
+	mes "固定节期仅供参考，实际开放以服务器当日为准。";
+	.@md = .@month * 100 + .@dom;
+	.@count = 0;
+	.@missing = 0;
+	for (.@i = 0; .@i < getarraysize(.festival$); .@i++) {
+		// 直接读印册的 M.DD-M.DD，含首尾；跨年取年末和年初两段。
+		explode .@range$, replacestr(.date$[.@i], ".", ""), "-";
+		.@from = atoi(.@range$[0]);
+		.@to = atoi(.@range$[1]);
+		if (.@from <= .@to)
+			.@match = (.@md >= .@from && .@md <= .@to);
+		else
+			.@match = (.@md >= .@from || .@md <= .@to);
+		if (!.@match) continue;
+		.@count++;
+		.@stamp = cz_season_stamp[.@i];
+		if (!.@stamp) .@missing++;
+		mes .festival$[.@i] + "  " + .date$[.@i] + (.@stamp ? "  已收集" : "  仍缺印记");
+	}
+	if (!.@count) mes "这天没有固定节庆。";
+	else mes (.@count > 1 ? "节期重叠，共 " : "共 ") + .@count + " 场，本角色仍缺 " + .@missing + " 枚印记。";
+	if (select("换日期:离开") == 1) goto L_Calendar;
+	close;
+L_Refresh:
+	mes "条件或进度有变，请重新查看委托板。";
+	close;
+OnInit:
+	setarray .festival$[0], "新春", "情人节", "白色情人节", "复活节", "儿童周", "端午", "万圣节", "圣诞节";
+	setarray .index[0], 0, 1, 3, 4, 5, 6, 7, 10;
+	setarray .date$[0], "1.20-2.20", "2.07-2.21", "3.07-3.21", "3.25-4.25", "5.28-6.07", "6.01-6.30", "10.20-11.07", "12.10-1.05";
+	bindatcmd "czorders", strnpcinfo(3) + "::OnCheck", 0, 100;
+	bindatcmd "czseason", strnpcinfo(3) + "::OnSeason", 0, 100;
+	end;
+OnCheck:
+	if (charat(.@atcmd_command$, 0) != "@") end;
+	if (.@atcmd_numparameters) {
+		dispbottom "只查本人，请直接输入 @czorders。";
+		end;
+	}
+	dispbottom "[每日] " + callfunc("F_CzOrderStatus");
+	dispbottom "[巡猎] " + callfunc("F_CzTrailStatus") + "  委托板：普隆德拉 172,185";
+	callsub S_Plan, 0;
+	end;
+OnSeason:
+	if (charat(.@atcmd_command$, 0) != "@") end;
+	if (.@atcmd_numparameters) {
+		dispbottom "只查本人，请直接输入 @czseason。";
+		end;
+	}
+	callsub S_Week, callfunc("F_CzWeekStart"), 0;
+	callsub S_Season, 0;
+	end;
+
+// 同一份本人快照：板上列各项，野外只补一句建议。未接单的建议不代选路线。
+S_Plan:
+	.@full = getarg(0);
+	.@day = gettime(DT_YYYYMMDD);
+	.@week = callfunc("F_CzWeekStart");
+	.@mask = (cz_board_week == .@week) ? cz_board_mask : 0;
+	.@paid = #cz_board_paid >= .@day;
+	.@kind = callfunc("F_CzDayKind", .@day);
+	.@earn$ = callsub(S_Season, -1);
+	.@hunt$ = max(1, BaseLevel - 15) + "-" + (BaseLevel + 15) + " 级普通练级怪，均分须有效参战。";
+	.@left = (.@kind == 1 ? 12 : (.@kind == 2 ? 3 : 1)) - cz_day_hits;
+	if (.@paid) .@daily$ = "本账号今天已交付，今天不能再交或补印。";
+	else if (.@kind && .@left <= 0) .@daily$ = "每日" + (.@kind == 1 ? "狩猎" : (.@kind == 2 ? "生活" : "副本")) + "已达标，回板确认交付。";
+	else if (.@kind == 1) .@daily$ = "狩猎还差 " + .@left + " 只，找 " + .@hunt$;
+	else if (.@kind == 2) .@daily$ = "生活还差 " + .@left + " 次，可钓鱼、采药、采矿、料理或收获成熟作物。";
+	else if (.@kind == 3) .@daily$ = "副本还差 " + .@left + " 次，用 @czinstance 查门槛，通关后走完领奖或出口。";
+	else if (cz_board_seal < .@week && !(.@mask & 2)) .@daily$ = "未接单，建议先接生活，补本周足迹。";
+	else if (cz_board_seal < .@week && !(.@mask & 5)) .@daily$ = "未接单，建议接狩猎补足迹；副本可先用 @czinstance 查门槛。";
+	else .@daily$ = "未接单，可在每日三选一自选。";
+
+	.@train = cz_can_train();
+	if (!cz_trail_job) {
+		.@route = cz_exp_routes();
+		.@offer = .@train && (((.@route & 1) && NextBaseExp > 0) || ((.@route & 2) && NextJobExp > 0));
+	}
+	.@where$ = Hp <= 0 ? "请先复活。" : (.@train ? "找 " + .@hunt$ : "当前职业或等级不适训，暂不计数。");
+	if (cz_trail_job && cz_trail_job != Class + 1) .@trail$ = "已换职，旧单不能交付，请到短程巡猎撤下。";
+	else if (cz_trail_job && cz_trail_hits == 12 && Hp <= 0) .@trail$ = "巡猎已满，复活后再交付。";
+	else if (cz_trail_job && cz_trail_hits == 12) .@trail$ = "巡猎已满，定额无误请在转职前确认交付。";
+	else if (cz_trail_job && (cz_trail_hits < 0 || cz_trail_hits > 12)) .@trail$ = "进度异常，请到短程巡猎核对。";
+	else if (cz_trail_job) .@trail$ = "巡猎还差 " + (12 - cz_trail_hits) + " 只，" + .@where$;
+	else if (.@offer) .@trail$ = "未接巡猎，可到短程巡猎查看本职定额再决定。";
+	else .@trail$ = "当前职业或等级不适用，暂不能接巡猎。";
+
+	.@ready = callsub(S_Week, .@week, .@full ? 1 : -1);
+	if (.@full) {
+		mes "^295E87每日^000000  " + .@daily$;
+		mes "^295E87巡猎^000000  " + .@trail$;
+		if (cz_trail_job) mes callfunc("F_CzTrailStatus", 1);
+		if (.@earn$ == "") mes "当季暂无待补印记。";
+		else mes (.@paid ? "当季仍缺：" : "活动期内本人交付每日可补：") + .@earn$ + "。";
+		return;
+	}
+	if (Hp <= 0) .@tip$ = "先复活，再回委托板核对进度。";
+	else if (.@ready) .@tip$ = "本周足迹已齐，回委托板确认盖章。";
+	else if (cz_trail_job && cz_trail_job != Class + 1) .@tip$ = "可到短程巡猎撤下旧单，撤下会清空进度。";
+	else if (cz_trail_job && cz_trail_hits >= 12) .@tip$ = .@trail$;
+	else if (!.@paid) .@tip$ = .@daily$ + (.@earn$ == "" ? "" : " 活动期内交每日可补：" + .@earn$ + "。");
+	else if (cz_trail_job && cz_trail_hits >= 0) .@tip$ = .@where$;
+	else if (cz_trail_job || .@offer) .@tip$ = .@trail$;
+	else .@tip$ = "明天再接每日，用 @czseason 查足迹和印册。";
+	dispbottom "[建议] " + .@tip$;
+	return;
+
+// 只读。过周的足迹按空白显示，不在查询时重置。-1 只返回是否可进入原盖章确认。
+S_Week:
+	.@week = getarg(0);
+	.@mask = (cz_board_week == .@week) ? cz_board_mask : 0;
+	.@text$ = "本周已交：" + ((.@mask & 1) ? "狩猎 " : "") + ((.@mask & 2) ? "生活 " : "") + ((.@mask & 4) ? "副本 " : "") + (!.@mask ? "暂无 " : "");
+	if (cz_board_seal >= .@week) .@text$ += "本周已盖章。";
+	else if (!.@mask) .@text$ += "还缺生活和一项战斗（狩猎或副本）。";
+	else if (!(.@mask & 2)) .@text$ += "还缺生活。";
+	else if (!(.@mask & 5)) .@text$ += "还缺狩猎或副本，任选一项。";
+	else if (Hp <= 0) .@text$ += "已集齐，复活后可盖章。";
+	else {
+		.@text$ += "已集齐，可到委托板盖章。";
+		.@ready = 1;
+	}
+	if (getarg(1) == -1) return .@ready;
+	if (getarg(1)) mes .@text$;
+	else dispbottom .@text$;
+	return .@ready;
+
+// -1 只取当季未集齐的名称，0 为命令摘要，1/2/3 为印册筛选。
+S_Season:
+	.@view = getarg(0);
+	.@total = getarraysize(.festival$);
+	for (.@i = 0; .@i < .@total; .@i++) {
+		.@on = getd("$@cz_holiday_" + .index[.@i]);
+		.@stamp = cz_season_stamp[.@i];
+		if (.@on) .@active$ += (.@active$ == "" ? "" : "、") + .festival$[.@i];
+		if (.@stamp) .@owned++;
+		else {
+			.@missing$ += (.@missing$ == "" ? "" : "、") + .festival$[.@i];
+			if (.@on) .@earn$ += (.@earn$ == "" ? "" : "、") + .festival$[.@i];
+		}
+		if (.@view <= 0) continue;
+		if (.@view == 1 && .@stamp) continue;
+		if (.@view == 2 && !.@on) continue;
+		.@row$[.@shown] = .festival$[.@i] + "  " + .date$[.@i] + (.@on ? " ^267540当季^000000" : "") + (.@stamp ? "  首次 " + .@stamp : "  未收集");
+		.@shown++;
+	}
+	if (.@view == -1) return .@earn$;
+	.@summary$ = "本角色印记 " + .@owned + "/" + .@total + "，当季：" + (.@active$ == "" ? "暂无" : .@active$) + "。";
+	if (#cz_board_paid >= gettime(DT_YYYYMMDD)) .@today$ = "本账号今天已交付，不能再领印记。";
+	else if (.@active$ == "") .@today$ = "今天没有节庆，交付不会获得印记。";
+	else if (.@earn$ == "") .@today$ = "当季印记已集齐，交付不会重复获得。";
+	else .@today$ = "本角色今天交付每日委托可得：" + .@earn$ + "。";
+	if (!.@view) {
+		dispbottom .@summary$;
+		dispbottom "仍缺：" + (.@missing$ == "" ? "无" : .@missing$) + "。";
+		dispbottom .@today$ + "  委托板：普隆德拉 172,185";
+		return;
+	}
+	mes .@summary$;
+	mes .@today$;
+	if (!.@shown) mes .@view == 1 ? "印记已全部集齐。" : "当前没有节庆活动。";
+	for (.@i = 0; .@i < .@shown; .@i++) mes .@row$[.@i];
+	return;
+}

@@ -50,6 +50,8 @@
 #include "pc.hpp"
 #include "pet.hpp"
 #include "quest.hpp"
+#include "script.hpp"
+#include "skill.hpp"
 #include "storage.hpp"
 #include "trade.hpp"
 
@@ -238,10 +240,14 @@ void map_destroyblock( block_list* bl ){
 			// Dummy type, has no destructor
 			break;
 
-		case BL_PC:
-			// Do not call the destructor here, it will be done in chrif_auth_delete
-			//reinterpret_cast<map_session_data*>( bl )->~map_session_data();
+		case BL_PC: {
+			// The auth node (or a cancelled login) has relinquished ownership.
+			auto* sd = static_cast<map_session_data*>(bl);
+			if (sd->regs.vars) sd->regs.vars->destroy(sd->regs.vars, script_reg_destroy);
+			if (sd->regs.arrays) sd->regs.arrays->destroy(sd->regs.arrays, script_free_array_db);
+			sd->~map_session_data();
 			break;
+		}
 
 		case BL_MOB:
 			reinterpret_cast<mob_data*>( bl )->~mob_data();
@@ -2215,27 +2221,155 @@ void map_deliddb(block_list *bl)
 	idb_remove(id_db,bl->id);
 }
 
+// Free individual entries without pc_bonus_script_clear's status recalculation.
+void pc_bonus_script_free_entry(map_session_data* sd, s_bonus_script_entry* entry);
+
+// pc_reg_received publishes the player before the three initial reads complete.
+// No unit_free/quit hooks here: they can save or delete companions, move loot,
+// run scripts and turn an incomplete inventory into an authoritative snapshot.
+static void map_cancel_login(map_session_data* sd) {
+	FreeBlockLock lock;
+	sd->state.active = 0;
+	chrif_detach(*sd);
+	chrif_char_offline(sd);
+
+	if (sd->expiration_tid != INVALID_TIMER) delete_timer(sd->expiration_tid, pc_expiration_timer);
+	if (sd->autotrade_tid != INVALID_TIMER) delete_timer(sd->autotrade_tid, pc_autotrade_timer);
+	if (sd->pvp_timer != INVALID_TIMER) delete_timer(sd->pvp_timer, pc_calc_pvprank_timer);
+#ifdef SECURE_NPCTIMEOUT
+	if (sd->npc_idle_timer != INVALID_TIMER) delete_timer(sd->npc_idle_timer, npc_secure_timeout_timer);
+#endif
+	if (sd->npc_timer_id != INVALID_TIMER && map_id2sd(sd->id) == sd) {
+		const auto* timer = get_timer(sd->npc_timer_id);
+		if (auto* nd = timer ? map_id2nd(timer->id) : nullptr) {
+			const auto rid = nd->u.scr.rid;
+			nd->u.scr.rid = sd->id;
+			npc_timerevent_stop(nd); // No OnTimerQuit callback.
+			nd->u.scr.rid = rid == sd->id ? 0 : rid;
+		}
+	}
+	pc_cleareventtimer(sd);
+	pc_inventory_rental_clear(sd);
+	if (sd->bg_queue_id) bg_queue_leave(sd, false);
+	else pc_delete_bg_queue_timer(sd); // This timer retains a raw sd pointer.
+	skill_blockpc_clear(*sd);
+	while (sd->st && sd->st->rid == sd->id && map_id2sd(sd->id) == sd) {
+		auto* st = sd->st;
+		script_detach_rid(st); // Restore the previous script without dequeuing events.
+		if (st->state == RUN) st->state = END;
+		else script_free_state(st);
+	}
+	for (auto* node = sd->bonus_script.head; node; node = node->next)
+		if (node->data) pc_bonus_script_free_entry(nullptr, static_cast<s_bonus_script_entry*>(node->data));
+	linkdb_final(&sd->bonus_script.head);
+	for (int32 i = 0; i < sd->sc_display_count; ++i) ers_free(pc_sc_display_ers, sd->sc_display[i]);
+	if (sd->sc_display) aFree(sd->sc_display);
+	if (sd->quest_log) aFree(sd->quest_log);
+	if (sd->achievement_data.achievements) achievement_free(sd);
+
+	// Only detach this login's pointers; membership itself is unchanged.
+	channel_pcquit(sd, 0xF);
+	if (sd->clan) clan_member_left(*sd);
+	if (auto* party = party_search(sd->status.party_id)) {
+		for (auto& member : party->data)
+			if (member.sd == sd) member = {};
+	}
+	if (sd->guild) {
+		for (auto& member : sd->guild->guild.member)
+			if (member.sd == sd) member.sd = nullptr;
+	}
+
+	auto cancel_timer = [](int32 tid, int32 id) {
+		const auto* timer = tid == INVALID_TIMER ? nullptr : get_timer(tid);
+		if (timer && timer->func && timer->id == id) delete_timer(tid, timer->func);
+	};
+	auto cancel_unit_timers = [&](const auto& unit) {
+		cancel_timer(unit.ud.walktimer, unit.id);
+		cancel_timer(unit.ud.attacktimer, unit.id);
+		cancel_timer(unit.ud.skilltimer, unit.id);
+		cancel_timer(unit.ud.steptimer, unit.id);
+	};
+	auto discard = [&](auto*& companion) {
+		cancel_unit_timers(*companion);
+		cancel_timer(companion->masterteleport_timer, companion->id);
+		companion->master = nullptr;
+		map_delblock(companion);
+		if (map_id2bl(companion->id) == companion) map_deliddb(companion);
+		map_freeblock(companion);
+		companion = nullptr;
+	};
+	if (sd->pd) {
+		pet_hungry_timer_delete(sd->pd);
+		if (sd->pd->loot) sd->pd->loot->count = 0; // Free the buffer without returning or dropping items.
+		pet_clear_support_bonuses(sd);
+		discard(sd->pd);
+	}
+	if (sd->hd) {
+		hom_hungry_timer_delete(sd->hd);
+		skill_blockhomun_clear(*sd->hd);
+		discard(sd->hd);
+	}
+	if (sd->md) {
+		mercenary_contract_stop(sd->md);
+		skill_blockmerc_clear(*sd->md);
+		discard(sd->md);
+	}
+	if (sd->ed) {
+		elemental_summon_stop(sd->ed);
+		discard(sd->ed);
+	}
+
+	cancel_unit_timers(*sd);
+	cancel_timer(sd->sc.lastEffectTimer, sd->id);
+	cancel_timer(sd->skill_keep_using.tid, sd->id);
+	cancel_timer(sd->invincible_timer, sd->id);
+	cancel_timer(sd->followtimer, sd->id);
+	cancel_timer(sd->respawn_tid, sd->id);
+	auto* mapdata = map_getmapdata(sd->m);
+	if (mapdata && mapdata->instance_id > 0) instance_delusers(mapdata->instance_id);
+	if (sd->prev && mapdata) {
+		if (mapdata->users > 0) --mapdata->users;
+		if (!pc_isinvisible(sd) && mapdata->users_pvp > 0) --mapdata->users_pvp;
+		map_delblock(sd);
+	}
+	// A replacement login must not lose any of its indexes to a late close.
+	if (idb_get(pc_db,sd->id) == sd) idb_remove(pc_db,sd->id);
+	if (uidb_get(charid_db,sd->status.char_id) == sd) uidb_remove(charid_db,sd->status.char_id);
+	if (idb_get(regen_db,sd->id) == sd) idb_remove(regen_db,sd->id);
+	if (idb_get(id_db,sd->id) == sd) idb_remove(id_db,sd->id);
+	map_freeblock(sd);
+}
+
 /*==========================================
  * Standard call when a player connection is closed.
  *------------------------------------------*/
 int32 map_quit(map_session_data *sd) {
 	int32 i;
 
+	if(!sd->state.active) { //Removing a player that is not active.
+		struct auth_node *node = chrif_search(sd->status.account_id);
+		if (node && node->sd == sd && node->char_id == sd->status.char_id) {
+			if (node->state == ST_LOGIN) {
+				chrif_auth_delete(node->account_id,node->char_id,ST_LOGIN);
+			} else {
+				// The auth node, not the client socket, owns the pending final save.
+				chrif_detach(*sd);
+				if (sd->checkpoint.final_operation) cz_map::redirect(*sd);
+			}
+		}
+		return 0;
+	}
+
+	if (!sd->checkpoint.initialised()) {
+		map_cancel_login(sd);
+		return 0;
+	}
+
 	if (sd->state.keepshop == false) { // Close vending/buyingstore
 		if (sd->state.vending)
 			vending_closevending(sd);
 		else if (sd->state.buyingstore)
 			buyingstore_close(sd);
-	}
-
-	if(!sd->state.active) { //Removing a player that is not active.
-		struct auth_node *node = chrif_search(sd->status.account_id);
-		if (node && node->char_id == sd->status.char_id &&
-			node->state != ST_LOGOUT)
-			//Except when logging out, clear the auth-connect data immediately.
-			chrif_auth_delete(node->account_id, node->char_id, node->state);
-		//Non-active players should not have loaded any data yet (or it was cleared already) so no additional cleanups are needed.
-		return 0;
 	}
 
 	if (sd->expiration_tid != INVALID_TIMER)
@@ -5046,6 +5180,10 @@ void MapServer::finalize(){
 		map_quit(sd);
 	mapit_free(iter);
 
+	// Receipts can advance an outstanding ordinary save or bank intent into the
+	// frozen final save. Keep map, script and character resources alive until then.
+	const bool drained = chrif_drain_saves();
+
 	for (int32 i = 0; i < map_num; i++) {
 		map_free_questinfo(map_getmapdata(i));
 	}
@@ -5066,8 +5204,6 @@ void MapServer::finalize(){
 	ShowStatus("Cleaned up %d maps." CL_CLL "\n", map_num);
 
 	id_db->foreach(id_db,cleanup_db_sub);
-	chrif_char_reset_offline();
-	chrif_flush_fifo();
 
 	do_final_atcommand();
 	do_final_battle();
@@ -5135,7 +5271,8 @@ void MapServer::finalize(){
 
 	map_sql_close();
 
-	ShowStatus("Finished.\n");
+	if (drained) ShowStatus("Finished.\n");
+	else ShowError("Map shutdown completed with unconfirmed character operations.\n");
 }
 
 static int32 map_abort_sub(map_session_data* sd, va_list ap)

@@ -16,7 +16,6 @@ int32 chmapif_parse_getmapname(int32 fd, int32 id);
 int32 chmapif_parse_askscdata(int32 fd);
 int32 chmapif_parse_getusercount(int32 fd, int32 id);
 int32 chmapif_parse_regmapuser(int32 fd, int32 id);
-int32 chmapif_parse_reqsavechar(int32 fd, int32 id);
 int32 chmapif_parse_authok(int32 fd);
 int32 chmapif_parse_req_saveskillcooldown(int32 fd);
 int32 chmapif_parse_req_skillcooldown(int32 fd);
@@ -44,7 +43,7 @@ int32 chmapif_bonus_script_get(int32 fd);
 int32 chmapif_bonus_script_save(int32 fd);
 
 void chmapif_connectack(int32 fd, uint8 errCode);
-void chmapif_charselres(int32 fd, uint32 aid, uint8 res);
+void chmapif_charselres(int32 fd, uint32 aid, uint8 res, uint64 epoch, uint64 operation);
 void chmapif_changemapserv_ack(int32 fd, bool nok);
 
 int32 chmapif_parse(int32 fd);

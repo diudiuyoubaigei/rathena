@@ -3,7 +3,7 @@
 //===== By: ==================================================
 //= AnnieRuru
 //===== Current Version: =====================================
-//= 1.1
+//= 1.2
 //===== Compatible With: =====================================
 //= rAthena Project
 //===== Description: =========================================
@@ -12,101 +12,277 @@
 //===== Additional Comments: =================================
 //= 1.0 First version, edited. [Euphy]
 //= 1.1 Use up to date battleground script commands [AnnieRuru]
+//= 1.2 红蓝队手动候场、按本场名单核对退场与结算。
 //============================================================
 
 -	script	bg_pvp#control	-1,{
 OnInit:
-	.minplayer2start = 2;      // minimum players to start (ex. if 3vs3, set to 3)
-	.eventlasting    = 20*60;  // event duration before auto-reset (20 minutes * seconds)
-	setarray .rewarditem[0],   // rewards for the winning team: <item>,<amount>,...
-		501, 10;
-	end;
-OnStart:
-	if ( getwaitingroomstate( 0, .rednpcname$ ) < .minplayer2start || getwaitingroomstate( 0, .bluenpcname$ ) < .minplayer2start )
-		end;
+	.minplayer2start = 2;
+	.eventlasting = 20*60;
+	setarray .rewarditem[0], 501, 10;
+	.rednpcname$ = "Red Team#bg_pvp";
+	.bluenpcname$ = "Blue Team#bg_pvp";
+	bindatcmd "czbgexit", strnpcinfo(3) + "::OnExit", 0, 100;
+	goto L_Open;
 
-	// create Battleground and teams
-	.red = waitingroom2bg( "guild_vs3", 13,50, strnpcinfo(0)+"::OnRedQuit", strnpcinfo(0)+"::OnRedDead", .rednpcname$ );
-	.blue = waitingroom2bg( "guild_vs3", 86,50, strnpcinfo(0)+"::OnBlueQuit", strnpcinfo(0)+"::OnBlueDead", .bluenpcname$ );
+// 0 候场，1 建队，2 比赛，3 结算。只有两个原生等待室各满两人才锁场。
+OnStart:
+	if (.phase || getwaitingroomstate(0, .rednpcname$) != .minplayer2start ||
+	    getwaitingroomstate(0, .bluenpcname$) != .minplayer2start) end;
+	.phase = 1;
+	.round++;
+	if (!getbattleflag("feature.bgqueue") || getmapusers("guild_vs3") < 0) goto L_Abort;
+	if (!getmapflag("guild_vs3", MF_BATTLEGROUND) || !checkcell("guild_vs3",13,50,CELL_CHKPASS) ||
+	    !checkcell("guild_vs3",86,50,CELL_CHKPASS)) goto L_Abort;
+	if (!callsub(S_Roster, .rednpcname$, 0)) goto L_Abort;
+	if (!callsub(S_Roster, .bluenpcname$, .minplayer2start)) goto L_Abort;
+
+	// waitingroom2bg 可能只加入部分成员；bg_warp 没有成功返回值。
+	.red = waitingroom2bg("guild_vs3", 13,50, "bg_pvp#control::OnRedQuit", "bg_pvp#control::OnRedDead", .rednpcname$);
+	.blue = waitingroom2bg("guild_vs3", 86,50, "bg_pvp#control::OnBlueQuit", "bg_pvp#control::OnBlueDead", .bluenpcname$);
+	if (.red <= 0 || .blue <= 0 || .red == .blue) goto L_Abort;
+	if (bg_get_data(.red, 0) != .minplayer2start || bg_get_data(.blue, 0) != .minplayer2start) goto L_Abort;
 	delwaitingroom .rednpcname$;
 	delwaitingroom .bluenpcname$;
 	bg_warp .red, "guild_vs3", 13,50;
 	bg_warp .blue, "guild_vs3", 86,50;
+	if (bg_getareausers(.red, "guild_vs3", 13,50,13,50) != .minplayer2start ||
+	    bg_getareausers(.blue, "guild_vs3", 86,50,86,50) != .minplayer2start) goto L_Abort;
+	for (.@i = 0; .@i < 4; .@i++) {
+		if (!callsub(S_Here, .@i)) goto L_Abort;
+		if (isdead(.aid[.@i])) goto L_Abort;
+	}
 	.red_score = .blue_score = .minplayer2start;
 	bg_updatescore "guild_vs3", .red_score, .blue_score;
-
-	// match duration
-	sleep .eventlasting * 1000;
-
-	// end match, destroy Battleground, reset NPCs
-	if ( .red_score > .blue_score ) {
-		mapannounce "guild_vs3", "- Red Team is victorious! -", bc_map;
-		callsub L_Reward, .red;
-	}
-	else if ( .blue_score > .red_score ) {
-		mapannounce "guild_vs3", "- Blue Team is victorious! -", bc_map;
-		callsub L_Reward, .blue;
-	}
-	else
-		mapannounce "guild_vs3", "- The match has ended in a draw! -", bc_map;
-	bg_warp .red, "prontera",152,178;
-	bg_warp .blue, "prontera",154,178;
-	bg_destroy .red;
-	bg_destroy .blue;
-	donpcevent .rednpcname$ +"::OnStart";
-	donpcevent .bluenpcname$ +"::OnStart";
+	.until = gettimetick(0) + .eventlasting * 1000;
+	.phase = 2;
+	// 出局回城会清掉 @cz_bg_round，战报另记正式开赛时的角色会话。
+	for (.@i = 0; .@i < 4; .@i++) set @cz_bg_report_round, .round, .cid[.@i];
+	mapannounce "guild_vs3", "红蓝对战开始！限时 20 分钟，阵亡出局。本人退赛请输入 @czbgexit。", bc_map;
+	initnpctimer;
 	end;
 
-L_Reward:
-	bg_get_data getarg(0), 1;
-	for ( .@i = 0; .@i < $@arenamemberscount; ++.@i )
-		getitem .rewarditem[0], .rewarditem[1], $@arenamembers[.@i];
+// 两个等待室分别快照，不依赖下一次战场命令会改写的全局临时数组。
+S_Roster:
+	getwaitingroomusers getarg(0);
+	if (.@waitingroom_usercount != .minplayer2start) return 0;
+	for (.@j = 0; .@j < .minplayer2start; .@j++) {
+		.@i = getarg(1) + .@j;
+		.@a = .@waitingroom_users[.@j];
+		.@c = convertpcinfo(.@a, CPC_CHAR);
+		if (.@a <= 0 || .@c <= 0 || !isloggedin(.@a, .@c) || inarray(.aid, .@a) >= 0) return 0;
+		if (isdead(.@a) || strcharinfo(3, .@c) != "prontera" || getcharid(4, strcharinfo(0, .@c))) return 0;
+		.aid[.@i] = .@a;
+		.cid[.@i] = .@c;
+		set @cz_bg_round, .round, .@c;
+	}
+	return 1;
+
+S_Here:
+	.@i = getarg(0);
+	.@c = .cid[.@i];
+	.@team = .@i < .minplayer2start ? .red : .blue;
+	if (.@team <= 0 || !.@c || !isloggedin(.aid[.@i], .@c)) return 0;
+	return getvar(@cz_bg_round, .@c) == .round && strcharinfo(3, .@c) == "guild_vs3" &&
+		getcharid(4, strcharinfo(0, .@c)) == .@team;
+
+// 回调可能排队。只标记当前确实阵亡或退出的人，不在回调中扣分或唤醒另一场。
+OnRedQuit:
+OnBlueQuit:
+	if (.phase != 2 || !playerattached()) end;
+	// 原生掉线先清 bg_id 再回调；普通换图不回调，由时钟核对。
+	if (getcharid(4) || @cz_bg_round != .round) end;
+	.@i = inarray(.cid, getcharid(0));
+	if (.@i < 0) end;
+	if (.aid[.@i] == getcharid(3)) .out[.@i] = 1;
+	end;
+
+OnRedDead:
+	.@team = .red;
+	goto L_Dead;
+OnBlueDead:
+	.@team = .blue;
+L_Dead:
+	if (.phase != 2 || !playerattached()) end;
+	if (!isdead() || getcharid(4) != .@team) end;
+	goto L_Out;
+
+OnExit:
+	// 排队后丢失命令上下文、代人调用或带目标的请求均不执行。
+	if (.@atcmd_command$ != "@czbgexit" || .@atcmd_numparameters) end;
+	if (.phase != 2 || @cz_bg_round != .round) {
+		dispbottom "你不在本场比赛中。候场时请在聊天室里选择离开。";
+		end;
+	}
+	.@voluntary = 1;
+L_Out:
+	.@i = inarray(.cid, getcharid(0));
+	if (.@i < 0) end;
+	if (.aid[.@i] != getcharid(3) || !callsub(S_Here, .@i)) end;
+	if (!.out[.@i]) .out_reason$[.@i] = .@voluntary ? "主动退赛" : "阵亡出局";
+	.out[.@i] = 1;
+	end;
+
+// 原生死亡约一秒后自动复活。先复核四席，再统一判胜，双方同时出局算平局。
+OnTimer500:
+	if (.phase != 2) end;
+	if (!getbattleflag("feature.bgqueue")) goto L_Abort;
+	for (.@i = 0; .@i < 4; .@i++) {
+		if (!callsub(S_Here, .@i)) {
+			.out[.@i] = 1;
+			continue;
+		}
+		if (.out[.@i] || isdead(.aid[.@i])) {
+			if (!.out[.@i]) .out_reason$[.@i] = "阵亡出局";
+			.out[.@i] = 1;
+			if (isdead(.aid[.@i])) recovery 0, .cid[.@i], 4;
+			bg_leave .cid[.@i];
+			// 原生队列可能已经送回存档点，只给仍留在赛场的本人补传送。
+			callsub S_Return, .@i, 1;
+			continue;
+		}
+		if (.@i < .minplayer2start) .@red++;
+		else .@blue++;
+	}
+	if (.red_score != .@red || .blue_score != .@blue) {
+		.red_score = .@red;
+		.blue_score = .@blue;
+		bg_updatescore "guild_vs3", .red_score, .blue_score;
+		mapannounce "guild_vs3", "场上剩余：红队 " + .red_score + " 人，蓝队 " + .blue_score + " 人。", bc_map;
+	}
+	if (.red_score && .blue_score && gettimetick(0) < .until) {
+		initnpctimer;
+		end;
+	}
+	.phase = 3;
+	if (.red_score == .blue_score) {
+		mapannounce "guild_vs3", "红蓝双方平局，本场不发奖。", bc_map;
+		callsub S_Report, 0;
+	} else {
+		.@winner = .red_score > .blue_score ? .red : .blue;
+		mapannounce "guild_vs3", (.@winner == .red ? "红队获胜！" : "蓝队获胜！"), bc_map;
+		callsub S_Report, .@winner;
+		for (.@i = 0; .@i < 4; .@i++) {
+			if (.out[.@i] || (.@i < .minplayer2start ? .red : .blue) != .@winner) continue;
+			if (!callsub(S_Here, .@i)) continue;
+			if (!isdead(.aid[.@i])) getitem .rewarditem[0], .rewarditem[1], .aid[.@i];
+		}
+	}
+	goto L_Reset;
+
+L_Abort:
+	if (.phase == 2) callsub S_Report, -1;
+	.phase = 3;
+	npctalk "红蓝小战场：组队或入场条件不符，本场取消，不发奖。请稍后重新候场。", .rednpcname$;
+L_Reset:
+	stopnpctimer;
+	delwaitingroom .rednpcname$;
+	delwaitingroom .bluenpcname$;
+	// 先记下仍在场的本局成员，再解散队伍。避免整队传出时换图反过来修改成员表。
+	for (.@i = 0; .@i < 4; .@i++) .@back[.@i] = callsub(S_Here, .@i);
+	if (.red > 0) bg_destroy .red;
+	if (.blue > 0 && .blue != .red) bg_destroy .blue;
+	for (.@i = 0; .@i < 4; .@i++) callsub S_Return, .@i, .@back[.@i];
+	deletearray .aid;
+	deletearray .cid;
+	deletearray .out;
+	deletearray .out_reason$;
+	.red = .blue = .red_score = .blue_score = .until = 0;
+L_Open:
+	.phase = 0;
+	// 此版 bg_team_leave 仅在原生队列开启时从成员表移除退出者。
+	if (!getbattleflag("feature.bgqueue")) end;
+	donpcevent .rednpcname$ + "::OnStart";
+	donpcevent .bluenpcname$ + "::OnStart";
+	end;
+
+S_Return:
+	.@i = getarg(0);
+	.@c = .cid[.@i];
+	if (!.@c || !isloggedin(.aid[.@i], .@c)) return;
+	if (getvar(@cz_bg_round, .@c) != .round) return;
+	set @cz_bg_round, 0, .@c;
+	if (!getarg(1) || strcharinfo(3, .@c) != "guild_vs3" || getcharid(4, strcharinfo(0, .@c))) return;
+	if (isdead(.aid[.@i])) recovery 0, .@c, 4;
+	warp "prontera", (.@i < .minplayer2start ? 152 : 154), 178, .@c;
 	return;
 
-// "OnDeath" event
-OnRedDead:  callsub L_Dead, .red_score;
-OnBlueDead: callsub L_Dead, .blue_score;
-L_Dead:
-	set getarg(0), getarg(0) -1;
-	bg_updatescore "guild_vs3", .red_score, .blue_score;
-	bg_leave;
-	if ( !getarg(0) )
-		awake strnpcinfo(0);
-	sleep2 1250;
-	percentheal 100,100;
-	end;
-
-// "OnQuit" event
-OnRedQuit:  callsub L_Quit, .red_score;
-OnBlueQuit: callsub L_Quit, .blue_score;
-L_Quit:
-	set getarg(0), getarg(0) -1;
-	bg_updatescore "guild_vs3", .red_score, .blue_score;
-	percentheal 100, 100;
-	if ( !getarg(0) )
-		awake strnpcinfo(0);
-	end;
+S_Report:
+	.@winner = getarg(0);
+	if (.@winner < 0) .@why$ = "开赛后战场队列关闭";
+	else {
+		if (.red_score && .blue_score) .@why$ = "超时";
+		else if (!.@winner) .@why$ = "双方同时出局";
+		else .@why$ = .red_score ? "蓝队全员出局" : "红队全员出局";
+		.@why$ += "，剩余红队 " + .red_score + " 人、蓝队 " + .blue_score + " 人";
+	}
+	// 只写原四席仍在线的同一角色会话，包括已出局回城的本人。
+	for (.@i = 0; .@i < 4; .@i++) {
+		.@c = .cid[.@i];
+		if (!.@c || !isloggedin(.aid[.@i], .@c)) continue;
+		if (getvar(@cz_bg_report_round, .@c) != .round) continue;
+		.@team = .@i < .minplayer2start ? .red : .blue;
+		.@result$ = .@winner < 0 ? "本场取消" : "平局";
+		if (.@winner > 0) .@result$ = .@team == .@winner ? "胜利" : "失败";
+		.@text$ = (.@team == .red ? "红队" : "蓝队") + "，" + .@result$ + "（" + .@why$ + "）。";
+		if (.out[.@i]) .@text$ += "本人：" + (.out_reason$[.@i] == "" ? "离场出局" : .out_reason$[.@i]) + "。";
+		set @cz_bg_report$, .@text$, .@c;
+		set @cz_bg_report_round, 0, .@c;
+	}
+	return;
 }
 
-prontera,152,178,5	script	Red Team#bg_pvp	733,{
-	end;
-OnInit:
-	sleep 1;
-	set getvariableofnpc( .rednpcname$, "bg_pvp#control" ), strnpcinfo(0);
+prontera,152,178,5	script	红队接待员::Red Team#bg_pvp	733,{
+	mes "[红蓝小战场 · " + strnpcinfo(1) + "]";
+	.@phase = getvariableofnpc(.phase, "bg_pvp#control");
+	if (.@phase == 2) {
+		.@s = max(0, (getvariableofnpc(.until, "bg_pvp#control") - gettimetick(0) + 999) / 1000);
+		mes sprintf("比赛中，剩余 %d 分 %02d 秒。", .@s / 60, .@s % 60);
+		mes "在场：红队 " + getvariableofnpc(.red_score, "bg_pvp#control") + "/2，蓝队 " + getvariableofnpc(.blue_score, "bg_pvp#control") + "/2。";
+		mes "本场不能补位，结束后重新开放候场。";
+	} else if (.@phase)
+		mes "正在准备或结算，请稍后再来。";
+	else {
+		.@red = getwaitingroomstate(0, "Red Team#bg_pvp");
+		.@blue = getwaitingroomstate(0, "Blue Team#bg_pvp");
+		if (.@red < 0 || .@blue < 0 || !getbattleflag("feature.bgqueue"))
+			mes "候场暂未开放，请等候管理员检查原生战场队列。";
+		else {
+			mes "候场玩家：红队 " + .@red + "/2，蓝队 " + .@blue + "/2。";
+			mes "房间牌子上的人数含接待员，3/3 就是两名玩家已到齐。";
+		}
+	}
+	mes "点我只看规则和战报，不会报名。";
+	next;
+L_Rules:
+	mes "[怎样和朋友组队]";
+	mes "红队在 (152,178)，蓝队在 (154,178)。关掉对话，每人自行打开对应的头顶聊天室“红队候场”或“蓝队候场”加入。";
+	mes "开赛前，在聊天室里选择离开即可退队；换队要先离开再加入。两边各满 2 人就自动开赛。";
+	mes "2 对 2，限时 20 分钟。阵亡、离场或掉线算出局，主动退赛请本人输入 @czbgexit。";
+	mes "一方全员出局即结束。超时看剩余人数，平局无奖。胜方仍在场的存活队员每人获得红色药水 10 瓶，请留好背包空间。";
+	if (select("关闭对话:查看我的上场战报") == 1) close;
+	clear;
+	mes "[我的上场战报]";
+	if (getvariableofnpc(.phase, "bg_pvp#control") == 2) mes "若你参加了当前比赛，请在结束后再查本场。";
+	if (@cz_bg_report$ == "") mes "本次登录还没有已结算的红蓝战报。";
+	else mes "上场队伍：" + @cz_bg_report$;
+	mes "候场退出或未正式开始不覆盖战报。战报仅限本角色本次登录，离线不补记。";
+	if (select("返回报名说明:关闭对话") == 1) {
+		clear;
+		goto L_Rules;
+	}
+	close;
+
 OnStart:
-	waitingroom "Red Team", getvariableofnpc( .minplayer2start, "bg_pvp#control" ) +1, "bg_pvp#control::OnStart", getvariableofnpc( .minplayer2start, "bg_pvp#control" );
+	if (getvariableofnpc(.phase, "bg_pvp#control") || getwaitingroomstate(0) >= 0) end;
+	.@n = getvariableofnpc(.minplayer2start, "bg_pvp#control");
+	if (strnpcinfo(3) == "Red Team#bg_pvp")
+		waitingroom "红队候场", .@n + 1, "bg_pvp#control::OnStart", .@n;
+	else
+		waitingroom "蓝队候场", .@n + 1, "bg_pvp#control::OnStart", .@n;
 	end;
 }
-
-prontera,154,178,5	script	Blue Team#bg_pvp	734,{
-	end;
-OnInit:
-	sleep 1;
-	set getvariableofnpc( .bluenpcname$, "bg_pvp#control" ), strnpcinfo(0);
-OnStart:
-	waitingroom "Blue Team", getvariableofnpc( .minplayer2start, "bg_pvp#control" ) +1, "bg_pvp#control::OnStart", getvariableofnpc( .minplayer2start, "bg_pvp#control" );
-	end;
-}
+prontera,154,178,5	duplicate(Red Team#bg_pvp)	蓝队接待员::Blue Team#bg_pvp	734
 
 guild_vs3	mapflag	gvg	off
 guild_vs3	mapflag	battleground	2

@@ -207,6 +207,10 @@ int32 impossible_trade_check(map_session_data *sd)
 			continue;
 
 		index = sd->deal.item[i].index;
+		if (index < 0 || index >= MAX_INVENTORY || index >= sd->status.inventory_slots ||
+			sd->deal.item[i].amount < 0 || !sd->inventory_data[index] ||
+			!pc_same_stack(inventory[index], sd->deal.item[i].offered))
+			return 1;
 
 		if (inventory[index].amount < sd->deal.item[i].amount) { // if more than the player have -> hack
 			sprintf(message_to_gm, msg_txt(sd,538), sd->status.name, sd->status.account_id); // Hack on trade: character '%s' (account: %d) try to trade more items that he has.
@@ -246,99 +250,32 @@ int32 impossible_trade_check(map_session_data *sd)
  */
 int32 trade_check(map_session_data *sd, map_session_data *tsd)
 {
-	struct item inventory[MAX_INVENTORY];
-	struct item inventory2[MAX_INVENTORY];
-	struct item_data *data;
-	int32 trade_i, i, n;
-
-	// check zeny value against hackers (Zeny was already checked on time of adding, but you never know when you lost some zeny since then.
-	if(sd->deal.zeny > sd->status.zeny || (tsd->status.zeny > MAX_ZENY - sd->deal.zeny))
+	if (!sd || !tsd || sd == tsd || sd->trade_partner.id != tsd->id || tsd->trade_partner.id != sd->id ||
+		sd->deal.zeny < 0 || tsd->deal.zeny < 0 || sd->deal.zeny > sd->status.zeny || tsd->deal.zeny > tsd->status.zeny ||
+		tsd->status.zeny > MAX_ZENY - sd->deal.zeny || sd->status.zeny > MAX_ZENY - tsd->deal.zeny)
 		return 0;
-	if(tsd->deal.zeny > tsd->status.zeny || (sd->status.zeny > MAX_ZENY - tsd->deal.zeny))
-		return 0;
-
-	// get inventory of player
-	memcpy(&inventory, &sd->inventory.u.items_inventory, sizeof(struct item) * MAX_INVENTORY);
-	memcpy(&inventory2, &tsd->inventory.u.items_inventory, sizeof(struct item) * MAX_INVENTORY);
-
-	// check free slot in both inventory
-	for(trade_i = 0; trade_i < 10; trade_i++) {
-		int16 amount;
-
-		amount = sd->deal.item[trade_i].amount;
-
-		if (amount) {
-			n = sd->deal.item[trade_i].index;
-
-			if (amount > inventory[n].amount)
-				return 0; // Quantity Exploit?
-
-			data = itemdb_search(inventory[n].nameid);
-			i = MAX_INVENTORY;
-			if (itemdb_isstackable2(data)) { // Stackable item.
-				for(i = 0; i < MAX_INVENTORY; i++)
-					if (inventory2[i].nameid == inventory[n].nameid &&
-						inventory2[i].card[0] == inventory[n].card[0] && inventory2[i].card[1] == inventory[n].card[1] &&
-						inventory2[i].card[2] == inventory[n].card[2] && inventory2[i].card[3] == inventory[n].card[3]) {
-						if (inventory2[i].amount + amount > MAX_AMOUNT)
-							return 0;
-
-						inventory2[i].amount += amount;
-						inventory[n].amount -= amount;
-						break;
-					}
-			}
-
-			if (i == MAX_INVENTORY) { // look for an empty slot.
-				for(i = 0; i < MAX_INVENTORY && inventory2[i].nameid; i++);
-				if (i == MAX_INVENTORY)
-					return 0;
-
-				memcpy(&inventory2[i], &inventory[n], sizeof(struct item));
-				inventory2[i].amount = amount;
-				inventory[n].amount -= amount;
-			}
-		}
-
-		amount = tsd->deal.item[trade_i].amount;
-
-		if (!amount)
-			continue;
-
-		n = tsd->deal.item[trade_i].index;
-
-		if (amount > inventory2[n].amount)
+	pc_inventory_plan left(*sd), right(*tsd);
+	auto move = [](map_session_data& from, map_session_data& to, int32 line, pc_inventory_plan& source, pc_inventory_plan& destination) {
+		const auto& offer = from.deal.item[line];
+		if (!offer.amount)
+			return true;
+		if (offer.index < 0 || offer.index >= from.status.inventory_slots || offer.index >= MAX_INVENTORY)
+			return false;
+		auto& current = from.inventory.u.items_inventory[offer.index];
+		if (!pc_same_stack(current, offer.offered) || current.expire_time || current.equipSwitch ||
+			(current.equip && !(current.equip & EQP_AMMO)) || itemdb_ishatched_egg(&current) ||
+			(current.bound && !(current.bound == BOUND_GUILD && from.status.guild_id && from.status.guild_id == to.status.guild_id) && !pc_can_give_bounded_items(&from)))
+			return false;
+		const int32 src = pc_get_group_level(&from), dst = pc_get_group_level(&to);
+		if (!itemdb_cantrade(&current, src, dst) && (pc_get_partner(&from) != &to || !itemdb_canpartnertrade(&current, src, dst)))
+			return false;
+		return destination.add(current, offer.amount) == ADDITEM_SUCCESS && source.remove(offer.index, current, offer.amount);
+	};
+	// Match the alternating add-then-remove order used at commit, including transient slot and weight peaks.
+	for (int32 i = 0; i < 10; ++i) {
+		if (!move(*sd, *tsd, i, left, right) || !move(*tsd, *sd, i, right, left))
 			return 0;
-
-		// search if it's possible to add item (for full inventory)
-		data = itemdb_search(inventory2[n].nameid);
-		i = MAX_INVENTORY;
-
-		if (itemdb_isstackable2(data)) {
-			for(i = 0; i < MAX_INVENTORY; i++)
-				if (inventory[i].nameid == inventory2[n].nameid &&
-					inventory[i].card[0] == inventory2[n].card[0] && inventory[i].card[1] == inventory2[n].card[1] &&
-					inventory[i].card[2] == inventory2[n].card[2] && inventory[i].card[3] == inventory2[n].card[3]) {
-					if (inventory[i].amount + amount > MAX_AMOUNT)
-						return 0;
-
-					inventory[i].amount += amount;
-					inventory2[n].amount -= amount;
-					break;
-				}
-		}
-
-		if (i == MAX_INVENTORY) {
-			for(i = 0; i < MAX_INVENTORY && inventory[i].nameid; i++);
-			if (i == MAX_INVENTORY)
-				return 0;
-
-			memcpy(&inventory[i], &inventory2[n], sizeof(struct item));
-			inventory[i].amount = amount;
-			inventory2[n].amount -= amount;
-		}
 	}
-
 	return 1;
 }
 
@@ -352,7 +289,7 @@ void trade_tradeadditem(map_session_data *sd, int16 index, int16 amount)
 {
 	map_session_data *target_sd;
 	struct item *item;
-	int32 trade_i, trade_weight;
+	int32 trade_i;
 	int32 src_lv, dst_lv;
 
 	nullpo_retv(sd);
@@ -371,7 +308,7 @@ void trade_tradeadditem(map_session_data *sd, int16 index, int16 amount)
 	}
 
 	// Item checks...
-	if( index < 0 || index >= MAX_INVENTORY )
+	if (index < 0 || index >= MAX_INVENTORY || index >= sd->status.inventory_slots || !sd->inventory_data[index])
 		return;
 	if( amount < 0 || amount > sd->inventory.u.items_inventory[index].amount )
 		return;
@@ -417,45 +354,39 @@ void trade_tradeadditem(map_session_data *sd, int16 index, int16 amount)
 		return;
 	}
 
-	char add_item = pc_checkadditem(target_sd, item->nameid, amount);
-	// Fail to add the item if is stackable and adding the traded amount will exceed the maximum
-	if (add_item == CHKADDITEM_OVERAMOUNT) {
+	auto proposed = sd->deal;
+	auto& line = proposed.item[trade_i];
+	if (line.amount && !pc_same_stack(line.offered, *item)) {
+		trade_tradecancel(sd);
+		return;
+	}
+	if (amount > item->amount - line.amount) {
 		clif_tradeitemok(*sd, index, EXITEM_ADD_FAILED_EACHITEM_OVERCOUNT);
 		return;
 	}
-
-	// Determines whether the item should be counted when checking for inventory space.
-	// If the 'trade_count_stackable' config is enabled, the item will be counted separately even if the recipient already has it.
-	bool count_stackable = (battle_config.trade_count_stackable == 1) || (add_item != CHKADDITEM_EXIST);
-
-	// Fail to add the item if the inventory will be full
-	if (count_stackable && pc_inventoryblank(target_sd) < sd->deal.inventory_space + 1) {
+	line.index = index;
+	line.amount += amount;
+	line.offered = *item;
+	pc_inventory_plan plan(*target_sd);
+	uint16 lines = 0;
+	for (const auto& offer : proposed.item) {
+		if (!offer.amount)
+			continue;
+		++lines;
+		const auto result = plan.add(offer.offered, offer.amount);
+		if (result != ADDITEM_SUCCESS) {
+			clif_tradeitemok(*sd, index, result == ADDITEM_OVERWEIGHT ? EXITEM_ADD_FAILED_OVERWEIGHT :
+				result == ADDITEM_OVERITEM ? EXITEM_ADD_FAILED_OVERCOUNT : EXITEM_ADD_FAILED_EACHITEM_OVERCOUNT);
+			return;
+		}
+	}
+	proposed.inventory_space = battle_config.trade_count_stackable ? lines : plan.new_slots;
+	if (proposed.inventory_space > pc_inventoryblank(target_sd)) {
 		clif_tradeitemok(*sd, index, EXITEM_ADD_FAILED_OVERCOUNT);
 		return;
 	}
-
-	trade_weight = sd->inventory_data[index]->weight * amount;
-	if( target_sd->weight + sd->deal.weight + trade_weight > target_sd->max_weight ) { // fail to add item -- the player was over weighted.
-		clif_tradeitemok(*sd, index, EXITEM_ADD_FAILED_OVERWEIGHT);
-		return;
-	}
-
-	if( sd->deal.item[trade_i].index == index ) { // The same item as before is being readjusted.
-		if( sd->deal.item[trade_i].amount + amount > sd->inventory.u.items_inventory[index].amount ) { // packet deal exploit check
-			amount = sd->inventory.u.items_inventory[index].amount - sd->deal.item[trade_i].amount;
-			trade_weight = sd->inventory_data[index]->weight * amount;
-		}
-
-		sd->deal.item[trade_i].amount += amount;
-	} else { // New deal item
-		sd->deal.item[trade_i].index = index;
-		sd->deal.item[trade_i].amount = amount;
-	}
-
-	sd->deal.weight += trade_weight;
-
-	if (count_stackable)
-		sd->deal.inventory_space++;
+	proposed.weight = plan.weight - target_sd->weight;
+	sd->deal = proposed;
 
 	clif_tradeitemok(*sd, index, EXITEM_ADD_SUCCEED); // Return the index as it was received
 	clif_tradeadditem(sd, target_sd, index+2, amount);

@@ -32,6 +32,532 @@ Header:
   Type: ITEM_CASH_DB
   Version: 1
 
+# cz: account points only. The client reads tab, item ID and price from 0x08ca.
+Body:
+  - Tab: New
+    Items:
+      - Item: Light_White_Pot
+        Price: 1
+      - Item: Light_Blue_Pot
+        Price: 2
+      - Item: E_Small_Life_Potion
+        Price: 8
+      - Item: E_Med_Life_Potion
+        Price: 12
+      - Item: Green_Potion_B
+        Price: 1
+      - Item: Chocolate_Drink_B
+        Price: 4
+      - Item: White_Chocolate_B
+        Price: 2
+      - Item: Seed_Of_Yggdrasil_
+        Price: 12
+  - Tab: Hot
+    Items:
+      - Item: Kafra_Card
+        Price: 8
+      - Item: Giant_Fly_Wing
+        Price: 4
+      - Item: Blessing_10_Scroll
+        Price: 5
+      - Item: Inc_Agi_10_Scroll
+        Price: 5
+      - Item: E_WOB_Rune
+        Price: 3
+      - Item: E_WOB_Schwaltz
+        Price: 3
+      - Item: E_WOB_Rachel
+        Price: 3
+      - Item: Dun_Tele_Scroll1
+        Price: 6
+      - Item: Assumptio_5_Scroll
+        Price: 5
+      - Item: Wind_Walk_10_Scroll
+        Price: 5
+      - Item: Inspector_Certificate_
+        Price: 6
+      - Item: Speed_Up_Potion_B
+        Price: 1
+      - Item: SP_Potion
+        Price: 20
+  - Tab: Consumables
+    Items:
+      - Item: Battle_Manual
+        Price: 30
+      - Item: Bubble_Gum
+        Price: 40
+      - Item: Battle_Manual25
+        Price: 15
+      - Item: Job_Manual50
+        Price: 30
+  - Tab: Permanent
+    Items:
+      # Retained anniversary pair: +12 all stats together; not part of the new cosmetics.
+      - Item: C12th_ElvenEars
+        Price: 120
+      - Item: C12th_Crown
+        Price: 200
+      # Costume_Head_Top
+      - Item: Yellow_Brain_Hat
+        Price: 120
+      - Item: Blue_Brain_Hat
+        Price: 120
+      - Item: C_Whrabbit_Hband
+        Price: 120
+      - Item: C_Blrabbit_Hband
+        Price: 120
+      - Item: C_DragonCintamani_Hat1
+        Price: 120
+      - Item: C_DragonCintamani_Hat2
+        Price: 120
+      - Item: C_DragonCintamani_Hat3
+        Price: 120
+      - Item: C_DragonCintamani_Hat4
+        Price: 120
+      - Item: C_Coiledup_Snake_Hat1
+        Price: 120
+      - Item: C_Coiledup_Snake_Hat2
+        Price: 120
+      - Item: C_Horse_Hairpin1
+        Price: 120
+      - Item: C_Monkey_On_Fur_Hat
+        Price: 120
+      - Item: C_Puppy_Hat2
+        Price: 120
+      - Item: C_Pig_Moneybox2
+        Price: 120
+      - Item: C_RoCelebrationHat
+        Price: 120
+      - Item: C_Cowboy_Hat_B
+        Price: 120
+      - Item: C_Cactus_Corsage
+        Price: 120
+      - Item: C_BJ_HeadsetA
+        Price: 120
+      - Item: C_Rag_Origin_Hat
+        Price: 120
+      - Item: C_KAKAO_Sky_Hat
+        Price: 120
+      - Item: C_VIP_Poring_Cake_Cap
+        Price: 120
+      - Item: C_Classical_Fhat
+        Price: 120
+      - Item: C_Hunters_Dinner
+        Price: 120
+      - Item: C_Artist_Silk_Hat
+        Price: 120
+      - Item: C_Freyja_Crown_J
+        Price: 120
+      - Item: C_Choco_Banana
+        Price: 120
+      - Item: C_Rose_Crispinette
+        Price: 120
+      - Item: C_Hand_Of_Devil
+        Price: 120
+      - Item: C_Splash_Hat
+        Price: 120
+      - Item: C_Wildcat_Knit_Cap
+        Price: 120
+      - Item: C_CatEars_Cyber_HeadP_R
+        Price: 120
+      - Item: C_Melon_Cap
+        Price: 120
+      - Item: C_Small_ocean
+        Price: 120
+      - Item: C_Heart_Wing_Hairband
+        Price: 120
+      - Item: C_Brabery_Hat
+        Price: 120
+      - Item: C_Hibiscus_J
+        Price: 120
+      - Item: C_Love_Chick_Hat
+        Price: 120
+      - Item: C_Ear_Of_Black_Cat
+        Price: 120
+      - Item: C_Mask_Of_Fox
+        Price: 120
+      - Item: C_Detective_Hat
+        Price: 120
+      - Item: C_First_Moon_Hair_Pin
+        Price: 120
+      - Item: C_Chinese_Crown
+        Price: 120
+      - Item: C_Ramen_Hat
+        Price: 120
+      - Item: C_Rabbit_Magic_Hat
+        Price: 120
+      - Item: C_Captain_Hat
+        Price: 120
+      - Item: Wishing_Sky_Lantern
+        Price: 120
+      - Item: C_Rainbow_Poring_Hat
+        Price: 120
+      - Item: C_Rudolph_Santa_Hat
+        Price: 120
+      - Item: C_Yggdrasil_Hat
+        Price: 120
+      - Item: C_Home_Cherry_Blossom
+        Price: 120
+      - Item: C_King_Berry
+        Price: 120
+      - Item: C_Drooping_Nine_Tail
+        Price: 120
+      - Item: C_Pinwheel_Cap
+        Price: 120
+      - Item: C_Icecream_Hat
+        Price: 120
+      - Item: C_Pink_Pajamas_Hat
+        Price: 120
+      - Item: C_Fried_Egg_Hat
+        Price: 120
+      - Item: C_Black_Cat_Hat
+        Price: 120
+      - Item: C_Antler
+        Price: 120
+      - Item: C_Mini_Tree_J
+        Price: 120
+      - Item: C_Elder_Crown
+        Price: 120
+      - Item: C_Hat_Of_Cook
+        Price: 120
+      - Item: C_Buddhist_Priest_Crown
+        Price: 120
+      - Item: C_Rose_Crown
+        Price: 120
+      - Item: C_Ph.D_Hat
+        Price: 120
+      - Item: C_Little_Fhat
+        Price: 120
+      - Item: C_Drooping_Panda
+        Price: 120
+      - Item: C_Penguin_Cap
+        Price: 120
+      - Item: C_Marine_Cap
+        Price: 120
+      - Item: C_Sombrero
+        Price: 120
+      - Item: C_Steampunk_Hat
+        Price: 120
+      - Item: C_Sakura_Hairband
+        Price: 120
+      - Item: C_Small_Poring_Band
+        Price: 120
+      - Item: C_Wild_Poring_Rider
+        Price: 120
+      - Item: C_Quati_Hat_J
+        Price: 120
+      - Item: C_Black_Shiba_Inu_Hat
+        Price: 120
+      - Item: C_Marin_Crown
+        Price: 120
+      - Item: C_Angeling_Wanna_Fly
+        Price: 120
+      # Costume_Head_Mid
+      - Item: C_Spinning_Skulls
+        Price: 80
+      - Item: C_Pope_Ribbon_R
+        Price: 80
+      - Item: C_P_blossom_Hairpin
+        Price: 80
+      - Item: C_Moon_Eyepatch
+        Price: 80
+      - Item: C_Shiba_Inu
+        Price: 80
+      - Item: T_Sunglasses
+        Price: 80
+      - Item: C_Gangster_Patch
+        Price: 80
+      - Item: C_Red_Glasses
+        Price: 80
+      - Item: C_Pecopeco_Wing_Ears
+        Price: 80
+      - Item: C_Ear_Of_Devils_Wing
+        Price: 80
+      - Item: C_Round_Eyes_J
+        Price: 80
+      - Item: C_Mischievous_Fairy
+        Price: 80
+      - Item: C_Heart_Eyepatch
+        Price: 80
+      - Item: C_Ifrit's_Ear
+        Price: 80
+      - Item: C_Cat_Eye
+        Price: 80
+      - Item: C_One_Eyed_Glasses
+        Price: 80
+      - Item: C_3D_Glasses
+        Price: 80
+      - Item: C_Mouton_Life
+        Price: 80
+      - Item: C_Pray_Cherry_Blossom
+        Price: 80
+      - Item: C_Wing_Form_Spectacle
+        Price: 80
+      - Item: C_Mermaid_Headphone
+        Price: 80
+      - Item: C_Masquerade
+        Price: 80
+      - Item: C_Ancient_Elven_Ear
+        Price: 80
+      - Item: C_Robo_Eye
+        Price: 80
+      - Item: C_Angel_Spirit
+        Price: 80
+      - Item: C_Bell_Pigeon
+        Price: 80
+      - Item: C_Love_Cheek
+        Price: 80
+      - Item: C_Gryphon_Wing_Ears
+        Price: 80
+      - Item: C_Poring_Sunglasses_J
+        Price: 80
+      - Item: C_Little_Aquarium
+        Price: 80
+      - Item: C_PocketWatch_Hair_Orna
+        Price: 80
+      - Item: C_Censor_Bar
+        Price: 80
+      - Item: C_Wing_Headphone
+        Price: 80
+      - Item: C_Vampire_Familiar
+        Price: 80
+      - Item: C_Black_Cat
+        Price: 80
+      - Item: C_Persika_J
+        Price: 80
+      - Item: C_Loosewavetwin_RD_V
+        Price: 80
+      - Item: C_White_Rabbit
+        Price: 80
+      - Item: C_Low_Pony_BL_V
+        Price: 80
+      - Item: C_Roll_Twin_YL_V
+        Price: 80
+      - Item: C_Baby_Penguin
+        Price: 80
+      - Item: C_Blue_Rose_Eyepatch
+        Price: 80
+      - Item: C_Flying_Drone
+        Price: 80
+      - Item: C_Orange_Tabby_Cat
+        Price: 80
+      - Item: C_Rainbow_Star
+        Price: 80
+      - Item: C_Floating_Ball_TW
+        Price: 80
+      - Item: C_DancingButterfly_TW
+        Price: 80
+      - Item: C_Snow_Fox_TW
+        Price: 80
+      - Item: C_Poring_On_Shoulder
+        Price: 80
+      - Item: C_Side_Tail_PP_M_TW
+        Price: 80
+      - Item: C_B_S_WH_M_TW
+        Price: 80
+      - Item: C_Baby_Panda
+        Price: 80
+      - Item: C_RabbitFamilyBalloon
+        Price: 80
+      - Item: C_LittleGarden
+        Price: 80
+      - Item: C_Baby_Polar_Bear
+        Price: 80
+      - Item: C_Blossom_Glasses
+        Price: 80
+      # Costume_Head_Low
+      - Item: C_20th_Anniversary
+        Price: 80
+      - Item: C_Cons_Of_Light_Dark_
+        Price: 80
+      - Item: C_Luna_On_Shoulder
+        Price: 80
+      - Item: C_Gang_Scarf
+        Price: 80
+      - Item: C_Ninja_Scroll
+        Price: 80
+      - Item: C_Scarlet_Rose
+        Price: 80
+      - Item: C_Event_Pierrot_Nose
+        Price: 80
+      - Item: C_Rainbow_Scarf
+        Price: 80
+      - Item: C_Bubble_Gum_In_Mouth
+        Price: 80
+      - Item: C_Santa_Beard
+        Price: 80
+      - Item: C_Chilly_Breath
+        Price: 80
+      - Item: C_Onigiri_In_Mouth
+        Price: 80
+      - Item: C_Donut_In_Mouth_J
+        Price: 80
+      - Item: C_Miracle_Blue_Rose
+        Price: 80
+      - Item: C_Red_Cherry_Blossom
+        Price: 80
+      - Item: C_Fish_In_Mouth
+        Price: 80
+      - Item: C_GodOfWinds_Fan
+        Price: 80
+      - Item: C_Fan_In_Mouth
+        Price: 80
+      - Item: C_Green_Foxtail
+        Price: 80
+      - Item: C_Centimental_Leaf
+        Price: 80
+      - Item: C_Frozen_Land_Rose
+        Price: 80
+      - Item: C_Large_Ribbon_Muffler
+        Price: 80
+      - Item: C_Pink_Clover
+        Price: 80
+      - Item: C_Blood_Sucker
+        Price: 80
+      - Item: C_Cheering_Whistle_J
+        Price: 80
+      - Item: C_Pencil_In_Mouth
+        Price: 80
+      - Item: C_Sailor_Collar
+        Price: 80
+      - Item: C_Golden_Fish
+        Price: 80
+      - Item: C_Sugared_Fruit_S
+        Price: 80
+      - Item: C_Happy_Balloon_J
+        Price: 80
+      - Item: C_Cowlick_BU
+        Price: 80
+      - Item: C_Straight_Pony_WH
+        Price: 80
+      - Item: C_Tone_Of_Gold
+        Price: 80
+      - Item: C_Cons_Of_Water
+        Price: 80
+      - Item: C_Cat_Ears_Cape
+        Price: 80
+      - Item: C_Blue_Rear_Ribbon
+        Price: 80
+      - Item: C_Underlamp
+        Price: 80
+      - Item: C_Chatty_Parrot
+        Price: 80
+      - Item: C_Brown_Stall
+        Price: 80
+      - Item: C_Flame_Muffler
+        Price: 80
+      - Item: C_Strawberry_In_Mouth
+        Price: 80
+      - Item: C_Warm_Cat_Muffler
+        Price: 80
+      - Item: C_Stall_Of_Angel
+        Price: 80
+      - Item: C_Book_Of_Magic
+        Price: 80
+      - Item: C_Angeling_Bubble
+        Price: 80
+      - Item: C_Bear_Balloon
+        Price: 80
+      - Item: C_Long_Octopus_Balloon
+        Price: 80
+      - Item: C_Panda_Balloon
+        Price: 80
+      - Item: C_Luwmin_Ice
+        Price: 80
+      - Item: C_Blessing_Sky_Lantern
+        Price: 80
+      - Item: C_LunaticMuffler_TW
+        Price: 80
+      - Item: C_Cat_Ear_Long
+        Price: 80
+      - Item: C_Der_Meisterpinsel
+        Price: 80
+      - Item: C_Sleep_Sheep_TW
+        Price: 80
+      - Item: C_Fairy_Long_SV
+        Price: 80
+      - Item: C_Straight_Long_LPP
+        Price: 80
+      # Costume_Garment
+      - Item: C_School_Bag_BL
+        Price: 160
+      - Item: C_School_Bag_RD_E
+        Price: 160
+      - Item: C_School_Bag_BU
+        Price: 160
+      - Item: C_School_Bag_PU
+        Price: 160
+      - Item: Brilliant_Golden_Wings
+        Price: 200
+      - Item: C_Cat_Doll_WH
+        Price: 160
+      - Item: C_Poring_Bag
+        Price: 160
+      - Item: C_Wings_of_Uriel
+        Price: 200
+      - Item: C_Blue_Fairy_Wing
+        Price: 200
+      - Item: C_Bravery_Bag
+        Price: 160
+      - Item: C_GiantCatBag_TW
+        Price: 160
+      - Item: C_BlackCatBag_TW
+        Price: 160
+      - Item: C_Wings_of_Gabriel
+        Price: 200
+      - Item: C_Halloween_Poring_Bag
+        Price: 160
+      - Item: C_Chrismas_Tree
+        Price: 200
+      - Item: C_HeartChocoBag
+        Price: 160
+      - Item: C_Soldier_Backpack
+        Price: 160
+      - Item: C_Loli_Ruri_Moon
+        Price: 160
+      - Item: C_Light_Darkness_Wing
+        Price: 200
+      - Item: C_Nifl_Bloom
+        Price: 160
+      - Item: C_Ice_Wing
+        Price: 200
+      - Item: C_Big_Ribbon_Cloak
+        Price: 160
+      - Item: C_Sakura_Wing
+        Price: 200
+      - Item: C_Seraphim_Wing_TW
+        Price: 200
+      - Item: C_Blessed_Veil
+        Price: 160
+      - Item: C_Leaf_Umbrella
+        Price: 160
+      - Item: C_Phaya_Ploeng_Suriyan
+        Price: 200
+      - Item: C_Mainspring_Screw
+        Price: 160
+      - Item: C_Poring_Basket
+        Price: 160
+      - Item: C_Giant_Shark
+        Price: 160
+      - Item: C_Clutch_Bouquet
+        Price: 160
+      - Item: C_Ninetail_Tail
+        Price: 160
+      - Item: C_J_Umbrella
+        Price: 160
+      - Item: C_Big_Magic_Book
+        Price: 160
+      - Item: C_Mystical_Wing
+        Price: 200
+      - Item: C_Lop_Bunny_Cloak
+        Price: 160
+      - Item: C_Aqua_Fin_Decoration
+        Price: 160
+      - Item: C_Surf_Board
+        Price: 160
+      - Item: C_SantaTeddyBear
+        Price: 160
+
 Footer:
   Imports:
     - Path: db/import/item_cash.yml

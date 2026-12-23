@@ -20,7 +20,7 @@ void SkillGentleTouchCure::castendNoDamageId(block_list *src, block_list *target
 		heal = 0;
 	else {
 		heal = (120 * skill_lv) + (status_get_max_hp(target) * skill_lv / 100);
-		status_heal(target, heal, 0, 0);
+		status_skill_heal(src, target, heal);
 	}
 
 	if( tsc != nullptr && !tsc->empty() && rnd_chance( ( skill_lv * 5 + ( status_get_dex( src ) + status_get_lv( src ) ) / 4 ) - rnd_value( 1, 10 ), 100 ) ){

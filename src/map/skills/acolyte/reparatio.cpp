@@ -27,5 +27,5 @@ void SkillReparatio::castendNoDamageId(block_list* src, block_list* target, uint
 
 	clif_skill_nodamage(src, *target, getSkillId(), skill_lv);
 	clif_skill_nodamage(nullptr, *target, AL_HEAL, heal_amount);
-	status_heal(target, heal_amount, 0, 0);
+	status_skill_heal(src, target, heal_amount);
 }

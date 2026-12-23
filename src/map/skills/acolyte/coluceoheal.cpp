@@ -30,7 +30,7 @@ void SkillColuceoHeal::castendNoDamageId(block_list *src, block_list *target, ui
 			clif_skill_nodamage(src, *target, getSkillId(), i);
 			if( tsc && tsc->getSCE(SC_AKAITSUKI) && i )
 				i = ~i + 1;
-			status_heal(target, i, 0, 0);
+			status_skill_heal(src, target, i);
 		}
 	} else if( sd )
 		party_foreachsamemap(skill_area_sub, sd, skill_get_splash(getSkillId(), skill_lv), src, getSkillId(), skill_lv, tick, flag|BCT_PARTY|1, skill_castend_nodamage_id);

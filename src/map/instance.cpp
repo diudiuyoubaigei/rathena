@@ -5,6 +5,7 @@
 
 #include <cstdlib>
 #include <cmath>
+#include <cstring>
 
 #include <common/cbasetypes.hpp>
 #include <common/db.hpp>
@@ -17,10 +18,13 @@
 #include <common/timer.hpp>
 #include <common/utilities.hpp>
 
+#include "battle.hpp"
 #include "clan.hpp"
 #include "clif.hpp"
+#include "cz_instance.hpp"
 #include "guild.hpp"
 #include "map.hpp"
+#include "mob.hpp"
 #include "npc.hpp"
 #include "party.hpp"
 #include "pc.hpp"
@@ -39,6 +43,304 @@ int16 instance_start = 0; // Instance MapID start
 int32 instance_count = 1; // Total created instances
 
 std::unordered_map<int32, std::shared_ptr<s_instance_data>> instances;
+
+namespace cz_instance {
+
+struct Rule {
+	int32 db_id;
+	const char* name;
+	uint32 min_level, max_level;
+	bool leader_only;
+	const char* native_var;
+	int32 native_mode;
+};
+
+struct Controller {
+	int32 db_id;
+	unsigned stage;
+	const char* name;
+};
+
+#include "cz_instance_rules.inc"
+
+// Owned by one live instance, never by a map name, shared mob DB entry or party.
+struct Run {
+	std::unordered_map<uint32, t_tick> seats; // admitted char id -> disconnect deadline (0 while connected)
+	std::unordered_map<unsigned, unsigned> stages;
+	std::unordered_map<int32, uint8> damage; // only scaled spawn ids
+	unsigned last_members = 0, last_stage = 0;
+};
+
+static const Rule* reviewed_instance(const s_instance_data& data) {
+#ifdef RENEWAL
+	if (data.mode != IM_PARTY || data.state != INSTANCE_BUSY || data.nonpc)
+		return nullptr;
+	for (const auto& rule : rules) {
+		if (data.id != rule.db_id)
+			continue;
+		auto db = instance_db.find(data.id);
+		if (!db || db->name != rule.name || data.map.size() != db->maplist.size() + 1)
+			return nullptr;
+		return &rule;
+	}
+#endif
+	return nullptr;
+}
+
+static int64 native_route(const s_instance_data& data, const Rule& rule) {
+	if (!data.regs.vars)
+		return -1;
+	return i64db_i64get(data.regs.vars, reference_uid(add_str(rule.native_var), 0));
+}
+
+static const Rule* rule_for(const s_instance_data& data, bool choosing = false) {
+	const auto* rule = reviewed_instance(data);
+	if (rule && rule->native_var[0]) {
+		const auto mode = native_route(data, *rule);
+		// Old Glast Heim chooses its native route *after* entry. Zero is never playable.
+		if (mode != rule->native_mode && !(choosing && mode == 0))
+			return nullptr;
+	}
+	return rule;
+}
+
+static int32 live_id(int16 m) {
+	const auto* mapdata = map_getmapdata(m);
+	return mapdata ? mapdata->instance_id : 0;
+}
+
+static bool has_client(const map_session_data& sd) {
+	return sd.type == BL_PC && sd.state.active && !sd.state.autotrade &&
+		session_isActive(sd.fd) && session[sd.fd]->session_data == &sd;
+}
+
+static bool matches(const party_data& party, int32 i, const map_session_data& sd) {
+	const auto& member = party.party.member[i];
+	return party.data[i].sd == &sd && party.party.party_id == sd.status.party_id &&
+		member.account_id == sd.status.account_id && member.char_id == sd.status.char_id;
+}
+
+static bool eligible(const Rule& rule, const map_session_data& sd) {
+	return sd.status.base_level >= rule.min_level && (!rule.max_level || sd.status.base_level <= rule.max_level) &&
+		(!rule.leader_only || party_isleader(&sd));
+}
+
+bool can_select(const map_session_data& leader, int32 instance_id) {
+	if (instance_id <= 0 || !leader.prev || !has_client(leader) || battle_get_value("feature.cz_instance_friends") != 1)
+		return false;
+	auto data = util::umap_find(instances, instance_id);
+	if (!data || data->difficulty_locked || data->owner_id != leader.status.party_id)
+		return false;
+	const auto* rule = rule_for(*data, true);
+	const auto* party = party_search(data->owner_id);
+	if (!rule || !eligible(*rule, leader) || !party || party->instance_id != instance_id)
+		return false;
+	const int32 i = party_getmemberid(party, &leader);
+	return i >= 0 && matches(*party, i, leader) && party->party.member[i].online && party->party.member[i].leader;
+}
+
+bool select_friends(const map_session_data& leader, int32 instance_id, bool friends) {
+	if (!can_select(leader, instance_id))
+		return false;
+	auto data = util::umap_find(instances, instance_id);
+	if (friends)
+		data->friends = std::make_shared<Run>();
+	data->difficulty_locked = true;
+	return true;
+}
+
+bool friends_selected(int32 instance_id) {
+	auto data = util::umap_find(instances, instance_id);
+	return data && data->friends;
+}
+
+unsigned locked_members(int32 instance_id) {
+	auto data = util::umap_find(instances, instance_id);
+	return data && data->friends ? data->friends->last_members : 0;
+}
+
+Report report(const map_session_data& sd) {
+	const int32 id = live_id(sd.m);
+	if (id <= 0 || !sd.prev || !has_client(sd) || !sd.status.party_id || sd.state.warping)
+		return {};
+	const auto data = util::umap_find(instances, id);
+	if (!data || !data->difficulty_locked || data->owner_id != sd.status.party_id)
+		return {};
+	const auto* rule = reviewed_instance(*data);
+	const auto* party = party_search(sd.status.party_id);
+	if (!rule || !party || party->instance_id != id)
+		return {};
+	const int32 i = party_getmemberid(party, &sd);
+	if (i < 0 || !matches(*party, i, sd) || !party->party.member[i].online)
+		return {};
+	if (!data->friends)
+		return {Report::Original};
+	const auto& run = *data->friends;
+	if (!run.seats.count(sd.status.char_id))
+		return {};
+	if (rule->native_var[0]) {
+		const auto mode = native_route(*data, *rule);
+		if (mode == 0) return {Report::AwaitRoute};
+		if (mode == 2) return {Report::Quick};
+		if (mode != rule->native_mode) return {};
+	}
+	// Do not recount members here: count_members can update disconnect grace.
+	if (!run.last_stage)
+		return {Report::Waiting};
+	return {Report::Locked, run.last_stage, run.last_members};
+}
+
+// The old 15s script may still be running when moving from a previous instance.
+// Expire only its three exact entries, never all buffs or all logout effects.
+void expire_legacy(map_session_data& sd, unsigned keep_members) {
+	constexpr const char* bonuses[] = {
+		"{ bonus2 bAddRace,RC_All,40; bonus2 bMagicAddRace,RC_All,40; bonus2 bSubRace,RC_All,30; }",
+		"{ bonus2 bAddRace,RC_All,25; bonus2 bMagicAddRace,RC_All,25; bonus2 bSubRace,RC_All,20; }",
+		"{ bonus2 bAddRace,RC_All,10; bonus2 bMagicAddRace,RC_All,10; bonus2 bSubRace,RC_All,10; }",
+	};
+	for (auto* node = sd.bonus_script.head; node; ) {
+		auto* entry = static_cast<s_bonus_script_entry*>(node->data);
+		node = node->next;
+		if (!entry || !entry->script_buf || entry->type != 1 || entry->icon != EFST_BLANK ||
+			entry->flag != (BSF_FORCE_REPLACE | BSF_REM_ON_LOGOUT) || entry->tid == INVALID_TIMER)
+			continue;
+		for (unsigned i = 0; i < ARRAYLENGTH(bonuses); ++i) {
+			if (keep_members != i + 1 && std::strcmp(StringBuf_Value(entry->script_buf), bonuses[i]) == 0 && map_id2sd(sd.id) == &sd) {
+				pc_bonus_script_timer(entry->tid, gettick(), sd.id, reinterpret_cast<intptr_t>(entry));
+				node = sd.bonus_script.head; // timer recalculates status and may change the list
+				break;
+			}
+		}
+	}
+}
+
+static void arrived(s_instance_data& data, map_session_data& sd) {
+	data.difficulty_locked = true;
+	expire_legacy(sd);
+	if (!data.friends)
+		return;
+	const auto* rule = rule_for(data, true);
+	// pc_setpos has detached the old map block; the client need not have loaded the new one yet.
+	if (rule && eligible(*rule, sd) && has_client(sd))
+		data.friends->seats[sd.status.char_id] = 0;
+}
+
+// Sample before map_quit removes a block and at phase boundaries (including clif_delayquit).
+// A normal warp has an active socket. This grace never grants native reconnect/entry rights.
+static unsigned count_members(const party_data& party, Run* run) {
+	constexpr t_tick grace_ms = 60000;
+	const t_tick now = gettick();
+	unsigned count = 0;
+	for (int32 i = 0; i < MAX_PARTY; ++i) {
+		const auto& member = party.party.member[i];
+		if (!member.char_id)
+			continue;
+		const auto* sd = party.data[i].sd;
+		const bool attached = sd && matches(party, i, *sd) && sd->prev;
+		const bool online = attached && member.online && has_client(*sd);
+		const bool inside = attached && live_id(sd->m) == party.instance_id;
+		if (run) {
+			auto seat = run->seats.find(member.char_id);
+			if (seat == run->seats.end())
+				continue;
+			if (online)
+				seat->second = 0;
+			else if (!seat->second && inside && sd->type == BL_PC && !sd->state.autotrade && !session_isActive(sd->fd))
+				seat->second = now + grace_ms;
+			if (seat->second && DIFF_TICK(seat->second, now) > 0)
+				++count;
+		}
+		if (online && inside)
+			++count;
+	}
+	return count;
+}
+
+unsigned legacy_members(const map_session_data& sd) {
+	const int32 instance_id = live_id(sd.m);
+	if (instance_id <= 0 || !sd.prev || !has_client(sd))
+		return 0;
+	auto data = util::umap_find(instances, instance_id);
+	if (!data || data->friends || data->owner_id != sd.status.party_id)
+		return 0;
+	const auto* rule = rule_for(*data);
+	const auto* party = party_search(data->owner_id);
+	if (!rule || !eligible(*rule, sd) || !party || party->instance_id != instance_id)
+		return 0;
+	const int32 i = party_getmemberid(party, &sd);
+	if (i < 0 || !matches(*party, i, sd) || !party->party.member[i].online)
+		return 0;
+	return count_members(*party, nullptr);
+}
+
+// Resolve the actual duplicated instance NPC, not substrings in the map or event name.
+static unsigned spawn_stage(const mob_data& md, int32 instance_id, int32 db_id) {
+	const char* end = std::strstr(md.npc_event, "::");
+	if (!end || end == md.npc_event)
+		return 0;
+	const auto* npc = npc_name2id(std::string(md.npc_event, end).c_str());
+	if (!npc || npc->instance_id != instance_id || npc->m != md.m || !npc->src_id)
+		return 0;
+	const auto* source = map_id2nd(npc->src_id);
+	if (source) {
+		for (const auto& controller : controllers)
+			if (controller.db_id == db_id && std::strcmp(source->exname, controller.name) == 0)
+				return controller.stage;
+	}
+	return 0;
+}
+
+void on_spawn(mob_data& md) {
+	const int32 instance_id = live_id(md.m);
+	if (instance_id <= 0)
+		return;
+	auto data = util::umap_find(instances, instance_id);
+	if (!data || !data->friends)
+		return;
+	auto& run = *data->friends;
+	run.damage.erase(md.id);
+	if (!md.db || md.spawn || md.master_id || md.special_state.ai != AI_NONE || md.special_state.clone ||
+		md.guardian_data || md.bg_id || !md.npc_event[0] || !rule_for(*data))
+		return;
+	const unsigned stage = spawn_stage(md, instance_id, data->id);
+	if (!stage)
+		return;
+	auto [lock, first] = run.stages.try_emplace(stage, 0);
+	if (first) {
+		const auto* party = party_search(data->owner_id);
+		if (party && party->instance_id == instance_id)
+			lock->second = count_members(*party, &run);
+		run.last_members = lock->second;
+		run.last_stage = stage;
+	}
+	const auto rate = rates(lock->second);
+	if (rate.hp == 100)
+		return;
+	// Never write through status_get_base_status: its default is shared mob DB data.
+	if (!md.base_status) {
+		md.base_status = static_cast<status_data*>(aCalloc(1, sizeof(status_data)));
+		*md.base_status = md.db->status;
+	}
+	md.base_status->max_hp = md.status.max_hp = static_cast<uint32>(scale(md.status.max_hp, rate.hp));
+	md.base_status->hp = md.status.hp = static_cast<uint32>(scale(md.status.hp, rate.hp));
+	run.damage.emplace(md.id, rate.damage);
+}
+
+std::int64_t normal_damage(const mob_data& md, std::int64_t damage) {
+	if (damage <= 0 || !md.npc_event[0] || md.master_id || md.special_state.ai != AI_NONE)
+		return damage;
+	const int32 instance_id = live_id(md.m);
+	if (instance_id <= 0)
+		return damage;
+	auto data = util::umap_find(instances, instance_id);
+	if (!data || !data->friends)
+		return damage;
+	const auto& percentages = data->friends->damage;
+	const auto it = percentages.find(md.id);
+	return it == percentages.end() ? damage : scale(damage, it->second);
+}
+
+} // namespace cz_instance
 
 const std::string InstanceDatabase::getDefaultLocation() {
 	return std::string(db_path) + "/instance_db.yml";
@@ -1024,6 +1326,7 @@ bool instance_destroy(int32 instance_id)
 			clif_instance_changewait(instance_id, 0xffff);
 	}
 
+	idata->friends.reset();
 	if( idata->regs.vars ) {
 		db_destroy(idata->regs.vars);
 		idata->regs.vars = nullptr;
@@ -1134,6 +1437,7 @@ e_instance_enter instance_enter(map_session_data *sd, int32 instance_id, const c
 	if (pc_setpos(sd, map_id2index(m), x, y, CLR_OUTSIGHT))
 		return IE_OTHER;
 
+	cz_instance::arrived(*idata, *sd);
 	return IE_OK;
 }
 
@@ -1184,6 +1488,7 @@ bool instance_addusers(int32 instance_id)
 	if(!idata || idata->state != INSTANCE_BUSY)
 		return false;
 
+	idata->difficulty_locked = true;
 	// Stop the idle timer if we had one
 	instance_stopidletimer(idata, instance_id);
 
@@ -1205,6 +1510,11 @@ bool instance_delusers(int32 instance_id)
 	if(!idata || idata->state != INSTANCE_BUSY)
 		return false;
 
+	if (idata->friends) {
+		const auto* party = party_search(idata->owner_id);
+		if (party && party->instance_id == instance_id)
+			cz_instance::count_members(*party, idata->friends.get());
+	}
 	int32 users = 0;
 
 	// If no one is in the instance, start the idle timer

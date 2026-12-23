@@ -1197,6 +1197,7 @@ struct s_skill_unit_layout *skill_get_unit_layout(uint16 skill_id, uint16 skill_
  * Common usages:
  * [0] holds number of targets in area
  * [1] holds the id of the original target
+ * [7] holds the original caster during Dilectio Heal's target-centered recursion
  * [2] counts how many targets have been processed. counter is added in skill_area_sub if the foreach function flag is: flag&(SD_SPLASH|SD_PREAMBLE)
  */
 int32 skill_area_temp[8];
@@ -4467,7 +4468,7 @@ int32 skill_castend_nodamage_id (block_list *src, block_list *bl, uint16 skill_i
 		if(flag&1) {
 			if (status_get_guild_id(src) == status_get_guild_id(bl)) {				
 				if( skill_id == GD_RESTORE )
-					clif_skill_nodamage(src,*bl,AL_HEAL,status_percent_heal(bl,90,90));
+					clif_skill_nodamage(src,*bl,AL_HEAL,status_percent_heal(bl, 90, 90, 0, src));
 				else
 					sc_start(src,bl,type,100,skill_lv,skill_get_time(skill_id, skill_lv));
 			}
@@ -6165,6 +6166,13 @@ std::shared_ptr<s_skill_unit_group> skill_unitsetting(block_list *src, uint16 sk
 	group->val1 = val1;
 	group->val2 = val2;
 	group->val3 = val3;
+	// Keep original character identity separate from the three skill-specific values.
+	switch (group->unit_id) {
+		case UNT_SANCTUARY: case UNT_APPLEIDUN: case UNT_GOSPEL: case UNT_EPICLESIS:
+		case UNT_TOTEM_OF_TUTELARY: case UNT_WARMER: case UNT_KINGS_GRACE:
+			group->heal_caster_char_id = sd && !sd->skillitem && !sd->state.autocast ? sd->status.char_id : 0;
+			break;
+	}
 	group->link_group_id = link_group_id;
 	group->target_flag = target;
 	group->bl_flag = skill_get_unit_bl_target(skill_id);
@@ -6653,8 +6661,11 @@ static int32 skill_unit_onplace(skill_unit *unit, block_list *bl, t_tick tick)
 
 				if (!map_flag_vs(ss->m) && !map_flag_gvg2(ss->m))
 					state |= BCT_GUILD;
-				if (battle_check_target(unit, bl, BCT_SELF|BCT_PARTY|state) > 0)
-					sc_start4(ss, bl, type, 100, sg->skill_lv, 0, ss->id, 0, sg->limit);
+				if (battle_check_target(unit, bl, BCT_SELF|BCT_PARTY|state) > 0 &&
+					sc_start4(ss, bl, type, 100, sg->skill_lv, 0, ss->id, 0, sg->limit)) {
+					if (auto* effect = sc->getSCE(type))
+						effect->heal_caster_char_id = sg->heal_caster_char_id;
+				}
 			}
 			break;
 
@@ -6671,8 +6682,11 @@ static int32 skill_unit_onplace(skill_unit *unit, block_list *bl, t_tick tick)
 			break;
 
 		case UNT_WARMER:
-			if (!sce && bl->type == BL_PC && !battle_check_undead(tstatus->race, tstatus->def_ele) && tstatus->race != RC_DEMON)
-				sc_start2(ss, bl, type, 100, sg->skill_lv, ss->id, skill_get_time(sg->skill_id, sg->skill_lv));
+			if (!sce && bl->type == BL_PC && !battle_check_undead(tstatus->race, tstatus->def_ele) && tstatus->race != RC_DEMON &&
+				sc_start2(ss, bl, type, 100, sg->skill_lv, ss->id, skill_get_time(sg->skill_id, sg->skill_lv))) {
+				if (auto* effect = sc->getSCE(type))
+					effect->heal_caster_char_id = sg->heal_caster_char_id;
+			}
 			break;
 
 		case UNT_CATNIPPOWDER:
@@ -6938,7 +6952,7 @@ int32 skill_unit_onplace_timer(skill_unit *unit, block_list *bl, t_tick tick)
 				clif_skill_nodamage(unit, *bl, AL_HEAL, heal);
 				if( tsc && tsc->getSCE(SC_AKAITSUKI) && heal )
 					heal = ~heal + 1;
-				status_heal(bl, heal, 0, 0);
+				status_skill_heal(sg->heal_caster_char_id && map_charid2sd(sg->heal_caster_char_id) == ss ? ss : nullptr, bl, heal);
 			}
 			break;
 
@@ -7163,7 +7177,7 @@ int32 skill_unit_onplace_timer(skill_unit *unit, block_list *bl, t_tick tick)
 				if (tsc->getSCE(SC_AKAITSUKI) && heal)
 					heal = ~heal + 1;
 				clif_skill_nodamage(unit, *bl, AL_HEAL, heal);
-				status_heal(bl, heal, 0, 0);
+				status_skill_heal(sg->heal_caster_char_id && map_charid2sd(sg->heal_caster_char_id) == ss ? ss : nullptr, bl, heal);
 			}
 			break;
 
@@ -7185,7 +7199,7 @@ int32 skill_unit_onplace_timer(skill_unit *unit, block_list *bl, t_tick tick)
 					case 0: // Heal 1000~9999 HP
 						heal = rnd() % 9000 + 1000;
 						clif_skill_nodamage(ss, *bl, AL_HEAL, heal);
-						status_heal(bl, heal, 0, 0);
+						status_skill_heal(sg->heal_caster_char_id && map_charid2sd(sg->heal_caster_char_id) == ss ? ss : nullptr, bl, heal);
 						break;
 					case 1: // End all negative status
 						status_change_clear_buffs(bl, SCCB_DEBUFFS | SCCB_REFRESH);
@@ -7345,7 +7359,7 @@ int32 skill_unit_onplace_timer(skill_unit *unit, block_list *bl, t_tick tick)
 						clif_skill_nodamage(unit, *bl, MG_SRECOVERY, sp);
 					if (tsc && tsc->getSCE(SC_AKAITSUKI) && hp)
 						hp = ~hp + 1;
-					status_heal(bl, hp, sp, 3);
+					status_skill_heal(sg->heal_caster_char_id && map_charid2sd(sg->heal_caster_char_id) == ss ? ss : nullptr, bl, hp, sp, 3);
 				}
 				if (sg->val1 % 5 == 0) { // Reveal hidden players every 5 seconds
 					// Doesn't remove Invisibility or Chase Walk.
@@ -7584,7 +7598,7 @@ int32 skill_unit_onplace_timer(skill_unit *unit, block_list *bl, t_tick tick)
 				sp += 5 * status_get_crt( ss ) * sg->skill_lv;
 				sp *= status_get_lv( ss ) / 100;
 
-				status_heal( bl, hp, sp, 0, 2 );
+				status_skill_heal( sg->heal_caster_char_id && map_charid2sd(sg->heal_caster_char_id) == ss ? ss : nullptr, bl, hp, sp, 2 );
 
 				sc_start( ss, bl, skill_get_sc( sg->skill_id ), 100, sg->skill_lv, sg->interval + 100 );
 			} 

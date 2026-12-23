@@ -122,7 +122,8 @@ static double vending_calc_tax(map_session_data *sd, double zeny)
  */
 void vending_purchasereq(map_session_data* sd, int32 aid, int32 uid, const uint8* data, int32 count)
 {
-	int32 i, j, cursor, w, new_ = 0, blank, vend_list[MAX_VENDING];
+	int32 i, j, cursor, vend_list[MAX_VENDING];
+	uint64 w;
 	double z;
 	struct s_vending vending[MAX_VENDING]; // against duplicate packets
 	map_session_data* vsd = map_id2sd(aid);
@@ -144,7 +145,7 @@ void vending_purchasereq(map_session_data* sd, int32 aid, int32 uid, const uint8
 	if( count < 1 || count > MAX_VENDING || count > vsd->vend_num )
 		return; // invalid amount of purchased items
 
-	blank = pc_inventoryblank(sd); //number of free cells in the buyer's inventory
+	pc_inventory_plan plan(*sd);
 
 	// duplicate item in vending to check hacker with multiple packets
 	memcpy(&vending, &vsd->vending, sizeof(vsd->vending)); // copy vending list
@@ -180,7 +181,7 @@ void vending_purchasereq(map_session_data* sd, int32 aid, int32 uid, const uint8
 			return;
 
 		}
-		w += itemdb_weight(vsd->cart.u.items_cart[idx].nameid) * amount;
+		w += uint64(itemdb_weight(vsd->cart.u.items_cart[idx].nameid)) * amount;
 		if( w + sd->weight > sd->max_weight ) {
 			clif_buyvending( *sd, idx, amount, PURCHASEMC_OVERWEIGHT );
 			return;
@@ -200,17 +201,8 @@ void vending_purchasereq(map_session_data* sd, int32 aid, int32 uid, const uint8
 
 		vending[j].amount -= amount;
 
-		switch( pc_checkadditem(sd, vsd->cart.u.items_cart[idx].nameid, amount) ) {
-		case CHKADDITEM_EXIST:
-			break;	//We'd add this item to the existing one (in buyers inventory)
-		case CHKADDITEM_NEW:
-			new_++;
-			if (new_ > blank)
-				return; //Buyer has no space in his inventory
-			break;
-		case CHKADDITEM_OVERAMOUNT:
-			return; //too many items
-		}
+		if (plan.add(vsd->cart.u.items_cart[idx], amount) != ADDITEM_SUCCESS)
+			return;
 	}
 
 	pc_payzeny(sd, (int32)z, LOG_TYPE_VENDING, vsd->status.char_id);

@@ -9,50 +9,50 @@
 
 // Enchant
 prt_fild05,174,238,7	script	Veggie Enchanter#0	4_F_02,2,2,{
-	mes "[Veggie Enchanter]";
-	mes "50 Jellopies and 20,000 zeny are all you need to get special effect on your green onion or carrot!";
+	mes "[蔬菜附魔师]";
+	mes "带上 50 个杰勒比结晶（909）和 20,000 Zeny，我就能给波利村的大葱或胡萝卜附魔！";
 	next;
-	mes "[Veggie Enchanter]";
-	mes "Enchant and reset have ^ff000030% of failure.^000000 Invest in your veggie and luck!";
+	mes "[蔬菜附魔师]";
+	mes "附魔和重置都有 ^ff000030% 的概率失败，失败时装备会损坏消失。^000000 要试试手气吗？";
 	next;
-	switch( select( "How much do I need to enchant?", "Enchant to Poring Village Veggie", "Reset Poring Village Veggie" ) ) {
+	switch( select( "附魔和重置要花多少？", "给波利村蔬菜附魔", "重置波利村蔬菜的附魔" ) ) {
 	case 1:
-		mes "[Veggie Enchanter]";
-		mes "As I heard, you can get Poring Village Green Onion or Carrot if you go west a bit more from here.";
+		mes "[蔬菜附魔师]";
+		mes "听说从这儿往西走，找艾米莉去波利村冒险，就有机会拿到大葱或胡萝卜。";
 		next;
-		mes "[Veggie Enchanter]";
-		mes "I do enchant to the fresh vegetable.";
+		mes "[蔬菜附魔师]";
+		mes "我只给波利村的新鲜蔬菜附魔。先把它装备在头饰下段吧！";
 		next;
-		mes "[Veggie Enchanter]";
-		mes "Enchant or Reset requires 20,000z and 50 Jellopy! It's not bad, is it?";
+		mes "[蔬菜附魔师]";
+		mes "附魔和重置每次都要 50 个杰勒比结晶和 20,000 Zeny。还算公道吧？";
 		next;
-		mes "[Veggie Enchanter]";
-		mes "Well... As you know, it's a vegetable any way. So sometimes it can be broken.";
+		mes "[蔬菜附魔师]";
+		mes "不过嘛……蔬菜可不结实。万一失败，材料、钱和装备可就都没了！";
 		close;
 	case 2:
 		.@equip_id = getequipid(EQI_HEAD_LOW);
 
 		switch( .@equip_id ) {
 		case -1:
-			mes "[Veggie Enchanter]";
-			mes "Please put on the equipment you'd like to enchant first.";
+			mes "[蔬菜附魔师]";
+			mes "请先把要附魔的波利村蔬菜装备在头饰下段。";
 			close;
 		case 19238:	// PoringTownOnion
 		case 19239:	// PoringTownCarrot
 			break;
 		default:
-			mes "[Veggie Enchanter]";
-			mes "This is not a vegetable!?";
+			mes "[蔬菜附魔师]";
+			mes "这可不是波利村的大葱或胡萝卜呀！";
 			close;
 		}
 		if (getequipcardid(EQI_HEAD_LOW,3) > 0) {
-			mes "[Veggie Enchanter]";
-			mes "This vegetable cannot be enchanted anymore.";
+			mes "[蔬菜附魔师]";
+			mes "这棵菜已经附过魔了。想换效果，得先重置附魔。";
 			close;
 		}
 		if (countitem(909) < 50 || Zeny < 20000) {
-			mes "[Veggie Enchanter]";
-			mes "This enchant requires 50 Jellopy and 20,000z..... But... you don't have them.";
+			mes "[蔬菜附魔师]";
+			mes "材料或钱不够。附魔需要 50 个杰勒比结晶和 20,000 Zeny。";
 			close;
 		}
 		delequip EQI_HEAD_LOW;
@@ -76,13 +76,13 @@ prt_fild05,174,238,7	script	Veggie Enchanter#0	4_F_02,2,2,{
 			else if (.@r < 5356) .@card = 4993;	// SPdrain1
 
 			getitem2 .@equip_id,1,1,0,0,0,0,0,.@card;
-			mes "[Veggie Enchanter]";
-			mes "Tada! Enchant is done! Check your vegetable.";
+			mes "[蔬菜附魔师]";
+			mes "锵锵！附魔成功！快看看背包里的蔬菜多了什么效果吧！";
 			specialeffect2 EF_REPAIRWEAPON;
 			close;
 		}
-		mes "[Veggie Enchanter]";
-		mes "It must have been a rotten vegetable. It's a shame that I can't stand this level of power...";
+		mes "[蔬菜附魔师]";
+		mes "糟了！这棵菜没撑住，附魔失败，装备也碎了……";
 		specialeffect2 EF_LORD;
 		close;
 	case 3:
@@ -90,25 +90,25 @@ prt_fild05,174,238,7	script	Veggie Enchanter#0	4_F_02,2,2,{
 
 		switch( .@equip_id ) {
 		case -1:
-			mes "[Veggie Enchanter]";
-			mes "Please put on the equipment you'd like to enchant first.";
+			mes "[蔬菜附魔师]";
+			mes "请先把要重置的波利村蔬菜装备在头饰下段。";
 			close;
 		case 19238:	// PoringTownOnion
 		case 19239:	// PoringTownCarrot
 			break;
 		default:
-			mes "[Veggie Enchanter]";
-			mes "This is not a vegetable!?";
+			mes "[蔬菜附魔师]";
+			mes "这可不是波利村的大葱或胡萝卜呀！";
 			close;
 		}
 		if (getequipcardid(EQI_HEAD_LOW,3) == 0) {
-			mes "[Veggie Enchanter]";
-			mes "This is a vegetable that has never been fortified...";
+			mes "[蔬菜附魔师]";
+			mes "这棵菜还没附过魔，不用重置。";
 			close;
 		}
 		if (countitem(909) < 50 || Zeny < 20000) {
-			mes "[Veggie Enchanter]";
-			mes "This enchant requires 50 Jellopy and 20,000z..... But... you don't have them.";
+			mes "[蔬菜附魔师]";
+			mes "材料或钱不够。重置需要 50 个杰勒比结晶和 20,000 Zeny。";
 			close;
 		}
 		delequip EQI_HEAD_LOW;
@@ -117,20 +117,20 @@ prt_fild05,174,238,7	script	Veggie Enchanter#0	4_F_02,2,2,{
 
 		if (rand(100) < 70) {
 			getitem .@equip_id,1;
-			mes "[Veggie Enchanter]";
-			mes "The item is complete! Check it out.";
+			mes "[蔬菜附魔师]";
+			mes "重置成功，附魔效果已清除！快去背包里看看吧。";
 			specialeffect2 EF_REPAIRWEAPON;
 			close;
 		}
-		mes "[Veggie Enchanter]";
-		mes "It must have been a rotten vegetable. It's a shame that I can't stand this level of power...";
+		mes "[蔬菜附魔师]";
+		mes "糟了！这棵菜没撑住，重置失败，装备也碎了……";
 		specialeffect2 EF_LORD;
 		close;
 	}
 	end;
 
 OnTouch:
-	npctalk "Veggie Enchanter: Make your green onion or carrot stronger!", "", bc_self;
+	npctalk "蔬菜附魔师：想让大葱或胡萝卜变得更厉害吗？来找我附魔吧！", "", bc_self;
 	end;
 }
 
@@ -138,51 +138,51 @@ OnTouch:
 // Instance
 prt_fild05,145,235,5	script	Emily#0	4_GEFFEN_03,4,4,{
 	if (BaseLevel < 30) {
-		mes "[Emily]";
-		mes "Wow~ You look like a novice. I do want to adventure with you someday when you grow up!";
+		mes "[艾米莉]";
+		mes "等你基础等级到了 30 级，一起去冒险吧！波利村只开放给 30～60 级的新手。";
 		close;
 	}
 	if (BaseLevel > 60) {
-		mes "[Emily]";
-		mes "Oh, now you are stronger than me. How did you grow so fast?";
+		mes "[艾米莉]";
+		mes "你已经超过 60 级了，比我还厉害！";
 		next;
-		mes "[Emily]";
-		mes "I should find another adventurer who is similar with my level. It's been nice knowing you.";
+		mes "[艾米莉]";
+		mes "我要找和我等级相近的冒险者了。很高兴认识你！";
 		close;
 	}
 	if (isbegin_quest(12416) == 0) {
-		mes "[Emily]";
-		mes "My name is Emily. I was waiting for someone who will go on adventures with me!";
+		mes "[艾米莉]";
+		mes "我叫艾米莉，一直在等愿意和我一起冒险的人！";
 		next;
-		select("Who said I will adventure with you?");
-		mes "[Emily]";
-		mes "Well, come one. Don't be stern. Listen, you can decide after listening to my story. Of course, I can give you a proper reward.";
+		select("谁说要和你一起去？");
+		mes "[艾米莉]";
+		mes "别急着拒绝嘛！先听听我的故事再决定，当然也少不了报酬。";
 		next;
-		if (select( "Proper Reward?", "I'm not interested." ) == 2) {
-			mes "[Emily]";
-			mes "How square! It's much better to be together!";
+		if (select( "什么报酬？", "我不感兴趣。" ) == 2) {
+			mes "[艾米莉]";
+			mes "真固执！一起冒险多好啊！";
 			close;
 		}
-		mes "[Emily]";
-		mes "Yes! Proper Reward.";
+		mes "[艾米莉]";
+		mes "没错，有报酬！";
 		next;
-		mes "[Emily]";
-		mes "It seems this Poring Village can be defeated by beginners just like us. It's just a wild guess though...";
+		mes "[艾米莉]";
+		mes "波利村看起来连我们这样的新手都能攻克，不过这只是我的猜想啦……";
 		next;
-		mes "[Emily]";
-		mes "Well, actually I cannot give you the reward officially through adventurer association. But we can separate the income after hunting.";
+		mes "[艾米莉]";
+		mes "其实我没法通过冒险者协会支付报酬。不过，我们可以分狩猎所得。";
 		next;
-		select("But 50-50 sounds fair to me.");
-		mes "[Emily]";
-		mes "No way. 70-30. And I'm 70 of course.";
+		select("那就五五分吧。");
+		mes "[艾米莉]";
+		mes "不行，七三分。我当然拿七成！";
 		next;
-		select("It's gotta be 50-50 or it's no good");
-		mes "[Emily]";
-		mes "How about 60-40!!";
+		select("五五分，不然免谈。");
+		mes "[艾米莉]";
+		mes "六四分总可以吧！";
 		next;
-		select("50-50 ...");
-		mes "[Emily]";
-		mes "This drives me crazy. OK, 50-50. Let's go with this.";
+		select("五五分……");
+		mes "[艾米莉]";
+		mes "真拿你没办法！就五五分。签好约，再来找我。";
 		setquest 12416;	// Contract with Emily
 		completequest 12416;
 		close;
@@ -192,70 +192,72 @@ prt_fild05,145,235,5	script	Emily#0	4_GEFFEN_03,4,4,{
 		break;
 	case 0:
 	case 1:
-		mes "^ff0000Any processing of monsters such as monster taming inside the dungeon will not be considered a normal progress. Please note that.^000000";
+		mes "^ff0000在副本内驯服怪物等操作不算正常击杀，可能影响进度。^000000";
 		next;
-		mes "^ff0000In beginner mode, the player transforms into a monster. Please note that the existing transformation effect disappears when entering and proceeding.^000000";
+		mes "^ff0000新手模式会变身为怪物，原有变身效果会消失。^000000";
 		next;
-		mes "[Emily]";
-		mes "So, are you ready?";
+		mes "[艾米莉]";
+		mes "准备好了吗？";
 		next;
-		mes "[Emily]";
-		mes "You look very tired.";
+		mes "[艾米莉]";
+		mes "你看起来很累。";
 		next;
-		mes "[Emily]";
-		mes "Why don't you come back after a while? Take a break for now.";
+		mes "[艾米莉]";
+		mes "波利村还在冷却，先休息一下吧。";
 		close;
 	case 2:
-		mes "^ff0000Any processing of monsters such as monster taming inside the dungeon will not be considered a normal progress. Please note that.^000000";
+		mes "^ff0000在副本内驯服怪物等操作不算正常击杀，可能影响进度。^000000";
 		next;
-		mes "^ff0000In beginner mode, the player transforms into a monster. Please note that the existing transformation effect disappears when entering and proceeding. ^000000";
+		mes "^ff0000新手模式会变身为怪物，原有变身效果会消失。^000000";
 		next;
-		mes "[Emily]";
-		mes "So, are you ready?";
+		mes "[艾米莉]";
+		mes "准备好了吗？";
 		next;
-		mes "^0000ffAll Traces of the Poring Village quest were removed. Now, talk to Emily again to enter^000000";
+		mes "^0000ff冷却记录已清除。请再与艾米莉对话。^000000";
 		erasequest 12417;
 		close;
 	}
-	mes "^ff0000Any processing of monsters such as monster taming inside the dungeon will not be considered a normal progress. Please note that.^000000";
+	mes "^ff0000在副本内驯服怪物等操作不算正常击杀，可能影响进度。^000000";
 	next;
-	mes "^ff0000In beginner mode, the player transforms into a monster. Please note that the existing transformation effect disappears when entering and proceeding.^000000";
+	mes "^ff0000新手模式会变身为怪物，原有变身效果会消失。^000000";
 	next;
-	mes "[Emily]";
-	mes "So, are you ready?";
+	mes "[艾米莉]";
+	mes "准备好了吗？";
 	if (isbegin_quest(12418) == 0)
 		setquest 12418;	// First Visit to Poring Village
 	next;
 	if (getcharid(1) < 1) {
-		mes "[Emily]";
-		mes "Hmm you should create a party first to start this grand adventure.";
+		mes "[艾米莉]";
+		mes "请先组队，单人挑战也要建队。";
 		close;
 	}
 	.@md_name$ = "Poring Village";
 
 	if (is_party_leader())
-		.@menu$[0] = "Create the entrance";
+		.@menu$[0] = "队长创建波利村";
 	if (instance_live_info(ILI_NAME, instance_id(IM_PARTY)) == .@md_name$)
-		.@menu$[1] = "Enter the dungeon";
+		.@menu$[1] = "进入波利村";
 
-	switch( select( .@menu$[0], .@menu$[1], "Cancel" ) ) {
+	switch( select( .@menu$[0], .@menu$[1], "取消" ) ) {
 	case 1:
-		mes "[Emily]";
-		mes "Now I'm looking for the entrance, please talk to me again after it's totally open.";
-		instance_create(.@md_name$);
+		mes "[艾米莉]";
+		mes "我来找入口，开启后请大家各自再和我说话。";
+		.@instance = instance_create(.@md_name$);
+		if (.@instance > 0)
+			callfunc "F_CzInstanceMode", .@instance;
 		close;
 	case 2:
 		switch( instance_enter(.@md_name$) ) {
 		case IE_OTHER:
-			mes "An unknown error occurred.";
+			mes "入场失败，请稍后再试。";
 			close;
 		case IE_NOINSTANCE:
-			mes "^ff0000Time's crack is not created yet.^000000";
+			mes "入口尚未开启。";
 			close;
 		case IE_NOMEMBER:
 			end;
 		case IE_OK:
-			mapannounce "prt_fild05", "Party member " + strcharinfo(0) + " of the party " + getpartyname(getcharid(0)) + " enters " + .@md_name$ + ".", bc_map,0xFF9900;
+			mapannounce "prt_fild05", "冒险者" + strcharinfo(0) + "（队伍：" + getpartyname(getcharid(0)) + "）进入了波利村（" + .@md_name$ + "）。", bc_map,0xFF9900;
 			setquest 12417;	// Overcoming fatigue
 			// warp "1@begi",100,22;
 			end;
@@ -268,7 +270,7 @@ prt_fild05,145,235,5	script	Emily#0	4_GEFFEN_03,4,4,{
 
 OnTouch:
 	if (isbegin_quest(12416) == 0 && BaseLevel >= 30 && BaseLevel <= 60)
-		npctalk "Emily: Hey, there! May I talk to you for a minute?";
+		npctalk "艾米莉：嘿，冒险者！能过来聊两句吗？";
 	end;
 
 OnInit:
@@ -296,14 +298,14 @@ OnInstanceInit:
 }
 
 1@begi,106,30,5	script	#start_wp1_1	4_GEFFEN_03,{
-	mes "[Emily]";
-	mes "Let's go forward.";
+	mes "[艾米莉]";
+	mes "往东走，跟我到前面的路障那儿去。";
 	close;
 
 OnStart:
-	npctalk "Emily: So.. is this Poring Village?";
+	npctalk "艾米莉：咦……这儿就是波利村吗？";
 	sleep 2000;
-	npctalk "Emily: OK. Let's go!";
+	npctalk "艾米莉：好，往东走，跟上我！";
 	sleep 2000;
 	disablenpc();
 	donpcevent instance_npcname("#start_wp1_2") + "::OnStart";
@@ -312,31 +314,31 @@ OnStart:
 }
 
 1@begi,140,37,5	script	#start_wp1_2	4_GEFFEN_03,{
-	mes "[Emily]";
-	mes "I'm going to start slowly now...";
+	mes "[艾米莉]";
+	mes "前面有路障，咱们慢慢靠近，先看看动静……";
 	close;
 
 OnStart:
 	enablenpc();
 	sleep 1000;
-	npctalk "Emily: Hmmm. It seems they made barriers not to let us go easily.";
+	npctalk "艾米莉：嗯……连路都封了，摆明了不想让咱们过去嘛！";
 	sleep 3000;
-	npctalk "Emily: I'm quite sure Poring gathered a lot of treasure somewhere.";
+	npctalk "艾米莉：我敢打赌，波利一定在村里藏了好多宝贝！";
 	sleep 4000;
-	mapannounce 'map_begi$, "???: I can hear a human's voice. Make them welcome, everybody.", bc_map, 0xFFFF00;
+	mapannounce 'map_begi$, "？？？：有人类的声音。大伙儿，好好招待一下客人！", bc_map, 0xFFFF00;
 	sleep 4000;
-	npctalk "Emily: What is it saying?";
+	npctalk "艾米莉：它在说什么呀？";
 	sleep 3000;
-	npctalk "Emily: It sounds someone is rushing here... ";
+	npctalk "艾米莉：听，好像有一大群东西冲过来了……";
 	sleep 2500;
-	mapannounce 'map_begi$, "???: Don't let them run! Take all valuable items from them!", bc_map, 0xFFFF00;
+	mapannounce 'map_begi$, "？？？：别让他们跑了！把值钱的东西都抢过来！", bc_map, 0xFFFF00;
 	sleep 2500;
-	npctalk "Emily: Well... OK. They don't seem very friendly. Quick, hide!";
+	npctalk "艾米莉：呃……看来它们不太友好。快躲起来！";
 	sleep 4000;
 	// disablenpc();
 	hideonnpc();	// hideonnpc instead of disablenpc (official) to display text on rAthena
 	sleep 1000;
-	npctalk "Emily: Oooops. Can't you hide? Well..... Cheer up!";
+	npctalk "艾米莉：哎呀，你不会躲？那就等路障一开，沿路打倒波利吧！加油！";
 	// disablenpc instance_npcname("#poring_wl18");
 	hideonnpc instance_npcname("#poring_wl18");
 	specialeffect EF_LORD,AREA, instance_npcname("#poring_wl18");
@@ -413,11 +415,11 @@ OnMobDead:
 	if (mobcount( 'map_begi$, instance_npcname("poring_village_1") + "::OnMobDead" ) > 3)
 		end;
 	killmonster 'map_begi$, instance_npcname("poring_village_1") + "::OnMobDead";
-	mapannounce 'map_begi$, "Emily: Wow~ You are quite strong! You defeated all these Porings!", bc_map, 0xFFFF00;
+	mapannounce 'map_begi$, "艾米莉：哇！这么多波利都被你打倒了，真厉害！", bc_map, 0xFFFF00;
 	sleep 2000;
-	mapannounce 'map_begi$, "Emily: But the Poring looks unique somehow. Be careful!", bc_map, 0xFFFF00;
+	mapannounce 'map_begi$, "艾米莉：小心！打倒（132,103）的波利首领，才能往东走！", bc_map, 0xFFFF00;
 	sleep 2000;
-	mapannounce 'map_begi$, "Emily: Ah, there is a unique force if you go near the column of blue light.", bc_map, 0xFFFF00;
+	mapannounce 'map_begi$, "艾米莉：靠近蓝色光柱就能变身，快试试！", bc_map, 0xFFFF00;
 	sleep 2000;
 	monster 'map_begi$,132,103,"--en--","MD_GOLDRING",1, instance_npcname("poring_village_1") + "::OnBossDead";
 	end;
@@ -531,9 +533,9 @@ OnMobDead:
 	if (mobcount( 'map_begi$, instance_npcname("poring_village_2") + "::OnMobDead" ) > 4)
 		end;
 	killmonster 'map_begi$, instance_npcname("poring_village_2") + "::OnMobDead";
-	mapannounce 'map_begi$, "Emily: Hmm.. here is another Boss... It looks strong...", bc_map, 0xFFFF00;
+	mapannounce 'map_begi$, "艾米莉：又来一个大家伙！去（42,173）打倒它吧！", bc_map, 0xFFFF00;
 	sleep 2000;
-	mapannounce 'map_begi$, "Emily: I'm not good at battle.. Let me look for treasure first. See you soon~", bc_map, 0xFFFF00;
+	mapannounce 'map_begi$, "艾米莉：我不擅长打架，先去找宝贝啦！打赢后穿过路障，沿路清掉波利哦！", bc_map, 0xFFFF00;
 	sleep 2000;
 	monster 'map_begi$,42,173,"--en--","MD_AMERING",1, instance_npcname("poring_village_2") + "::OnBossDead";
 	end;
@@ -613,17 +615,17 @@ OnMobDead:
 	if (mobcount( 'map_begi$, instance_npcname("poring_village_3") + "::OnMobDead" ) > 4)
 		end;
 	killmonster 'map_begi$, instance_npcname("poring_village_3") + "::OnMobDead";
-	mapannounce 'map_begi$, "King Poring: Excuse me... But... Would you please get back now?...", bc_map, 0xFFFF;
+	mapannounce 'map_begi$, "波利王：打扰一下……能不能请各位就此回去呢？", bc_map, 0xFFFF;
 	sleep 2000;
-	mapannounce 'map_begi$, "Emily: What? Who are you?", bc_map, 0xFFFF00;
+	mapannounce 'map_begi$, "艾米莉：咦？你是谁呀？", bc_map, 0xFFFF00;
 	sleep 2000;
-	mapannounce 'map_begi$, "King Poring: I am the leader of this Poring Village. Sorry for the late introduction.", bc_map, 0xFFFF;
+	mapannounce 'map_begi$, "波利王：失礼了，我是波利村的村长。", bc_map, 0xFFFF;
 	sleep 2000;
-	mapannounce 'map_begi$, "King Poring: Maybe there is some misunderstanding on our flyers. This village is so poor and has nothing valuable.", bc_map, 0xFFFF;
+	mapannounce 'map_begi$, "波利王：传单怕是让你们误会了。村里穷得很，哪有什么宝贝！", bc_map, 0xFFFF;
 	sleep 2000;
-	mapannounce 'map_begi$, "Emily: It's for me to judge after looking around more....", bc_map, 0xFFFF00;
+	mapannounce 'map_begi$, "艾米莉：有没有宝贝，我自己找！打赢后来（199,186）找我分宝吧！", bc_map, 0xFFFF00;
 	sleep 2000;
-	mapannounce 'map_begi$, "King Poring: Ugh.... I don't like fighting but there is no choice.", bc_map, 0xFFFF;
+	mapannounce 'map_begi$, "波利王：唉……非打不可吗？那就来（182,194）决一胜负吧！", bc_map, 0xFFFF;
 	sleep 2000;
 	monster 'map_begi$,182,194,"--en--","PORING",10;
 	for ( .@i = 0; .@i < 10; ++.@i ) {
@@ -645,13 +647,13 @@ OnBossDead:
 OnTouch:
 	switch( rand(3) ) {
 	case 0:
-		unittalk getcharid(3), "" + strcharinfo(0) + " : Ohhhhh!!! Release the parrot inside!!!!";
+		unittalk getcharid(3), "" + strcharinfo(0) + "：哇啊！我心里的鹦鹉飞出来啦！";
 		break;
 	case 1:
-		unittalk getcharid(3), "" + strcharinfo(0) + " : I think it's ok to peck someone right now!!";
+		unittalk getcharid(3), "" + strcharinfo(0) + "：突然好想找个人啄两下！";
 		break;
 	case 2:
-		unittalk getcharid(3), "" + strcharinfo(0) + " : Have you been bitten by a mad parrot?";
+		unittalk getcharid(3), "" + strcharinfo(0) + "：被发狂的鹦鹉咬过吗？";
 		break;
 	}
 	transform 1629,60000;
@@ -664,12 +666,12 @@ OnTouch:
 
 
 1@begi,199,186,5	script	#gift	4_GEFFEN_03,{
-	mes "[Emily]";
-	mes "You can have all of the items you find in this dungeon. I already have some.";
+	mes "[艾米莉]";
+	mes "副本里找到的东西都归你吧，我已经有一些了。";
 	next;
 	if (isbegin_quest(12418) == 1) {
-		mes "[Emily]";
-		mes "Ah, I found some items. Let me give you one of them. Just to celebrate your first visit!";
+		mes "[艾米莉]";
+		mes "对了！这是你第一次来波利村，送你一件我捡到的纪念品！";
 		next;
 		if (rand(100) < 50)
 			getitem 19238,1;	// PoringTownOnion
@@ -677,10 +679,11 @@ OnTouch:
 			getitem 19239,1;	// PoringTownCarrot
 		completequest 12418;
 	}
-	mes "[Emily]";
-	mes "I don't need this novice box. You can take it. Now, let's go out side!";
+	mes "[艾米莉]";
+	mes "这个波利宝箱也给你。领取后就一起离开波利村吧！";
 	close2;
 	getitem 23302,1;	// PoringsPreciousBox
+	if (cz_day_instance) callfunc "F_CzDayClear", 1;
 	warp "prt_fild05",149,238;
 	end;
 }

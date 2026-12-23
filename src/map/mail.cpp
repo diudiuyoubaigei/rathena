@@ -343,7 +343,7 @@ void mail_getattachment(map_session_data* sd, struct mail_message* msg, int32 ze
 			}
 
 			// Reduce the pending weight
-			sd->mail.pending_weight -= ( id->weight * item[i].amount );
+			sd->mail.pending_weight -= std::min<uint64>(sd->mail.pending_weight, uint64(id->weight) * item[i].amount);
 
 			// Check if it is a pet egg
 			std::shared_ptr<s_pet_db> pet = pet_db_search( item[i].nameid, PET_EGG );
@@ -352,7 +352,8 @@ void mail_getattachment(map_session_data* sd, struct mail_message* msg, int32 ze
 			if( pet != nullptr && item[i].card[0] == 0 ){
 				// Create a new pet
 				if( pet_create_egg( sd, item[i].nameid ) ){
-					sd->mail.pending_slots--;
+					if (sd->mail.pending_slots)
+						sd->mail.pending_slots--;
 					item_received = true;
 				}else{
 					// Do not send receive packet so that the mail is still displayed with item attachment
@@ -361,7 +362,7 @@ void mail_getattachment(map_session_data* sd, struct mail_message* msg, int32 ze
 					break;
 				}
 			}else{
-				char check = pc_checkadditem( sd, item[i].nameid, item[i].amount );
+				char check = pc_checkadditem( sd, item[i], item[i].amount );
 
 				// Add the item normally
 				if( check != CHKADDITEM_OVERAMOUNT && pc_additem( sd, &item[i], item[i].amount, LOG_TYPE_MAIL ) == ADDITEM_SUCCESS ){
@@ -369,7 +370,7 @@ void mail_getattachment(map_session_data* sd, struct mail_message* msg, int32 ze
 
 					// Only reduce slots if it really required a new slot
 					if( check == CHKADDITEM_NEW ){
-						sd->mail.pending_slots -= id->inventorySlotNeeded( item[i].amount );
+						sd->mail.pending_slots -= std::min<uint32>(sd->mail.pending_slots, id->inventorySlotNeeded(item[i].amount));
 					}
 				}else{
 					// Do not send receive packet so that the mail is still displayed with item attachment

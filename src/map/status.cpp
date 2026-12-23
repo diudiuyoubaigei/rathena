@@ -14,6 +14,7 @@
 #include <common/nullpo.hpp>
 #include <common/random.hpp>
 #include <common/showmsg.hpp>
+#include <common/socket.hpp>
 #include <common/strlib.hpp>
 #include <common/timer.hpp>
 #include <common/utilities.hpp>
@@ -30,6 +31,7 @@
 #include "mercenary.hpp"
 #include "mob.hpp"
 #include "npc.hpp"
+#include "party.hpp"
 #include "path.hpp"
 #include "pc.hpp"
 #include "pc_groups.hpp"
@@ -1626,6 +1628,7 @@ int32 status_damage(block_list *src,block_list *target,int64 dhp, int64 dsp, int
 			dhp = status->hp - 1;
 	}
 
+	const uint32 hp_before_damage = status->hp;
 	status->hp-= hp;
 	status->sp-= sp;
 	status->ap-= ap;
@@ -1635,6 +1638,23 @@ int32 status_damage(block_list *src,block_list *target,int64 dhp, int64 dsp, int
 		status->hp = 1;
 		status->sp = 1;
 		if (!sp) sp = 1; // To make sure the status bar is updated
+	}
+
+	// Compare actual HP after caps, absorption and Coma; do not count SP-only damage or taps.
+	if (src && !(flag & 4) && status->hp < hp_before_damage) {
+		party_record_damage(*src, *target);
+		// Only resolve an owner for the three training classes. Never share this
+		// loss with a party or follow a replacement spawn of the same class.
+		auto* md = BL_CAST(BL_MOB, target);
+		if (md && md->mob_id >= 21064 && md->mob_id <= 21066 && src->m == md->m && src != target) {
+			auto* owner = battle_get_master(src);
+			auto* sd = BL_CAST(BL_PC, owner);
+			if (sd && sd->dummy_trial.target(md->id, md->m, md->mob_id, md->npc_event) &&
+				sd->m == md->m && sd->prev && sd->state.active && !sd->state.autotrade &&
+				!sd->state.warping && !pc_isdead(sd) && session_isActive(sd->fd) &&
+				sd->dummy_trial.hit(gettick(), hp_before_damage, status->hp))
+				pc_addeventtimer(sd, 1, cz_dummy::notice); // Optional; the report needs no timer slot.
+		}
 	}
 
 	if (sc && hp && status->hp) {
@@ -1690,7 +1710,10 @@ int32 status_damage(block_list *src,block_list *target,int64 dhp, int64 dsp, int
 	* &4: Delete object from memory. (One time spawn mobs)
 	**/
 	switch (target->type) {
-		case BL_PC:  flag = pc_dead((TBL_PC*)target,src); break;
+		case BL_PC:
+			party_clear_participation(*static_cast<map_session_data*>(target));
+			flag = pc_dead((TBL_PC*)target,src);
+			break;
 		case BL_MOB: flag = mob_dead((TBL_MOB*)target, src, flag&4?3:0); break;
 		case BL_HOM: flag = hom_dead((TBL_HOM*)target); break;
 		case BL_MER: flag = mercenary_dead((TBL_MER*)target); break;
@@ -1789,8 +1812,15 @@ int32 status_damage(block_list *src,block_list *target,int64 dhp, int64 dsp, int
 	return (int32)(hp+sp+ap);
 }
 
+static map_session_data* party_support_caster(block_list* src)
+{
+	map_session_data* sd = BL_CAST(BL_PC, src);
+	return sd && !sd->skillitem && !sd->state.autocast ? sd : nullptr;
+}
+
 /**
  * Heals an object
+ * @param src: Caster of an explicit healing skill, otherwise nullptr
  * @param bl: Object to heal [PC|MOB|HOM|MER|ELEM]
  * @param hhp: How much HP to heal
  * @param hsp: How much SP to heal
@@ -1800,7 +1830,7 @@ int32 status_damage(block_list *src,block_list *target,int64 dhp, int64 dsp, int
  *		Forced healing overrides heal impedement statuses (Berserk)
  * @return hp+sp+ap
  */
-int32 status_heal(block_list *bl,int64 hhp,int64 hsp, int64 hap, int32 flag)
+static int32 status_heal_impl(block_list* src, block_list* bl, int64 hhp, int64 hsp, int64 hap, int32 flag)
 {
 	status_change *sc;
 	int32 hp = (int32)cap_value(hhp,INT_MIN,INT_MAX);
@@ -1869,6 +1899,9 @@ int32 status_heal(block_list *bl,int64 hhp,int64 hsp, int64 hap, int32 flag)
 	// Send HP update to client
 	switch(bl->type) {
 	case BL_PC:
+		// hp is the effective gain after damage conversion, healing blocks and the max-HP cap.
+		if (hp > 0 && src != bl && party_support_caster(src))
+			party_record_support(src, bl);
 		pc_heal(reinterpret_cast<map_session_data*>(bl), hp, sp, ap, flag);
 		break;
 	case BL_MOB:
@@ -1886,6 +1919,16 @@ int32 status_heal(block_list *bl,int64 hhp,int64 hsp, int64 hap, int32 flag)
 	}
 
 	return (int32)hp+sp+ap;
+}
+
+int32 status_heal(block_list* bl, int64 hp, int64 sp, int64 ap, int32 flag)
+{
+	return status_heal_impl(nullptr, bl, hp, sp, ap, flag);
+}
+
+int32 status_skill_heal(block_list* src, block_list* bl, int64 hp, int64 sp, int32 flag)
+{
+	return status_heal_impl(src, bl, hp, sp, 0, flag);
 }
 
 /**
@@ -1951,7 +1994,7 @@ int32 status_percent_change(block_list *src, block_list *target, int8 hp_rate, i
 		if (flag)
 			status_damage(src, target, INT_MAX, 0, 0, (!src||src==target?5:1), 0);
 		else
-			status_heal(target, INT_MAX, 0, 0);
+			status_skill_heal(src, target, INT_MAX);
 	}
 	if (sp > INT_MAX) {
 		sp -= INT_MAX;
@@ -1969,7 +2012,7 @@ int32 status_percent_change(block_list *src, block_list *target, int8 hp_rate, i
 	}
 	if (flag)
 		return status_damage(src, target, hp, sp, ap, 0, (!src||src==target?5:1), 0);
-	return status_heal(target, hp, sp, ap, 0);
+	return status_heal_impl(src, target, hp, sp, ap, 0);
 }
 
 /**
@@ -10296,6 +10339,33 @@ bool status_change_start(block_list* src, block_list* bl, sc_type type, int32 ra
 	return true;
 }
 
+// Explicit party buffs only: a non-debuff flag alone also includes markers and toggles.
+static bool party_useful_buff(sc_type type, int32 old_level, int32 old_value, int32 level, int32 value, int32 duration)
+{
+	switch (type) {
+		case SC_BLESSING: case SC_INCREASEAGI: case SC_ANGELUS: case SC_IMPOSITIO:
+		case SC_SUFFRAGIUM: case SC_MAGNIFICAT: case SC_GLORIA: case SC_ASPERSIO:
+		case SC_KYRIE: case SC_ASSUMPTIO: case SC_EXPIATIO:
+		case SC_LAUDAAGNUS: case SC_LAUDARAMUS: case SC_SECRAMENT: case SC_COMPETENTIA:
+		case SC_ADRENALINE: case SC_ADRENALINE2: case SC_WEAPONPERFECTION: case SC_OVERTHRUST:
+		case SC_DEVOTION: case SC_PROVIDENCE: case SC_WINDWALK: case SC_POEMBRAGI:
+		case SC_APPLEIDUN: case SC_FORTUNE: case SC_SERVICE4U: case SC_WHISTLE:
+		case SC_ASSNCROS: case SC_HUMMING: case SC_TUNAPARTY: case SC_SHRIMP:
+		case SC_SHRIMPBLESSING:
+			break;
+		default:
+			return false;
+	}
+	if (duration <= 0 || level <= 0)
+		return false;
+	// A timer reset alone is not a new contribution. Devotion stores the caster ID in val1.
+	if (type == SC_DEVOTION)
+		return old_level == 0;
+	if (type == SC_KYRIE || type == SC_TUNAPARTY)
+		return level >= old_level && value > old_value;
+	return level > old_level;
+}
+
 /**
  * Applies given status change and executes all related actions
  * This function handles all immunities that should be checked at the end of delay
@@ -10662,6 +10732,17 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 	}
 
 	std::shared_ptr<s_status_change_db> scdb = status_db.find(type);
+
+	// Statuses can also come from items, passives, or loading. Only attribute a matching active cast.
+	const auto* caster = sd && scdb && sd->status.party_id && (src != bl || type == SC_MEDIALE) &&
+		!(flag & SCSTART_LOADED) && !scdb->flag[SCF_DEBUFF]
+		? party_support_caster(src) : nullptr;
+	const bool party_cast = caster && caster->ud.skill_id &&
+		(skill_get_sc(caster->ud.skill_id) == type || (type == SC_FRESHSHRIMP && caster->ud.skill_id == SU_SHRIMPARTY));
+	// Snapshot before end-on-start processing can remove the old effect (e.g. lower-level Impositio).
+	const auto* previous = party_cast ? sc->getSCE(type) : nullptr;
+	const int32 old_level = previous ? previous->val1 : 0;
+	const int32 old_value = previous ? previous->val2 : 0;
 
 	// Check for OPT1 stacking
 	if (sc->opt1 > OPT1_NONE && scdb->opt1 > OPT1_NONE) {
@@ -13196,6 +13277,7 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 		tick = tick_time;
 
 	status_change_entry* sce = sc->getSCE(type);
+	const bool party_buff = party_cast && src != bl && party_useful_buff(type, old_level, old_value, val1, val2, tick);
 	bool sc_isnew = true;
 
 	if (sce != nullptr) {
@@ -13210,6 +13292,8 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 	sce->val2 = val2;
 	sce->val3 = val3;
 	sce->val4 = val4;
+	// Only the healing timers below use this runtime attribution; ground units supply it on placement.
+	sce->heal_caster_char_id = party_cast ? caster->status.char_id : 0;
 	if (tick >= 0)
 		sce->timer = add_timer(gettick() + tick, status_change_timer, bl->id, type);
 	else
@@ -13345,6 +13429,9 @@ static bool status_change_start_post_delay(block_list* src, block_list* bl, sc_t
 				status_zap(bl, val1 ? val1 : 0, val2 ? val2 : 0);
 			break;
 	}
+
+	if (party_buff && sc->getSCE(type) == sce)
+		party_record_support(src, bl);
 
 	if( opt_flag[SCF_ONTOUCH] && sd && !sd->npc_ontouch_.empty() )
 		npc_touchnext_areanpc(sd,false); // Run OnTouch_ on next char in range
@@ -14609,7 +14696,7 @@ TIMER_FUNC(status_change_timer){
 			int32 heal = status->max_hp * (sce->val1 + 4) / 100;
 			if( sc && sc->getSCE(SC_AKAITSUKI) && heal )
 				heal = ~heal + 1;
-			status_heal(bl, heal, 0, 3);
+			status_skill_heal(map_charid2sd(sce->heal_caster_char_id), bl, heal, 0, 3);
 			sc_timer_next(5000 + tick);
 			return 0;
 		}
@@ -14695,7 +14782,7 @@ TIMER_FUNC(status_change_timer){
 			if (sc && sc->getSCE(SC_AKAITSUKI) && hp)
 				hp = ~hp + 1;
 			if (status->hp != status->max_hp)
-				status_heal(bl, hp, 0, 0);
+				status_skill_heal(map_charid2sd(sce->heal_caster_char_id), bl, hp);
 			sc_timer_next(3000 + tick);
 			return 0;
 		}
@@ -14964,14 +15051,14 @@ TIMER_FUNC(status_change_timer){
 		break;
 	case SC_KINGS_GRACE:
 		if( --(sce->val4) >= 0 ) {
-			status_percent_heal(bl, sce->val2, 0);
+			status_percent_heal(bl, sce->val2, 0, 0, map_charid2sd(sce->heal_caster_char_id));
 			sc_timer_next(1000 + tick);
 			return 0;
 		}
 		break;
 	case SC_FRIGG_SONG:
 		if( --(sce->val4) >= 0 ) {
-			status_heal(bl, sce->val3, 0, 0);
+			status_skill_heal(map_charid2sd(sce->heal_caster_char_id), bl, sce->val3);
 			sc_timer_next(1000 + tick);
 			return 0;
 		}
@@ -15061,7 +15148,7 @@ TIMER_FUNC(status_change_timer){
 		break;
 	case SC_FRESHSHRIMP:
 		if (--(sce->val4) >= 0) {
-			status_heal(bl, sce->val2, 0, 2);
+			status_skill_heal(map_charid2sd(sce->heal_caster_char_id), bl, sce->val2, 0, 2);
 			sc_timer_next((10000 - ((sce->val1 - 1) * 1000)) + tick);
 			return 0;
 		}
@@ -15096,7 +15183,7 @@ TIMER_FUNC(status_change_timer){
 			if (!unity_src || status_isdead(*unity_src) || unity_src->m != bl->m || !check_distance_bl(bl, unity_src, 11))
 				break;
 
-			status_heal(bl, 150 * sce->val1, 0, 2);
+			status_skill_heal(map_charid2sd(sce->heal_caster_char_id), bl, 150 * sce->val1, 0, 2);
 			sc_timer_next(3000 + tick);
 			return 0;
 		}
@@ -15107,7 +15194,7 @@ TIMER_FUNC(status_change_timer){
 		return 0;
 	case SC_HELPANGEL:
 		if (--(sce->val4) >= 0) {
-			status_heal(bl, 1000, 350, 0);	// Heal amount not displayed
+			status_skill_heal(map_charid2sd(sce->heal_caster_char_id), bl, 1000, 350);	// Heal amount not displayed
 			sc_timer_next(1000 + tick);
 			return 0;
 		}
@@ -15190,7 +15277,7 @@ TIMER_FUNC(status_change_timer){
 
 			int32 hp = sc->getSCE(SC_TALISMAN_OF_PROTECTION)->val3;
 
-			status_heal( bl, hp, 0, 0, 0 );
+			status_skill_heal( map_charid2sd(sce->heal_caster_char_id), bl, hp );
 			clif_skill_nodamage( nullptr, *bl, AL_HEAL, hp );
 			sc_timer_next(3000 + tick);
 			return 0;

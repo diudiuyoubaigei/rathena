@@ -52,6 +52,7 @@ struct auth_node* chrif_search(uint32 account_id);
 struct auth_node* chrif_auth_check(uint32 account_id, uint32 char_id, enum sd_state state);
 bool chrif_auth_delete(uint32 account_id, uint32 char_id, enum sd_state state);
 bool chrif_auth_finished( const map_session_data* sd );
+void chrif_detach(map_session_data& sd);
 
 void chrif_authreq(map_session_data* sd, bool autotrade);
 void chrif_authok(int32 fd);
@@ -71,10 +72,8 @@ int32 chrif_updatefamelist( const map_session_data& sd, e_rank ranktype );
 int32 chrif_buildfamelist(void);
 int32 chrif_save_scdata( const map_session_data* sd );
 int32 chrif_char_offline( const map_session_data* sd );
-int32 chrif_char_offline_nsd(uint32 account_id, uint32 char_id);
-int32 chrif_char_reset_offline(void);
+bool chrif_drain_saves();
 int32 send_users_tochar(void);
-int32 chrif_char_online( const map_session_data* sd );
 int32 chrif_changesex(map_session_data *sd, bool change_account);
 int32 chrif_divorce(int32 partner_id1, int32 partner_id2);
 

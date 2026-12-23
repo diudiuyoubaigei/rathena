@@ -64,9 +64,9 @@ int32 inter_recv_packet_length[] = {
 	-1,-1,10,10,  0,-1,12, 0,  0, 0, 0, 0,  0, 0,  0, 0,	// 3050-  Auction System [Zephyrus]
 	 6,-1, 6,-1, 16+NAME_LENGTH+ACHIEVEMENT_NAME_LENGTH, 0, 0, 0,  0, 0, 0, 0,  0, 0,  0, 0,	// 3060-  Quest system [Kevin] [Inkfish] / Achievements [Aleos]
 	-1,10, 6,-1,  0, 0, 0, 0,  0, 0, 0, 0, -1,10,  6,-1,	// 3070-  Mercenary packets [Zephyrus], Elemental packets [pakpil]
-	52,14,-1, 6,  0, 0, 0, 0,  0, 0,13,-1,  0, 0,  0, 0,	// 3080-  Pet System, Storage
+	52,14,-1, 6,  0, 0, 0, 0,  0, 0, 0, 0, -1,-1, -1,-1,	// 3080-  Pet System, Storage
 	-1,10,-1, 6,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0,  0, 0,	// 3090-  Homunculus packets [albator]
-	 2,-1, 6, 6,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0,  0, 0,	// 30A0-  Clan packets
+	 2,-1, 6, 6, -1,-1,-1, 0,  0, 0, 0, 0,  0, 0,  0, 0,	// 30A0-  Clans, farm, market, home
 };
 
 #ifndef WHISPER_MESSAGE_SIZE
@@ -598,59 +598,7 @@ void mapif_accinfo_ack( bool success, int32 map_fd, int32 u_fd, int32 u_aid, int
  * @param val either str or int, depending on type
  * @param type false when int, true otherwise
  **/
-void inter_savereg(uint32 account_id, uint32 char_id, const char *key, uint32 index, int64 int_value, const char* string_value, bool is_string)
-{
-	char esc_val[254*2+1];
-	char esc_key[32*2+1];
-
-	Sql_EscapeString(sql_handle, esc_key, key);
-	if( is_string && string_value ) {
-		Sql_EscapeString(sql_handle, esc_val, string_value);
-	}
-	if( key[0] == '#' && key[1] == '#' ) { // global account reg
-		if( session_isValid(login_fd) )
-			chlogif_send_global_accreg( key, index, int_value, string_value, is_string );
-		else {
-			ShowError("Login server unavailable, can't perform update on '%s' variable for AID:%" PRIu32 " CID:%" PRIu32 "\n",key,account_id,char_id);
-		}
-	} else if ( key[0] == '#' ) { // local account reg
-		if( is_string ) {
-			if( string_value ) {
-				if( SQL_ERROR == Sql_Query(sql_handle, "REPLACE INTO `%s` (`account_id`,`key`,`index`,`value`) VALUES ('%" PRIu32 "','%s','%" PRIu32 "','%s')", schema_config.acc_reg_str_table, account_id, esc_key, index, esc_val) )
-					Sql_ShowDebug(sql_handle);
-			} else {
-				if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `account_id` = '%" PRIu32 "' AND `key` = '%s' AND `index` = '%" PRIu32 "' LIMIT 1", schema_config.acc_reg_str_table, account_id, esc_key, index) )
-					Sql_ShowDebug(sql_handle);
-			}
-		} else {
-			if( int_value ) {
-				if( SQL_ERROR == Sql_Query(sql_handle, "REPLACE INTO `%s` (`account_id`,`key`,`index`,`value`) VALUES ('%" PRIu32 "','%s','%" PRIu32 "','%" PRId64 "')", schema_config.acc_reg_num_table, account_id, esc_key, index, int_value) )
-					Sql_ShowDebug(sql_handle);
-			} else {
-				if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `account_id` = '%" PRIu32 "' AND `key` = '%s' AND `index` = '%" PRIu32 "' LIMIT 1", schema_config.acc_reg_num_table, account_id, esc_key, index) )
-					Sql_ShowDebug(sql_handle);
-			}
-		}
-	} else { /* char reg */
-		if( is_string ) {
-			if( string_value ) {
-				if( SQL_ERROR == Sql_Query(sql_handle, "REPLACE INTO `%s` (`char_id`,`key`,`index`,`value`) VALUES ('%" PRIu32 "','%s','%" PRIu32 "','%s')", schema_config.char_reg_str_table, char_id, esc_key, index, esc_val) )
-					Sql_ShowDebug(sql_handle);
-			} else {
-				if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id` = '%" PRIu32 "' AND `key` = '%s' AND `index` = '%" PRIu32 "' LIMIT 1", schema_config.char_reg_str_table, char_id, esc_key, index) )
-					Sql_ShowDebug(sql_handle);
-			}
-		} else {
-			if( int_value ) {
-				if( SQL_ERROR == Sql_Query(sql_handle, "REPLACE INTO `%s` (`char_id`,`key`,`index`,`value`) VALUES ('%" PRIu32 "','%s','%" PRIu32 "','%" PRId64 "')", schema_config.char_reg_num_table, char_id, esc_key, index, int_value) )
-					Sql_ShowDebug(sql_handle);
-			} else {
-				if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `char_id` = '%" PRIu32 "' AND `key` = '%s' AND `index` = '%" PRIu32 "' LIMIT 1", schema_config.char_reg_num_table, char_id, esc_key, index) )
-					Sql_ShowDebug(sql_handle);
-			}
-		}
-	}
-}
+// Non-global registry writes belong to the same transaction as the character and its bags.
 
 // Load account_reg from sql (type=2)
 int32 inter_accreg_fromsql(uint32 account_id, uint32 char_id, int32 fd, int32 type)
@@ -1271,57 +1219,48 @@ int32 mapif_parse_WisToGM(int32 fd)
 // Save account_reg into sql (type=2)
 int32 mapif_parse_Registry(int32 fd)
 {
-	uint32 account_id = RFIFOL(fd, 4), char_id = RFIFOL(fd, 8);
-	uint16 count = RFIFOW(fd, 12);
-
-	if( count ) {
-		int32 cursor = 14, i;
-		bool isLoginActive = session_isActive(login_fd);
-
-		if( isLoginActive )
-			chlogif_upd_global_accreg(account_id,char_id);
-
-		for(i = 0; i < count; i++) {
-			size_t lenkey = RFIFOB( fd, cursor );
-			const char* src_key= RFIFOCP(fd, cursor + 1);
-			std::string key( src_key, lenkey );
-			cursor += static_cast<decltype(cursor)>( lenkey + 1 );
-
-			uint32  index = RFIFOL(fd, cursor);
-			cursor += 4;
-
-			switch (RFIFOB(fd, cursor++)) {
-				// int32
-				case 0:
-					inter_savereg( account_id, char_id, key.c_str(), index, RFIFOQ( fd, cursor ), nullptr, false );
-					cursor += 8;
-					break;
-				case 1:
-					inter_savereg( account_id, char_id, key.c_str(), index, 0, nullptr, false );
-					break;
-				// str
-				case 2:
-				{
-					size_t len_val = RFIFOB( fd, cursor );
-					const char* src_val= RFIFOCP(fd, cursor + 1);
-					std::string sval( src_val, len_val );
-					cursor += static_cast<decltype(cursor)>( len_val + 1 );
-					inter_savereg( account_id, char_id, key.c_str(), index, 0, sval.c_str(), true );
-					break;
-				}
-				case 3:
-					inter_savereg( account_id, char_id, key.c_str(), index, 0, nullptr, true );
-					break;
-				default:
-					ShowError("mapif_parse_Registry: unknown type %d\n",RFIFOB(fd, cursor - 1));
-					return 1;
-			}
-
-		}
-
-		if (isLoginActive)
-			chlogif_prepsend_global_accreg();
+	// Only login-owned ## variables use this legacy stream. Validate it before forwarding anything.
+	const size_t size = RFIFOW(fd,2);
+	if (size < 14) return 1;
+	const uint32 aid = RFIFOL(fd,4), cid = RFIFOL(fd,8);
+	const uint16 count = RFIFOW(fd,12);
+	if (!count || !session_isActive(login_fd)) return 0;
+	auto found = char_get_onlinedb().find(aid);
+	if (found == char_get_onlinedb().end() || !found->second || found->second->char_id != cid ||
+		found->second->server < 0 || found->second->server >= MAX_MAP_SERVERS || map_server[found->second->server].fd != fd) return 1;
+	struct Entry { const char* name; uint32 index; int64 value; const char* text; bool string; };
+	std::vector<Entry> entries;
+	size_t at = 14;
+	for (uint16 i = 0; i < count; ++i) {
+		if (at >= size) return 1;
+		const auto len = RFIFOB(fd,at++);
+		if (len < 4 || len > 33 || size-at < size_t(len)+5) return 1;
+		Entry entry{};
+		entry.name = RFIFOCP(fd,at);
+		if (entry.name[0] != '#' || entry.name[1] != '#' || entry.name[len-1] || memchr(entry.name,0,len-1)) return 1;
+		at += len;
+		memcpy(&entry.index,RFIFOP(fd,at),4);
+		at += 4;
+		const uint8 type = RFIFOB(fd,at++);
+		entry.string = type >= 2;
+		if (!type) {
+			if (size-at < 8) return 1;
+			memcpy(&entry.value,RFIFOP(fd,at),8);
+			at += 8;
+		} else if (type == 2) {
+			if (at >= size) return 1;
+			const auto n = RFIFOB(fd,at++);
+			if (!n || size-at < n) return 1;
+			entry.text = RFIFOCP(fd,at);
+			if (entry.text[n-1] || memchr(entry.text,0,n-1)) return 1;
+			at += n;
+		} else if (type > 3) return 1;
+		entries.push_back(entry);
 	}
+	if (at != size) return 1;
+	chlogif_upd_global_accreg(aid,cid);
+	for (const auto& e : entries) chlogif_send_global_accreg(e.name,e.index,e.value,e.text,e.string);
+	chlogif_prepsend_global_accreg();
 	return 0;
 }
 
@@ -1397,6 +1336,7 @@ int32 inter_check_length(int32 fd, int32 length)
 		if( RFIFOREST(fd) < 4 )
 			return 0;
 		length = RFIFOW(fd,2);
+		if (length < 4) { set_eof(fd); return 0; }
 	}
 
 	if( (int32)RFIFOREST(fd) < length )

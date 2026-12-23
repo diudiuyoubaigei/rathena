@@ -13,5 +13,5 @@ void SkillRejuvenation::castendNoDamageId(block_list *src, block_list *target, u
 	clif_skill_nodamage(src,*target,getSkillId(),skill_lv);
 	if (status_isimmune(target))
 		return;
-	status_percent_heal(target, 100, 100);
+	status_percent_heal(target, 100, 100, 0, src);
 }

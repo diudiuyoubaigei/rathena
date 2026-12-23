@@ -26,6 +26,8 @@
 #include "char_logif.hpp"
 #include "char_mapif.hpp"
 #include "inter.hpp"
+#include "cz_checkpoint.hpp"
+#include "cz_market_runtime.hpp"
 
 using namespace rathena;
 
@@ -584,81 +586,37 @@ void chclif_char_delete2_cancel_ack(int32 fd, uint32 char_id, uint32 result) {
 	socket_send( fd, p );
 }
 
+static uint32 reserve_char_delete(const char_session_data& sd, uint32 char_id, time_t& delete_date) {
+	size_t i;
+	ARR_FIND(0, MAX_CHARS, i, sd.found_char[i] == char_id);
+	if (i == MAX_CHARS) return 3;
+
+	cz_char::Transaction tx;
+	uint32 queued{}, party_id{}, guild_id{};
+	if (!cz_market_runtime::lock_delete(tx, sd, char_id) ||
+		Sql_Query(sql_handle, "SELECT delete_date,party_id,guild_id FROM `%s` WHERE account_id=%u AND char_id=%u FOR UPDATE",
+			schema_config.char_db, sd.account_id, char_id) != SQL_SUCCESS || !cz_char::one() ||
+		!cz_char::column(0,queued) || !cz_char::column(1,party_id) || !cz_char::column(2,guild_id))
+		return 3;
+	if (queued) return 0;
+	if ((charserv_config.char_config.char_del_restriction & CHAR_DEL_RESTRICT_GUILD) && guild_id) return 4;
+	if ((charserv_config.char_config.char_del_restriction & CHAR_DEL_RESTRICT_PARTY) && party_id) return 5;
+
+	delete_date = time(nullptr) + charserv_config.char_config.char_del_delay;
+	if (!cz_char::changed(Sql_Query(sql_handle, "UPDATE `%s` SET delete_date=%lu "
+		"WHERE account_id=%u AND char_id=%u AND delete_date=0 AND online=0",
+		schema_config.char_db, (unsigned long)delete_date, sd.account_id, char_id)) || !tx.commit())
+		return 3;
+	return 1;
+}
+
 // CH: <0827>.W <char id>.L
 bool chclif_parse_char_delete2_req( int32 fd, char_session_data& sd ){
 	const PACKET_CH_DELETE_CHAR3_RESERVED* p = reinterpret_cast<PACKET_CH_DELETE_CHAR3_RESERVED*>( RFIFOP( fd, 0 ) );
-
-	uint32 char_id = p->CID;
-	size_t i;
-
-	ARR_FIND( 0, MAX_CHARS, i, sd.found_char[i] == char_id );
-
-	// character not found
-	if( i == MAX_CHARS ){
-		chclif_char_delete2_ack( fd, char_id, 3, 0 );
-
-		return true;
-	}
-
-	if( SQL_SUCCESS != Sql_Query( sql_handle, "SELECT `delete_date`,`party_id`,`guild_id` FROM `%s` WHERE `char_id`='%d'", schema_config.char_db, char_id ) ){
-		Sql_ShowDebug( sql_handle );
-		chclif_char_delete2_ack( fd, char_id, 3, 0 );
-
-		return true;
-	}
-
-	// character not found
-	if( SQL_SUCCESS != Sql_NextRow( sql_handle ) ){
-		Sql_FreeResult( sql_handle );
-		chclif_char_delete2_ack( fd, char_id, 3, 0 );
-
-		return true;
-	}
-
-	char* data;
-
-	Sql_GetData( sql_handle, 0, &data, nullptr);
-	time_t delete_date = strtoul( data, nullptr, 10 );
-
-	Sql_GetData( sql_handle, 1, &data, nullptr );
-	uint32 party_id = strtoul( data, nullptr, 10 );
-
-	Sql_GetData( sql_handle, 2, &data, nullptr );
-	uint32 guild_id = strtoul( data, nullptr, 10 );
-
-	Sql_FreeResult( sql_handle );
-
-	// character already queued for deletion
-	if( delete_date ){
-		chclif_char_delete2_ack( fd, char_id, 0, 0 );
-
-		return true;
-	}
-
-	// character is in guild
-	if( charserv_config.char_config.char_del_restriction&CHAR_DEL_RESTRICT_GUILD && guild_id != 0 ){
-		chclif_char_delete2_ack( fd, char_id, 4, 0 );
-		return 1;
-	}
-
-	// character is in party
-	if( charserv_config.char_config.char_del_restriction&CHAR_DEL_RESTRICT_PARTY && party_id != 0 ){
-		chclif_char_delete2_ack( fd, char_id, 5, 0 );
-		return 1;
-	}
-
-	// success
-	delete_date = time( nullptr ) + charserv_config.char_config.char_del_delay;
-
-	if( SQL_SUCCESS != Sql_Query( sql_handle, "UPDATE `%s` SET `delete_date`='%lu' WHERE `char_id`='%d'", schema_config.char_db, (unsigned long)delete_date, char_id ) ){
-		Sql_ShowDebug( sql_handle );
-		chclif_char_delete2_ack( fd, char_id, 3, 0 );
-
-		return true;
-	}
-
-	chclif_char_delete2_ack( fd, char_id, 1, delete_date );
-
+	const uint32 char_id = p->CID;
+	time_t delete_date{};
+	const uint32 result = reserve_char_delete(sd, char_id, delete_date);
+	chclif_char_delete2_ack(fd, char_id, result, result == 1 ? delete_date : 0);
 	return true;
 }
 
@@ -793,20 +751,30 @@ int32 chclif_parse_maplogin(int32 fd){
 		l_user[23] = '\0';
 		l_pass[23] = '\0';
 		ARR_FIND( 0, ARRAYLENGTH(map_server), i, map_server[i].fd <= 0 );
+		const auto ip = ntohl(RFIFOL(fd,54));
+		const auto port = ntohs(RFIFOW(fd,58));
+		for (const auto& peer : map_server) {
+			if (peer.fd > 0 && peer.ip == ip && peer.port == port) {
+				set_eof(fd); // never let two live maps claim the same recovery roster
+				return 0;
+			}
+		}
 		if( !global_core->is_running() ||
-			i == ARRAYLENGTH(map_server) ||
+			i == ARRAYLENGTH(map_server) || RFIFOL(fd,50) != cz_save::abi ||
 			strcmp(l_user, charserv_config.userid) != 0 ||
-			strcmp(l_pass, charserv_config.passwd) != 0 )
+			strcmp(l_pass, charserv_config.passwd) != 0 || !cz_char::ready() )
 		{
 			chmapif_connectack(fd, 3); //fail
 		} else {
-			chmapif_connectack(fd, 0); //success
+			cz_char::reset(i);
+			chmapif_connectack(fd, cz_save::accepted); // a legacy peer cannot accept this ACK
 
 			map_server[i].fd = fd;
 			map_server[i].ip = ntohl(RFIFOL(fd,54));
 			map_server[i].port = ntohs(RFIFOW(fd,58));
 			map_server[i].users = 0;
 			map_server[i].maps = {};
+			map_server[i].checkpoint_ready = false;
 			session[fd]->func_parse = chmapif_parse;
 			session[fd]->flag.server = 1;
 			realloc_fifo(fd, FIFOSIZE_SERVERLINK, FIFOSIZE_SERVERLINK);

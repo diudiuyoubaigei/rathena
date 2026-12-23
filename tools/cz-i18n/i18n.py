@@ -10,6 +10,7 @@
 Run from the rAthena root. Translation memory lines: {"key", "kind", "src", "zh"}.
 """
 import gzip, json, os, re, shutil, sys
+from collections import ChainMap
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -122,6 +123,13 @@ def load_tm(path):
     return tm
 
 
+def apply_script(sc, tm):
+    if sc.path == 'npc/custom/jobmaster.txt':
+        # Only fill missing Job Master units, never mutate the shared translation memory.
+        tm = ChainMap(tm, load_tm(Path(__file__).with_name('data') / 'jobmaster_zh.jsonl'))
+    return sc.apply(tm)
+
+
 def cmd_apply(tm_path, outdir):
     """OUTDIR gets a full copy of npc/, with the loaded scripts translated and in GBK."""
     tm = load_tm(tm_path)
@@ -129,7 +137,7 @@ def cmd_apply(tm_path, outdir):
     shutil.copytree(ROOT / 'npc', Path(outdir) / 'npc', dirs_exist_ok=True)
     for sc in all_scripts():
         f = sc.path
-        segs, a, m = sc.apply(tm)
+        segs, a, m = apply_script(sc, tm)
         total_a += a
         total_m += m
         dst = Path(outdir) / f

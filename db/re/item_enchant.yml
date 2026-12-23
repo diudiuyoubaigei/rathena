@@ -36511,3 +36511,1011 @@ Body:
             Materials:
               - Material: Enchant_Ticket
                 Amount: 4
+
+  # cz 本服：时间庭园（小队长期养成，并非官服价格或概率）。原注释模板留作对照。
+  # 117/119/121/123 神兽披风，118/120/122/124 生命循环披风；142 四季印记。
+  # 使用 20211103 已支持的指定附魔、单向升级、必成重置。0 号孔留给卡片；重置清除所有附魔，不返材料。
+  # 披风按种子、果实、季节生命顺序，前三段 1→5→10，改造保留后再升两段。
+  # 种子后续为叶5、花5；果实和生命后续为15、20。基础和进阶前段同价，先附魔不会吃亏。
+  # 风春、火夏、地秋、水冬；季节能量、果实、生命循环和陨石碎片在四季物资官兑换。
+  # 春：近战
+  - Id: 117
+    TargetItems:
+      Season_Hood_Spring: true
+    Reset:
+      Chance: 100000
+      Price: 500000
+      Materials:
+        - Material: Energy_Of_Elemental
+    Order:
+      - Slot: 3
+      - Slot: 2
+      - Slot: 1
+    Slots:
+      - Slot: 3
+        PerfectEnchants:
+          - Item: Physical_Seed_1
+            Price: 100000
+            Materials:
+              - Material: Energy_Of_Spring
+        Upgrades:
+          - Enchant: Physical_Seed_1
+            Upgrade: Physical_Seed_5
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 2
+          - Enchant: Physical_Seed_5
+            Upgrade: Physical_Seed_10
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 3
+      - Slot: 2
+        PerfectEnchants:
+          - Item: Physical_Fruit_1
+            Price: 150000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 2
+        Upgrades:
+          - Enchant: Physical_Fruit_1
+            Upgrade: Physical_Fruit_5
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 2
+          - Enchant: Physical_Fruit_5
+            Upgrade: Physical_Fruit_10
+            Price: 450000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 3
+      - Slot: 1
+        PerfectEnchants:
+          - Item: Life_of_Spring_1
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 3
+        Upgrades:
+          - Enchant: Life_of_Spring_1
+            Upgrade: Life_of_Spring_5
+            Price: 400000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 2
+          - Enchant: Life_of_Spring_5
+            Upgrade: Life_of_Spring_10
+            Price: 600000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 3
+  - Id: 118
+    TargetItems:
+      Circul_Of_Life_Spring: true
+    Reset:
+      Chance: 100000
+      Price: 500000
+      Materials:
+        - Material: Energy_Of_Elemental
+    Order:
+      - Slot: 3
+      - Slot: 2
+      - Slot: 1
+    Slots:
+      - Slot: 3
+        PerfectEnchants:
+          - Item: Physical_Seed_1
+            Price: 100000
+            Materials:
+              - Material: Energy_Of_Spring
+        Upgrades:
+          - Enchant: Physical_Seed_1
+            Upgrade: Physical_Seed_5
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 2
+          - Enchant: Physical_Seed_5
+            Upgrade: Physical_Seed_10
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 3
+          - Enchant: Physical_Seed_10
+            Upgrade: Physical_Leaf_5
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 5
+              - Material: Circul_Of_Life
+                Amount: 5
+          - Enchant: Physical_Leaf_5
+            Upgrade: Physical_Flower_5
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 8
+              - Material: Circul_Of_Life
+                Amount: 10
+      - Slot: 2
+        PerfectEnchants:
+          - Item: Physical_Fruit_1
+            Price: 150000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 2
+        Upgrades:
+          - Enchant: Physical_Fruit_1
+            Upgrade: Physical_Fruit_5
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 2
+          - Enchant: Physical_Fruit_5
+            Upgrade: Physical_Fruit_10
+            Price: 450000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 3
+          - Enchant: Physical_Fruit_10
+            Upgrade: Physical_Fruit_15
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 5
+              - Material: Fruit_Of_Birth
+                Amount: 5
+          - Enchant: Physical_Fruit_15
+            Upgrade: Physical_Fruit_20
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 8
+              - Material: Fruit_Of_Birth
+                Amount: 10
+      - Slot: 1
+        PerfectEnchants:
+          - Item: Life_of_Spring_1
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 3
+        Upgrades:
+          - Enchant: Life_of_Spring_1
+            Upgrade: Life_of_Spring_5
+            Price: 400000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 2
+          - Enchant: Life_of_Spring_5
+            Upgrade: Life_of_Spring_10
+            Price: 600000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 3
+          - Enchant: Life_of_Spring_10
+            Upgrade: Life_of_Spring_15
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 5
+              - Material: Fruit_Of_Extinction
+                Amount: 5
+          - Enchant: Life_of_Spring_15
+            Upgrade: Life_of_Spring_20
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Spring
+                Amount: 8
+              - Material: Fruit_Of_Extinction
+                Amount: 10
+  # 夏：远程
+  - Id: 119
+    TargetItems:
+      Season_Hood_Summer: true
+    Reset:
+      Chance: 100000
+      Price: 500000
+      Materials:
+        - Material: Energy_Of_Elemental
+    Order:
+      - Slot: 3
+      - Slot: 2
+      - Slot: 1
+    Slots:
+      - Slot: 3
+        PerfectEnchants:
+          - Item: Physical_Seed_1
+            Price: 100000
+            Materials:
+              - Material: Energy_Of_Summer
+        Upgrades:
+          - Enchant: Physical_Seed_1
+            Upgrade: Physical_Seed_5
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 2
+          - Enchant: Physical_Seed_5
+            Upgrade: Physical_Seed_10
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 3
+      - Slot: 2
+        PerfectEnchants:
+          - Item: Physical_Fruit_1
+            Price: 150000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 2
+        Upgrades:
+          - Enchant: Physical_Fruit_1
+            Upgrade: Physical_Fruit_5
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 2
+          - Enchant: Physical_Fruit_5
+            Upgrade: Physical_Fruit_10
+            Price: 450000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 3
+      - Slot: 1
+        PerfectEnchants:
+          - Item: Life_of_Summer_1
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 3
+        Upgrades:
+          - Enchant: Life_of_Summer_1
+            Upgrade: Life_of_Summer_5
+            Price: 400000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 2
+          - Enchant: Life_of_Summer_5
+            Upgrade: Life_of_Summer_10
+            Price: 600000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 3
+  - Id: 120
+    TargetItems:
+      Circul_Of_Life_Summer: true
+    Reset:
+      Chance: 100000
+      Price: 500000
+      Materials:
+        - Material: Energy_Of_Elemental
+    Order:
+      - Slot: 3
+      - Slot: 2
+      - Slot: 1
+    Slots:
+      - Slot: 3
+        PerfectEnchants:
+          - Item: Physical_Seed_1
+            Price: 100000
+            Materials:
+              - Material: Energy_Of_Summer
+        Upgrades:
+          - Enchant: Physical_Seed_1
+            Upgrade: Physical_Seed_5
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 2
+          - Enchant: Physical_Seed_5
+            Upgrade: Physical_Seed_10
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 3
+          - Enchant: Physical_Seed_10
+            Upgrade: Physical_Leaf_5
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 5
+              - Material: Circul_Of_Life
+                Amount: 5
+          - Enchant: Physical_Leaf_5
+            Upgrade: Physical_Flower_5
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 8
+              - Material: Circul_Of_Life
+                Amount: 10
+      - Slot: 2
+        PerfectEnchants:
+          - Item: Physical_Fruit_1
+            Price: 150000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 2
+        Upgrades:
+          - Enchant: Physical_Fruit_1
+            Upgrade: Physical_Fruit_5
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 2
+          - Enchant: Physical_Fruit_5
+            Upgrade: Physical_Fruit_10
+            Price: 450000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 3
+          - Enchant: Physical_Fruit_10
+            Upgrade: Physical_Fruit_15
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 5
+              - Material: Fruit_Of_Birth
+                Amount: 5
+          - Enchant: Physical_Fruit_15
+            Upgrade: Physical_Fruit_20
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 8
+              - Material: Fruit_Of_Birth
+                Amount: 10
+      - Slot: 1
+        PerfectEnchants:
+          - Item: Life_of_Summer_1
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 3
+        Upgrades:
+          - Enchant: Life_of_Summer_1
+            Upgrade: Life_of_Summer_5
+            Price: 400000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 2
+          - Enchant: Life_of_Summer_5
+            Upgrade: Life_of_Summer_10
+            Price: 600000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 3
+          - Enchant: Life_of_Summer_10
+            Upgrade: Life_of_Summer_15
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 5
+              - Material: Fruit_Of_Extinction
+                Amount: 5
+          - Enchant: Life_of_Summer_15
+            Upgrade: Life_of_Summer_20
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Summer
+                Amount: 8
+              - Material: Fruit_Of_Extinction
+                Amount: 10
+  # 秋：魔法
+  - Id: 121
+    TargetItems:
+      Season_Hood_Autumn: true
+    Reset:
+      Chance: 100000
+      Price: 500000
+      Materials:
+        - Material: Energy_Of_Elemental
+    Order:
+      - Slot: 3
+      - Slot: 2
+      - Slot: 1
+    Slots:
+      - Slot: 3
+        PerfectEnchants:
+          - Item: Magical_Seed_1
+            Price: 100000
+            Materials:
+              - Material: Energy_Of_Autumn
+        Upgrades:
+          - Enchant: Magical_Seed_1
+            Upgrade: Magical_Seed_5
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 2
+          - Enchant: Magical_Seed_5
+            Upgrade: Magical_Seed_10
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 3
+      - Slot: 2
+        PerfectEnchants:
+          - Item: Magical_Fruit_1
+            Price: 150000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 2
+        Upgrades:
+          - Enchant: Magical_Fruit_1
+            Upgrade: Magical_Fruit_5
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 2
+          - Enchant: Magical_Fruit_5
+            Upgrade: Magical_Fruit_10
+            Price: 450000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 3
+      - Slot: 1
+        PerfectEnchants:
+          - Item: Life_of_Autumn_1
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 3
+        Upgrades:
+          - Enchant: Life_of_Autumn_1
+            Upgrade: Life_of_Autumn_5
+            Price: 400000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 2
+          - Enchant: Life_of_Autumn_5
+            Upgrade: Life_of_Autumn_10
+            Price: 600000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 3
+  - Id: 122
+    TargetItems:
+      Circul_Of_Life_Autumn: true
+    Reset:
+      Chance: 100000
+      Price: 500000
+      Materials:
+        - Material: Energy_Of_Elemental
+    Order:
+      - Slot: 3
+      - Slot: 2
+      - Slot: 1
+    Slots:
+      - Slot: 3
+        PerfectEnchants:
+          - Item: Magical_Seed_1
+            Price: 100000
+            Materials:
+              - Material: Energy_Of_Autumn
+        Upgrades:
+          - Enchant: Magical_Seed_1
+            Upgrade: Magical_Seed_5
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 2
+          - Enchant: Magical_Seed_5
+            Upgrade: Magical_Seed_10
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 3
+          - Enchant: Magical_Seed_10
+            Upgrade: Magical_Leaf_5
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 5
+              - Material: Circul_Of_Life
+                Amount: 5
+          - Enchant: Magical_Leaf_5
+            Upgrade: Magical_Flower_5
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 8
+              - Material: Circul_Of_Life
+                Amount: 10
+      - Slot: 2
+        PerfectEnchants:
+          - Item: Magical_Fruit_1
+            Price: 150000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 2
+        Upgrades:
+          - Enchant: Magical_Fruit_1
+            Upgrade: Magical_Fruit_5
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 2
+          - Enchant: Magical_Fruit_5
+            Upgrade: Magical_Fruit_10
+            Price: 450000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 3
+          - Enchant: Magical_Fruit_10
+            Upgrade: Magical_Fruit_15
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 5
+              - Material: Fruit_Of_Birth
+                Amount: 5
+          - Enchant: Magical_Fruit_15
+            Upgrade: Magical_Fruit_20
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 8
+              - Material: Fruit_Of_Birth
+                Amount: 10
+      - Slot: 1
+        PerfectEnchants:
+          - Item: Life_of_Autumn_1
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 3
+        Upgrades:
+          - Enchant: Life_of_Autumn_1
+            Upgrade: Life_of_Autumn_5
+            Price: 400000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 2
+          - Enchant: Life_of_Autumn_5
+            Upgrade: Life_of_Autumn_10
+            Price: 600000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 3
+          - Enchant: Life_of_Autumn_10
+            Upgrade: Life_of_Autumn_15
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 5
+              - Material: Fruit_Of_Extinction
+                Amount: 5
+          - Enchant: Life_of_Autumn_15
+            Upgrade: Life_of_Autumn_20
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Autumn
+                Amount: 8
+              - Material: Fruit_Of_Extinction
+                Amount: 10
+  # 冬：暴击
+  - Id: 123
+    TargetItems:
+      Season_Hood_Winter: true
+    Reset:
+      Chance: 100000
+      Price: 500000
+      Materials:
+        - Material: Energy_Of_Elemental
+    Order:
+      - Slot: 3
+      - Slot: 2
+      - Slot: 1
+    Slots:
+      - Slot: 3
+        PerfectEnchants:
+          - Item: Physical_Seed_1
+            Price: 100000
+            Materials:
+              - Material: Energy_Of_Winter
+        Upgrades:
+          - Enchant: Physical_Seed_1
+            Upgrade: Physical_Seed_5
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 2
+          - Enchant: Physical_Seed_5
+            Upgrade: Physical_Seed_10
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 3
+      - Slot: 2
+        PerfectEnchants:
+          - Item: Physical_Fruit_1
+            Price: 150000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 2
+        Upgrades:
+          - Enchant: Physical_Fruit_1
+            Upgrade: Physical_Fruit_5
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 2
+          - Enchant: Physical_Fruit_5
+            Upgrade: Physical_Fruit_10
+            Price: 450000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 3
+      - Slot: 1
+        PerfectEnchants:
+          - Item: Life_of_Winter_1
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 3
+        Upgrades:
+          - Enchant: Life_of_Winter_1
+            Upgrade: Life_of_Winter_5
+            Price: 400000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 2
+          - Enchant: Life_of_Winter_5
+            Upgrade: Life_of_Winter_10
+            Price: 600000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 3
+  - Id: 124
+    TargetItems:
+      Circul_Of_Life_Winter: true
+    Reset:
+      Chance: 100000
+      Price: 500000
+      Materials:
+        - Material: Energy_Of_Elemental
+    Order:
+      - Slot: 3
+      - Slot: 2
+      - Slot: 1
+    Slots:
+      - Slot: 3
+        PerfectEnchants:
+          - Item: Physical_Seed_1
+            Price: 100000
+            Materials:
+              - Material: Energy_Of_Winter
+        Upgrades:
+          - Enchant: Physical_Seed_1
+            Upgrade: Physical_Seed_5
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 2
+          - Enchant: Physical_Seed_5
+            Upgrade: Physical_Seed_10
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 3
+          - Enchant: Physical_Seed_10
+            Upgrade: Physical_Leaf_5
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 5
+              - Material: Circul_Of_Life
+                Amount: 5
+          - Enchant: Physical_Leaf_5
+            Upgrade: Physical_Flower_5
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 8
+              - Material: Circul_Of_Life
+                Amount: 10
+      - Slot: 2
+        PerfectEnchants:
+          - Item: Physical_Fruit_1
+            Price: 150000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 2
+        Upgrades:
+          - Enchant: Physical_Fruit_1
+            Upgrade: Physical_Fruit_5
+            Price: 300000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 2
+          - Enchant: Physical_Fruit_5
+            Upgrade: Physical_Fruit_10
+            Price: 450000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 3
+          - Enchant: Physical_Fruit_10
+            Upgrade: Physical_Fruit_15
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 5
+              - Material: Fruit_Of_Birth
+                Amount: 5
+          - Enchant: Physical_Fruit_15
+            Upgrade: Physical_Fruit_20
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 8
+              - Material: Fruit_Of_Birth
+                Amount: 10
+      - Slot: 1
+        PerfectEnchants:
+          - Item: Life_of_Winter_1
+            Price: 200000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 3
+        Upgrades:
+          - Enchant: Life_of_Winter_1
+            Upgrade: Life_of_Winter_5
+            Price: 400000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 2
+          - Enchant: Life_of_Winter_5
+            Upgrade: Life_of_Winter_10
+            Price: 600000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 3
+          - Enchant: Life_of_Winter_10
+            Upgrade: Life_of_Winter_15
+            Price: 750000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 5
+              - Material: Fruit_Of_Extinction
+                Amount: 5
+          - Enchant: Life_of_Winter_15
+            Upgrade: Life_of_Winter_20
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Winter
+                Amount: 8
+              - Material: Fruit_Of_Extinction
+                Amount: 10
+  # 四季印记只用两孔：先固定生命信物，再自选近战、远程、魔法、暴击、体力或智慧。
+  # 每系从 1 级逐级升至 5 级，合计 11 元素能量及同系陨石碎片 50 个。
+  - Id: 142
+    TargetItems:
+      Signet_Of_Spring: true
+      Signet_Of_Summer: true
+      Signet_Of_Autumn: true
+      Signet_Of_Winter: true
+    Reset:
+      Chance: 100000
+      Price: 500000
+      Materials:
+        - Material: Energy_Of_Elemental
+    Order:
+      - Slot: 3
+      - Slot: 2
+    Slots:
+      - Slot: 3
+        PerfectEnchants:
+          - Item: Token_Of_Life
+            Price: 1000000
+            Materials:
+              - Material: Circul_Of_Life
+                Amount: 5
+              - Material: Fruit_Of_Birth
+                Amount: 5
+              - Material: Fruit_Of_Extinction
+                Amount: 5
+      - Slot: 2
+        PerfectEnchants:
+          - Item: Signet_Of_Pow1
+            Price: 500000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Item: Signet_Of_Con1
+            Price: 500000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Item: Signet_Of_Spl1
+            Price: 500000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Item: Signet_Of_Crt1
+            Price: 500000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Item: Signet_Of_Sta1
+            Price: 500000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Item: Signet_Of_Wis1
+            Price: 500000
+            Materials:
+              - Material: Energy_Of_Elemental
+        Upgrades:
+          - Enchant: Signet_Of_Pow1
+            Upgrade: Signet_Of_Pow2
+            Price: 1000000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Enchant: Signet_Of_Pow2
+            Upgrade: Signet_Of_Pow3
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 2
+              - Material: Pow_Meteorite_Fragment
+                Amount: 10
+          - Enchant: Signet_Of_Pow3
+            Upgrade: Signet_Of_Pow4
+            Price: 2000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 3
+              - Material: Pow_Meteorite_Fragment
+                Amount: 15
+          - Enchant: Signet_Of_Pow4
+            Upgrade: Signet_Of_Pow5
+            Price: 3000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 4
+              - Material: Pow_Meteorite_Fragment
+                Amount: 25
+          - Enchant: Signet_Of_Con1
+            Upgrade: Signet_Of_Con2
+            Price: 1000000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Enchant: Signet_Of_Con2
+            Upgrade: Signet_Of_Con3
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 2
+              - Material: Con_Meteorite_Fragment
+                Amount: 10
+          - Enchant: Signet_Of_Con3
+            Upgrade: Signet_Of_Con4
+            Price: 2000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 3
+              - Material: Con_Meteorite_Fragment
+                Amount: 15
+          - Enchant: Signet_Of_Con4
+            Upgrade: Signet_Of_Con5
+            Price: 3000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 4
+              - Material: Con_Meteorite_Fragment
+                Amount: 25
+          - Enchant: Signet_Of_Spl1
+            Upgrade: Signet_Of_Spl2
+            Price: 1000000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Enchant: Signet_Of_Spl2
+            Upgrade: Signet_Of_Spl3
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 2
+              - Material: Spl_Meteorite_Fragment
+                Amount: 10
+          - Enchant: Signet_Of_Spl3
+            Upgrade: Signet_Of_Spl4
+            Price: 2000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 3
+              - Material: Spl_Meteorite_Fragment
+                Amount: 15
+          - Enchant: Signet_Of_Spl4
+            Upgrade: Signet_Of_Spl5
+            Price: 3000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 4
+              - Material: Spl_Meteorite_Fragment
+                Amount: 25
+          - Enchant: Signet_Of_Crt1
+            Upgrade: Signet_Of_Crt2
+            Price: 1000000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Enchant: Signet_Of_Crt2
+            Upgrade: Signet_Of_Crt3
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 2
+              - Material: Crt_Meteorite_Fragment
+                Amount: 10
+          - Enchant: Signet_Of_Crt3
+            Upgrade: Signet_Of_Crt4
+            Price: 2000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 3
+              - Material: Crt_Meteorite_Fragment
+                Amount: 15
+          - Enchant: Signet_Of_Crt4
+            Upgrade: Signet_Of_Crt5
+            Price: 3000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 4
+              - Material: Crt_Meteorite_Fragment
+                Amount: 25
+          - Enchant: Signet_Of_Sta1
+            Upgrade: Signet_Of_Sta2
+            Price: 1000000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Enchant: Signet_Of_Sta2
+            Upgrade: Signet_Of_Sta3
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 2
+              - Material: Sta_Meteorite_Fragment
+                Amount: 10
+          - Enchant: Signet_Of_Sta3
+            Upgrade: Signet_Of_Sta4
+            Price: 2000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 3
+              - Material: Sta_Meteorite_Fragment
+                Amount: 15
+          - Enchant: Signet_Of_Sta4
+            Upgrade: Signet_Of_Sta5
+            Price: 3000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 4
+              - Material: Sta_Meteorite_Fragment
+                Amount: 25
+          - Enchant: Signet_Of_Wis1
+            Upgrade: Signet_Of_Wis2
+            Price: 1000000
+            Materials:
+              - Material: Energy_Of_Elemental
+          - Enchant: Signet_Of_Wis2
+            Upgrade: Signet_Of_Wis3
+            Price: 1500000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 2
+              - Material: Wis_Meteorite_Fragment
+                Amount: 10
+          - Enchant: Signet_Of_Wis3
+            Upgrade: Signet_Of_Wis4
+            Price: 2000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 3
+              - Material: Wis_Meteorite_Fragment
+                Amount: 15
+          - Enchant: Signet_Of_Wis4
+            Upgrade: Signet_Of_Wis5
+            Price: 3000000
+            Materials:
+              - Material: Energy_Of_Elemental
+                Amount: 4
+              - Material: Wis_Meteorite_Fragment
+                Amount: 25

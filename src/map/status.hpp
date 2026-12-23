@@ -3470,6 +3470,7 @@ struct sc_display_entry {
 struct status_change_entry {
 	int32 timer;
 	int32 val1,val2,val3,val4;
+	int32 heal_caster_char_id = 0; // Runtime only; never credit a restored or unattributed healing effect.
 
 	status_change_entry();
 	~status_change_entry();
@@ -3543,8 +3544,8 @@ static int32 status_zap( block_list* bl, int64 hp, int64 sp, int64 ap = 0 ){
 int64 status_charge(block_list* bl, int64 hp, int64 sp);
 int32 status_percent_change(block_list *src, block_list *target, int8 hp_rate, int8 sp_rate, int8 ap_rate, uint8 flag);
 //Easier handling of status_percent_change
-static int32 status_percent_heal( block_list* bl, int8 hp_rate, int8 sp_rate, int8 ap_rate = 0 ){
-	return status_percent_change( nullptr, bl, -(hp_rate), -(sp_rate), -(ap_rate), 0 );
+static int32 status_percent_heal( block_list* bl, int8 hp_rate, int8 sp_rate, int8 ap_rate = 0, block_list* src = nullptr ){
+	return status_percent_change( src, bl, -(hp_rate), -(sp_rate), -(ap_rate), 0 );
 }
 /// Deals % damage from 'src' to 'target'. If rate is > 0 is % of current HP/SP/AP, < 0 % of MaxHP/MaxSP/MaxAP
 static int32 status_percent_damage( block_list* src, block_list* target, int8 hp_rate, int8 sp_rate, bool kill ){
@@ -3564,6 +3565,8 @@ int32 status_set_sp(block_list *bl, uint32 sp, int32 flag);
 int32 status_set_maxsp(block_list *bl, uint32 hp, int32 flag);
 int32 status_set_ap(block_list *bl, uint32 ap, int32 flag);
 int32 status_set_maxap(block_list *bl, uint32 ap, int32 flag);
+// Only skill effects with a known caster can contribute party healing.
+int32 status_skill_heal( block_list* src, block_list* bl, int64 hp, int64 sp = 0, int32 flag = 0 );
 int32 status_heal( block_list *bl,int64 hhp,int64 hsp, int64 hap, int32 flag );
 static int32 status_heal( block_list *bl,int64 hhp,int64 hsp, int32 flag ){
 	return status_heal( bl, hhp, hsp, 0, flag );

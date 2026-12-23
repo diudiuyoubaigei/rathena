@@ -2299,6 +2299,14 @@ bool npc_scriptcont(map_session_data* sd, int32 id, bool closing){
 		return true;
 #endif
 
+	// A pending farm builtin can only be resumed by its own validated receipt.
+	// Closing is still allowed; the transaction then completes without a script.
+	if (sd->st && sd->st->farm_ticket) {
+		if (!closing || id != sd->npc_id || id != sd->st->oid) return true;
+		pc_close_npc(sd,2); // Free only this waiting dialogue, never re-run its line.
+		return false;
+	}
+
 	if( id != sd->npc_id ){
 		TBL_NPC* nd_sd = (TBL_NPC*)map_id2bl(sd->npc_id);
 
@@ -2513,7 +2521,8 @@ static enum e_CASHSHOP_ACK npc_cashshop_process_payment(npc_data *nd, int32 pric
  * @return clif_cashshop_ack value to display
  */
 int32 npc_cashshop_buylist( map_session_data *sd, int32 points, std::vector<s_npc_buy_list>& item_list ){
-	int32 i, j, amount, new_, w, vt;
+	int32 i, j, amount;
+	int64 vt;
 	t_itemid nameid;
 	npc_data *nd = (npc_data *)map_id2bl(sd->npc_shopid);
 	enum e_CASHSHOP_ACK res;
@@ -2523,8 +2532,9 @@ int32 npc_cashshop_buylist( map_session_data *sd, int32 points, std::vector<s_np
 	if( sd->state.trading )
 		return ERROR_TYPE_EXCHANGE;
 
-	new_ = 0;
-	w = 0;
+	if (points < 0 || item_list.empty())
+		return ERROR_TYPE_ITEM_ID;
+	pc_inventory_plan plan(*sd);
 	vt = 0; // Global Value
 
 	// Validating Process ----------------------------------------------------
@@ -2554,26 +2564,16 @@ int32 npc_cashshop_buylist( map_session_data *sd, int32 points, std::vector<s_np
 			continue;
 		}
 
-		switch( pc_checkadditem(sd,nameid,amount) )
-		{
-			case CHKADDITEM_NEW:
-				new_ += id->inventorySlotNeeded(amount);
-				break;
-			case CHKADDITEM_OVERAMOUNT:
-				return ERROR_TYPE_INVENTORY_WEIGHT;
-		}
-
-		vt += nd->u.shop.shop_item[j].value * amount;
-		w += itemdb_weight(nameid) * amount;
+		if (plan.give(nameid, amount) != ADDITEM_SUCCESS)
+			return ERROR_TYPE_INVENTORY_WEIGHT;
+		vt += int64(nd->u.shop.shop_item[j].value) * amount;
+		if (vt > INT32_MAX)
+			return ERROR_TYPE_ITEM_ID;
 	}
 
 	if (nd->master_nd) //Script-based shops.
 		return npc_buylist_sub(sd,item_list,nd->master_nd);
 
-	if( w + sd->weight > sd->max_weight )
-		return ERROR_TYPE_INVENTORY_WEIGHT;
-	if( pc_inventoryblank(sd) < new_ )
-		return ERROR_TYPE_INVENTORY_WEIGHT;
 	if( points > vt ) points = vt;
 
 	if ((res = npc_cashshop_process_payment(nd, vt, points, sd)) != ERROR_TYPE_NONE)
@@ -2796,8 +2796,8 @@ e_purchase_result npc_buylist( map_session_data* sd, std::vector<s_npc_buy_list>
 	npc_data* nd;
 	struct npc_item_list *shop = nullptr;
 	double z;
-	int32 j,k,w,skill,new_;
-	uint8 market_index[MAX_INVENTORY];
+	int32 j,k,skill;
+	std::vector<int32> market_index(item_list.size());
 
 	nullpo_retr(e_purchase_result::PURCHASE_FAIL_COUNT, sd);
 
@@ -2811,12 +2811,12 @@ e_purchase_result npc_buylist( map_session_data* sd, std::vector<s_npc_buy_list>
 	}
 
 	z = 0;
-	w = 0;
-	new_ = 0;
+	pc_inventory_plan plan(*sd);
+	std::vector<uint64> ordered(nd->u.shop.count, 0);
 
 	shop = nd->u.shop.shop_item;
 
-	memset(market_index, 0, sizeof(market_index));
+	// This is a shop catalogue position, not an inventory index or a byte.
 	// process entries in buy list, one by one
 	for( int32 i = 0; i < item_list.size(); ++i ){
 		t_itemid nameid;
@@ -2834,7 +2834,8 @@ e_purchase_result npc_buylist( map_session_data* sd, std::vector<s_npc_buy_list>
 
 #if PACKETVER >= 20131223
 		if (nd->subtype == NPCTYPE_MARKETSHOP) {
-			if (shop[j].qty >= 0 && item_list[i].qty > shop[j].qty)
+			ordered[j] += item_list[i].qty;
+			if (shop[j].qty >= 0 && ordered[j] > static_cast<uint64>(shop[j].qty))
 				return e_purchase_result::PURCHASE_FAIL_COUNT;
 			market_index[i] = j;
 		}
@@ -2859,23 +2860,16 @@ e_purchase_result npc_buylist( map_session_data* sd, std::vector<s_npc_buy_list>
 			continue;
 		}
 
-		switch( pc_checkadditem(sd,nameid,amount) ) {
-			case CHKADDITEM_EXIST:
-				break;
-
-			case CHKADDITEM_NEW:
-				new_ += id->inventorySlotNeeded(amount);
-				break;
-
-			case CHKADDITEM_OVERAMOUNT:
-				return e_purchase_result::PURCHASE_FAIL_WEIGHT;
-		}
+		const auto result = plan.give(nameid, amount);
+		if (result != ADDITEM_SUCCESS)
+			return result == ADDITEM_OVERWEIGHT ? e_purchase_result::PURCHASE_FAIL_WEIGHT : e_purchase_result::PURCHASE_FAIL_COUNT;
 
 		if (npc_shop_discount(nd))
 			value = pc_modifybuyvalue(sd,value);
 
+		if (value < 0)
+			return e_purchase_result::PURCHASE_FAIL_MONEY;
 		z += (double)value * amount;
-		w += itemdb_weight(nameid) * amount;
 	}
 
 	if (nd->master_nd){ //Script-based shops.
@@ -2885,11 +2879,6 @@ e_purchase_result npc_buylist( map_session_data* sd, std::vector<s_npc_buy_list>
 
 	if (z > (double)sd->status.zeny)
 		return e_purchase_result::PURCHASE_FAIL_MONEY;	// Not enough Zeny
-
-	if( w + sd->weight > sd->max_weight )
-		return e_purchase_result::PURCHASE_FAIL_WEIGHT;	// Too heavy
-	if( pc_inventoryblank(sd) < new_ )
-		return e_purchase_result::PURCHASE_FAIL_COUNT;	// Not enough space to store items
 
 	pc_payzeny(sd, (int32)z, LOG_TYPE_NPC);
 
@@ -3138,9 +3127,7 @@ uint8 npc_selllist(map_session_data* sd, int32 list_length, const PACKET_CZ_PC_S
 
 e_purchase_result npc_barter_purchase( map_session_data& sd, std::shared_ptr<s_npc_barter> barter, std::vector<s_barter_purchase>& purchases ){
 	uint64 requiredZeny = 0;
-	uint32 requiredWeight = 0;
-	uint32 reducedWeight = 0;
-	uint16 requiredSlots = 0;
+	std::map<uint32, uint64> stock;
 	uint32 requiredItems[MAX_INVENTORY] = { 0 };
 
 	for( s_barter_purchase& purchase : purchases ){
@@ -3152,20 +3139,14 @@ e_purchase_result npc_barter_purchase( map_session_data& sd, std::shared_ptr<s_n
 
 		uint32 amount = purchase.amount;
 
-		if( purchase.item->stockLimited && purchase.item->stock < amount ){
-			return e_purchase_result::PURCHASE_FAIL_STOCK_EMPTY;
-		}
-
-		char result = pc_checkadditem( &sd, purchase.item->nameid, amount );
-
-		if( result == CHKADDITEM_OVERAMOUNT ){
+		if (amount == 0 || amount > MAX_AMOUNT)
 			return e_purchase_result::PURCHASE_FAIL_COUNT;
-		}else if( result == CHKADDITEM_NEW ){
-			requiredSlots += purchase.data->inventorySlotNeeded( amount );
-		}
-
-		requiredZeny += ( purchase.item->price * amount );
-		requiredWeight += ( purchase.data->weight * amount );
+		stock[purchase.item->index] += amount;
+		if (purchase.item->stockLimited && stock[purchase.item->index] > purchase.item->stock)
+			return e_purchase_result::PURCHASE_FAIL_STOCK_EMPTY;
+		requiredZeny += uint64(purchase.item->price) * amount;
+		if (requiredZeny > MAX_ZENY)
+			return e_purchase_result::PURCHASE_FAIL_MONEY;
 
 		for( const auto& requirementPair : purchase.item->requirements ){
 			std::shared_ptr<s_npc_barter_requirement> requirement = requirementPair.second;
@@ -3175,6 +3156,9 @@ e_purchase_result npc_barter_purchase( map_session_data& sd, std::shared_ptr<s_n
 				return e_purchase_result::PURCHASE_FAIL_EXCHANGE_FAILED;
 			}
 
+			const uint64 needed = uint64(requirement->amount) * amount;
+			if (needed == 0 || needed > (itemdb_isstackable2(id.get()) ? MAX_AMOUNT : MAX_INVENTORY))
+				return e_purchase_result::PURCHASE_FAIL_GOODS;
 			if( itemdb_isstackable2( id.get() ) ){
 				int32 j;
 
@@ -3202,7 +3186,7 @@ e_purchase_result npc_barter_purchase( map_session_data& sd, std::shared_ptr<s_n
 						}
 
 						// Found a match, accumulate required amount
-						requiredItems[j] += requirement->amount * amount;
+						requiredItems[j] += static_cast<uint32>(needed);
 
 						// Check if there are still enough items available
 						if( requiredItems[j] > sd.inventory.u.items_inventory[j].amount ){
@@ -3219,7 +3203,7 @@ e_purchase_result npc_barter_purchase( map_session_data& sd, std::shared_ptr<s_n
 					return e_purchase_result::PURCHASE_FAIL_GOODS;
 				}
 			}else{
-				for( int32 i = 0; i < (requirement->amount * amount); i++ ){
+				for( int32 i = 0; i < needed; i++ ){
 					int32 j;
 
 					for( j = 0; j < MAX_INVENTORY; j++ ){
@@ -3322,7 +3306,6 @@ e_purchase_result npc_barter_purchase( map_session_data& sd, std::shared_ptr<s_n
 				}
 			}
 
-			reducedWeight += ( purchase.amount * requirement->amount * id->weight );
 		}
 	}
 
@@ -3331,13 +3314,15 @@ e_purchase_result npc_barter_purchase( map_session_data& sd, std::shared_ptr<s_n
 		return e_purchase_result::PURCHASE_FAIL_MONEY;
 	}
 
-	// Check if there is enough Weight Limit
-	if( ( sd.weight + requiredWeight - reducedWeight ) > sd.max_weight ){
-		return e_purchase_result::PURCHASE_FAIL_WEIGHT;
+	pc_inventory_plan plan(sd);
+	for (int16 i = 0; i < MAX_INVENTORY; ++i) {
+		if (requiredItems[i] && !plan.remove(i, sd.inventory.u.items_inventory[i], requiredItems[i]))
+			return e_purchase_result::PURCHASE_FAIL_GOODS;
 	}
-
-	if( pc_inventoryblank( &sd ) < requiredSlots ){
-		return e_purchase_result::PURCHASE_FAIL_COUNT;
+	for (const auto& purchase : purchases) {
+		const auto result = plan.give(purchase.item->nameid, purchase.amount);
+		if (result != ADDITEM_SUCCESS)
+			return result == ADDITEM_OVERWEIGHT ? e_purchase_result::PURCHASE_FAIL_WEIGHT : e_purchase_result::PURCHASE_FAIL_COUNT;
 	}
 
 	for( int32 i = 0; i < MAX_INVENTORY; i++ ){

@@ -33,60 +33,2767 @@ Header:
   Type: ATTENDANCE_DB
   Version: 1
 
+# cz: inclusive dates (Asia/Shanghai); 20 cumulative sign-ins, not consecutive.
+# RapidYAML does not expand aliases here. Keep explicit periods, not a shared anchor.
+# Validate with tools/cz-qol/check_rewards.py and webclient/tests/rewards.test.mjs.
 Body:
-#  - Start: 20180502
-#    End: 20180529
-#    Rewards:
-#      - Day: 1
-#        ItemId: 22979
-#      - Day: 2
-#        ItemId: 6316
-#      - Day: 3
-#        ItemId: 12265
-#        Amount: 5
-#      - Day: 4
-#        ItemId: 23047
-#        Amount: 5
-#      - Day: 5
-#        ItemId: 23038
-#      - Day: 6
-#        ItemId: 23043
-#      - Day: 7
-#        ItemId: 23340
-#        Amount: 3
-#      - Day: 8
-#        ItemId: 12516
-#        Amount: 5
-#      - Day: 9
-#        ItemId: 23307
-#        Amount: 5
-#      - Day: 10
-#        ItemId: 12610
-#      - Day: 11
-#        ItemId: 14533
-#        Amount: 2
-#      - Day: 12
-#        ItemId: 23012
-#        Amount: 3
-#      - Day: 13
-#        ItemId: 23048
-#        Amount: 5
-#      - Day: 14
-#        ItemId: 12264
-#        Amount: 5
-#      - Day: 15
-#        ItemId: 23046
-#        Amount: 5
-#      - Day: 16
-#        ItemId: 12515
-#        Amount: 5
-#      - Day: 17
-#        ItemId: 12522
-#        Amount: 5
-#      - Day: 18
-#        ItemId: 12523
-#        Amount: 5
-#      - Day: 19
-#        ItemId: 6234
-#      - Day: 20
-#        ItemId: 22845
+  - Start: 20261215
+    End: 20270114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20270115
+    End: 20270214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20270215
+    End: 20270314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20270315
+    End: 20270414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20270415
+    End: 20270514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20270515
+    End: 20270614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20270615
+    End: 20270714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20270715
+    End: 20270814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20270815
+    End: 20270914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20270915
+    End: 20271014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20271015
+    End: 20271114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20271115
+    End: 20271214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20271215
+    End: 20280114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20280115
+    End: 20280214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20280215
+    End: 20280314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20280315
+    End: 20280414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20280415
+    End: 20280514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20280515
+    End: 20280614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20280615
+    End: 20280714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20280715
+    End: 20280814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20280815
+    End: 20280914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20280915
+    End: 20281014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20281015
+    End: 20281114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20281115
+    End: 20281214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20281215
+    End: 20290114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20290115
+    End: 20290214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20290215
+    End: 20290314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20290315
+    End: 20290414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20290415
+    End: 20290514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20290515
+    End: 20290614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20290615
+    End: 20290714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20290715
+    End: 20290814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20290815
+    End: 20290914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20290915
+    End: 20291014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20291015
+    End: 20291114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20291115
+    End: 20291214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20291215
+    End: 20300114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20300115
+    End: 20300214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20300215
+    End: 20300314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20300315
+    End: 20300414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20300415
+    End: 20300514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20300515
+    End: 20300614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20300615
+    End: 20300714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20300715
+    End: 20300814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20300815
+    End: 20300914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20300915
+    End: 20301014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20301015
+    End: 20301114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20301115
+    End: 20301214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20301215
+    End: 20310114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20310115
+    End: 20310214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20310215
+    End: 20310314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20310315
+    End: 20310414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20310415
+    End: 20310514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20310515
+    End: 20310614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20310615
+    End: 20310714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20310715
+    End: 20310814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20310815
+    End: 20310914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20310915
+    End: 20311014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20311015
+    End: 20311114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20311115
+    End: 20311214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20311215
+    End: 20320114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20320115
+    End: 20320214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20320215
+    End: 20320314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20320315
+    End: 20320414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20320415
+    End: 20320514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20320515
+    End: 20320614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20320615
+    End: 20320714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20320715
+    End: 20320814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20320815
+    End: 20320914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20320915
+    End: 20321014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20321015
+    End: 20321114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20321115
+    End: 20321214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20321215
+    End: 20330114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20330115
+    End: 20330214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20330215
+    End: 20330314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20330315
+    End: 20330414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20330415
+    End: 20330514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20330515
+    End: 20330614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20330615
+    End: 20330714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20330715
+    End: 20330814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20330815
+    End: 20330914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20330915
+    End: 20331014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20331015
+    End: 20331114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20331115
+    End: 20331214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20331215
+    End: 20340114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20340115
+    End: 20340214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20340215
+    End: 20340314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20340315
+    End: 20340414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20340415
+    End: 20340514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20340515
+    End: 20340614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20340615
+    End: 20340714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20340715
+    End: 20340814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20340815
+    End: 20340914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20340915
+    End: 20341014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20341015
+    End: 20341114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20341115
+    End: 20341214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20341215
+    End: 20350114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20350115
+    End: 20350214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20350215
+    End: 20350314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20350315
+    End: 20350414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20350415
+    End: 20350514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20350515
+    End: 20350614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20350615
+    End: 20350714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20350715
+    End: 20350814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20350815
+    End: 20350914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20350915
+    End: 20351014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20351015
+    End: 20351114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20351115
+    End: 20351214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20351215
+    End: 20360114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20360115
+    End: 20360214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20360215
+    End: 20360314
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20360315
+    End: 20360414
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20360415
+    End: 20360514
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20360515
+    End: 20360614
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20360615
+    End: 20360714
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20360715
+    End: 20360814
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20360815
+    End: 20360914
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20360915
+    End: 20361014
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20361015
+    End: 20361114
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }
+  - Start: 20361115
+    End: 20361214
+    Rewards:
+      - { Day: 1, ItemId: 12211, Amount: 3 }
+      - { Day: 2, ItemId: 11501, Amount: 20 }
+      - { Day: 3, ItemId: 11502, Amount: 10 }
+      - { Day: 4, ItemId: 12215, Amount: 4 }
+      - { Day: 5, ItemId: 12208, Amount: 1 }
+      - { Day: 6, ItemId: 12212, Amount: 5 }
+      - { Day: 7, ItemId: 12516, Amount: 3 }
+      - { Day: 8, ItemId: 12216, Amount: 4 }
+      - { Day: 9, ItemId: 11502, Amount: 12 }
+      - { Day: 10, ItemId: 12210, Amount: 1 }
+      - { Day: 11, ItemId: 12211, Amount: 4 }
+      - { Day: 12, ItemId: 11501, Amount: 25 }
+      - { Day: 13, ItemId: 12515, Amount: 3 }
+      - { Day: 14, ItemId: 12215, Amount: 5 }
+      - { Day: 15, ItemId: 12208, Amount: 2 }
+      - { Day: 16, ItemId: 12212, Amount: 6 }
+      - { Day: 17, ItemId: 11502, Amount: 15 }
+      - { Day: 18, ItemId: 12216, Amount: 5 }
+      - { Day: 19, ItemId: 12515, Amount: 4 }
+      - { Day: 20, ItemId: 12210, Amount: 2 }

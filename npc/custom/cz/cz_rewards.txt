@@ -1,0 +1,16 @@
+// cz: 新老账号同享。按服务器日期，每天首次登录角色时发放；跨零点可重登。
+// 使用 rAthena 内置账号参数，和原生商城共用余额，不提供物品或 Zeny 回兑。
+-	script	cz_shop_daily	-1,{
+	end;
+OnPCLoginEvent:
+	.@today = gettime(DT_YYYYMMDD);
+	if (#cz_shop_day >= .@today)
+		end;
+	.@grant = min(40, 2147483647 - #CASHPOINTS);
+	if (.@grant <= 0)
+		end;
+	#cz_shop_day = .@today;
+	#CASHPOINTS += .@grant;
+	dispbottom "今日首次登录，账号获得 " + .@grant + " 商城点数。余额 " + #CASHPOINTS + " 点，可在右上角商城使用。";
+	end;
+}

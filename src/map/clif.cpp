@@ -844,10 +844,9 @@ void clif_authfail_fd(int32 fd, int32 type)
 ///     ? = nothing
 void clif_charselectok(int32 id, uint8 ok)
 {
-	map_session_data* sd = map_id2sd(id);
-
-	if (sd == nullptr)
-		return;
+	auto* node = chrif_search(id);
+	auto* sd = node && node->state == ST_LOGOUT ? node->sd : nullptr;
+	if (!sd || !sd->checkpoint.selecting || !sd->checkpoint.ready_select) return;
 
 	PACKET_ZC_RESTART_ACK packet{};
 
@@ -2145,7 +2144,7 @@ static TIMER_FUNC(clif_delayquit){
  *
  *------------------------------------------*/
 void clif_quitsave(int32 fd,map_session_data *sd) {
-	if (!battle_config.prevent_logout ||
+	if (!sd->checkpoint.initialised() || !battle_config.prevent_logout ||
 		sd->canlog_tick == 0 ||
 		DIFF_TICK(gettick(), sd->canlog_tick) > battle_config.prevent_logout)
 		map_quit(sd);
@@ -2282,6 +2281,9 @@ void clif_selllist( const map_session_data& sd){
 		return;
 	}
 
+	// The 20211103 NPC list uses 10-byte price rows, not 68-byte equipment rows.
+	static_assert(sizeof(PACKET_ZC_PC_SELL_ITEMLIST) + MAX_INVENTORY * sizeof(PACKET_ZC_PC_SELL_ITEMLIST_sub) < INT16_MAX,
+		"NPC sale list cannot be split into independent windows");
 	PACKET_ZC_PC_SELL_ITEMLIST *packet = reinterpret_cast<PACKET_ZC_PC_SELL_ITEMLIST*>(packet_buffer);
 
 	packet->packetType = HEADER_ZC_PC_SELL_ITEMLIST;
@@ -3080,7 +3082,7 @@ void clif_inventorylist( map_session_data *sd ){
 	int32 equip = 0;
 	int32 normal = 0;
 
-	storage_sortitem( sd->storage.u.items_inventory, ARRAYLENGTH( sd->storage.u.items_inventory ) );
+	// A bag refresh must never sort the account warehouse or invalidate its indices.
 
 	for( int32 i = 0; i < MAX_INVENTORY; i++ ){
 		if( sd->inventory.u.items_inventory[i].nameid == 0 || sd->inventory_data[i] == nullptr ){
@@ -7405,7 +7407,7 @@ void clif_parse_BankOpen(int32 fd, map_session_data* sd) {
 	//TODO check if preventing trade or stuff like that
 	//also mark something in case char ain't available for saving, should we check now ?
 	nullpo_retv(sd);
-	if( !battle_config.feature_banking ) {
+	if (!battle_config.feature_banking || !sd->checkpoint.session.bank_enabled) {
 		clif_messagecolor(sd,color_table[COLOR_RED],msg_txt(sd,1496),false,SELF); //Banking is disabled
 		return;
 	}
@@ -7446,7 +7448,7 @@ void clif_parse_BankClose(int32 fd, map_session_data* sd) {
 	const PACKET_CZ_REQ_CLOSE_BANKING* p = reinterpret_cast<PACKET_CZ_REQ_CLOSE_BANKING*>( RFIFOP( fd, 0 ) );
 
 	nullpo_retv(sd);
-	if( !battle_config.feature_banking ) {
+	if (!battle_config.feature_banking || !sd->checkpoint.session.bank_enabled) {
 		clif_messagecolor(sd,color_table[COLOR_RED],msg_txt(sd,1496),false,SELF); //Banking is disabled
 		//still allow to go trough to not stuck player if we have disable it while they was in
 	}
@@ -7483,7 +7485,7 @@ void clif_parse_BankCheck(int32 fd, map_session_data* sd) {
 
 	nullpo_retv(sd);
 
-	if( !battle_config.feature_banking ) {
+	if (!battle_config.feature_banking || !sd->checkpoint.session.bank_enabled) {
 		clif_messagecolor(sd,color_table[COLOR_RED],msg_txt(sd,1496),false,SELF); //Banking is disabled
 		return;
 	}
@@ -7525,7 +7527,7 @@ void clif_parse_BankDeposit(int32 fd, map_session_data* sd) {
 	const PACKET_CZ_REQ_BANKING_DEPOSIT* p = reinterpret_cast<PACKET_CZ_REQ_BANKING_DEPOSIT*>( RFIFOP( fd, 0 ) );
 
 	nullpo_retv(sd);
-	if( !battle_config.feature_banking ) {
+	if (!battle_config.feature_banking || !sd->checkpoint.session.bank_enabled) {
 		clif_messagecolor(sd,color_table[COLOR_RED],msg_txt(sd,1496),false,SELF); //Banking is disabled
 		return;
 	}
@@ -7536,7 +7538,7 @@ void clif_parse_BankDeposit(int32 fd, map_session_data* sd) {
 	else {
 		if(sd->status.account_id == p->AID){
 			enum e_BANKING_DEPOSIT_ACK reason = pc_bank_deposit(sd,max(0,p->zeny));
-			clif_bank_deposit( *sd, reason );
+			if (reason != BDA_PENDING) clif_bank_deposit(*sd,reason);
 		}
 	}
 #endif
@@ -7568,7 +7570,7 @@ void clif_parse_BankWithdraw(int32 fd, map_session_data* sd) {
 	const PACKET_CZ_REQ_BANKING_WITHDRAW* p = reinterpret_cast<PACKET_CZ_REQ_BANKING_WITHDRAW*>( RFIFOP( fd, 0 ) );
 
 	nullpo_retv(sd);
-	if( !battle_config.feature_banking ) {
+	if (!battle_config.feature_banking || !sd->checkpoint.session.bank_enabled) {
 		clif_messagecolor(sd,color_table[COLOR_RED],msg_txt(sd,1496),false,SELF); //Banking is disabled
 		return;
 	}
@@ -7579,7 +7581,7 @@ void clif_parse_BankWithdraw(int32 fd, map_session_data* sd) {
 	else {
 		if(sd->status.account_id == p->AID){
 			enum e_BANKING_WITHDRAW_ACK reason = pc_bank_withdraw(sd,max(0,p->zeny));
-			clif_bank_withdraw( *sd, reason );
+			if (reason != BWA_PENDING) clif_bank_withdraw(*sd,reason);
 		}
 	}
 #endif
@@ -9570,6 +9572,8 @@ void clif_GM_kick( map_session_data *sd, map_session_data *tsd)
 {
 	nullpo_retv(tsd);
 
+	const auto account = tsd->status.account_id;
+	const bool notify = sd && sd != tsd;
 	if (sd == nullptr)
 		tsd->state.keepshop = true;
 
@@ -9578,8 +9582,8 @@ void clif_GM_kick( map_session_data *sd, map_session_data *tsd)
 	else
 		map_quit(tsd);
 
-	if (sd)
-		clif_GM_kickack(sd, tsd->status.account_id);
+	if (notify)
+		clif_GM_kickack(sd, account);
 }
 
 
@@ -10626,16 +10630,9 @@ static int32 clif_parse_WantToConnection_sub(int32 fd)
 
 	//By default, start searching on the default one.
 	uint16 cmd = RFIFOW(fd, 0);
-	int16 packet_len;
-
-	packet_len = static_cast<decltype(packet_len)>( RFIFOREST( fd ) );
-
-	// FIXME: If the packet is not received at once, this will FAIL.
-	// Figure out, when it happens, that only part of the packet is
-	// received, or fix the function to be able to deal with that
-	// case.
-	if( packet_len != packet_db[cmd].len )
-		return 1; /* wrong length */
+	// clif_parse already delimited this fixed frame. Subsequent TCP frames may be coalesced.
+	if (packet_db[cmd].len <= 0 || RFIFOREST(fd) < static_cast<size_t>(packet_db[cmd].len))
+		return 1;
 	else if( (value=(int32)RFIFOL(fd, packet_db[cmd].pos[0])) < START_ACCOUNT_NUM || value > END_ACCOUNT_NUM )
 		return 2; /* invalid account_id */
 	else if( (value=(int32)RFIFOL(fd, packet_db[cmd].pos[1])) <= 0 )
@@ -10646,6 +10643,47 @@ static int32 clif_parse_WantToConnection_sub(int32 fd)
 		return 6; /* invalid sex */
 	else
 		return 0;
+}
+
+// A legacy web build must see the refresh message *before* any character is opened.
+// Use the normal GBK broadcast it already understands, not a new unknown opcode.
+static void clif_refresh_required(map_session_data& sd) {
+	static constexpr char message[] = "\xd2\xb3\xc3\xe6\xb0\xe6\xb1\xbe\xd2\xd1\xb8\xfc\xd0\xc2\xa3\xac\xc7\xeb\xcb\xa2\xd0\xc2\xcd\xf8\xd2\xb3\xba\xf3\xd6\xd8\xd0\xc2\xbd\xf8\xc8\xeb\xd3\xce\xcf\xb7\xa1\xa3";
+	clif_broadcast(&sd,message,sizeof(message),0,SELF);
+	set_eof(sd.fd);
+}
+static TIMER_FUNC(clif_hello_timeout) {
+	if (!session_isActive(id) || session[id]->func_parse != clif_parse || session[id]->session_data != reinterpret_cast<void*>(data)) return 0;
+	auto* sd = static_cast<map_session_data*>(session[id]->session_data);
+	if (sd && sd->checkpoint.awaiting_hello && sd->checkpoint.hello_timer == tid) {
+		sd->checkpoint.hello_timer = INVALID_TIMER;
+		clif_refresh_required(*sd);
+	}
+	return 0;
+}
+static void clif_parse_CzHello(int32 fd, map_session_data* sd) {
+	if (!sd || !sd->checkpoint.awaiting_hello || sd->fd != fd) return;
+	auto& state = sd->checkpoint;
+	if (RFIFOW(fd,2) != cz_save::web_revision || RFIFOW(fd,4) != cz_save::web_features) {
+		clif_refresh_required(*sd);
+		return;
+	}
+	if (!global_core->is_running() || !chrif_isconnected() || map_id2bl(sd->id) || chrif_search(sd->id)) {
+		clif_authfail_fd(fd,8);
+		return;
+	}
+	if (state.hello_timer != INVALID_TIMER) delete_timer(state.hello_timer,clif_hello_timeout);
+	state.hello_timer = INVALID_TIMER;
+	WFIFOHEAD(fd,6);
+	WFIFOW(fd,0) = cz_save::capabilities;
+	WFIFOW(fd,2) = cz_save::web_revision;
+	WFIFOW(fd,4) = cz_save::web_features;
+	WFIFOSET(fd,6);
+	chrif_authreq(sd,false);
+	const auto* node = chrif_auth_check(sd->id,sd->status.char_id,ST_LOGIN);
+	if (!node || node->sd != sd) { set_eof(fd); return; }
+	state.awaiting_hello = false;
+	state.web_ready = true;
 }
 
 /// Request to connect to map-server.
@@ -10747,7 +10785,15 @@ void clif_parse_WantToConnection(int32 fd, map_session_data* sd)
 	WFIFOSET(fd,packet_len(0x283));
 #endif
 
+
+#if PACKETVER == 20211103
+	// AID is the compatibility boundary. Only a matched web client may request authentication.
+	sd->checkpoint.awaiting_hello = true;
+	sd->checkpoint.hello_timer = add_timer(gettick()+8000,clif_hello_timeout,fd,reinterpret_cast<intptr_t>(sd));
+	if (sd->checkpoint.hello_timer == INVALID_TIMER) set_eof(fd);
+#else
 	chrif_authreq(sd,false);
+#endif
 }
 
 
@@ -11855,7 +11901,7 @@ void clif_parse_Restart(int32 fd, map_session_data *sd)
 		if( !sd->sc.getSCE(SC_CLOAKING) && !sd->sc.getSCE(SC_HIDING) && !sd->sc.getSCE(SC_CHASEWALK) && !sd->sc.getSCE(SC_CLOAKINGEXCEED) && !sd->sc.getSCE(SC_SUHIDE) && !sd->sc.getSCE(SC_NEWMOON) &&
 			(!battle_config.prevent_logout || sd->canlog_tick == 0 || DIFF_TICK(gettick(), sd->canlog_tick) > battle_config.prevent_logout) )
 		{	//Send to char-server for character selection.
-			chrif_charselectreq(sd, session[fd]->client_addr);
+			if (chrif_charselectreq(sd, session[fd]->client_addr) < 0) clif_disconnect_ack(sd,1);
 		} else {
 			clif_disconnect_ack(sd, 1);
 		}
@@ -16594,59 +16640,33 @@ void clif_parse_Mail_getattach( int32 fd, map_session_data *sd ){
 		return;
 	}
 
-	if( attachment&MAIL_ATT_ZENY ){
-		if( ( msg->zeny + sd->status.zeny + sd->mail.pending_zeny ) > MAX_ZENY ){
-			clif_mail_getattachment(sd, msg, 1, MAIL_ATT_ZENY); //too many zeny
-			return;
-		}else{
-			// Store the pending zeny (required for the "retrieve all" feature)
-			sd->mail.pending_zeny += msg->zeny;
-
-			// To make sure another request fails
-			msg->zeny = 0;
-		}
+	// Reserve only after both checks. A failed item check must not consume the local zeny claim.
+	if ((attachment & MAIL_ATT_ZENY) && uint64(msg->zeny) + sd->status.zeny + sd->mail.pending_zeny > MAX_ZENY) {
+		clif_mail_getattachment(sd, msg, 1, MAIL_ATT_ZENY);
+		return;
 	}
-
-	if( attachment&MAIL_ATT_ITEM ){
-		int32 slots = 0, totalweight = 0;
-
-		for( i = 0; i < MAIL_MAX_ITEM; i++ ){
-			struct item* item = &msg->item[i];
-
-			if( item->nameid > 0 && item->amount > 0 ){
-				std::shared_ptr<item_data> data = item_db.find(item->nameid);
-
-				if(data == nullptr)
-					continue;
-
-				switch( pc_checkadditem(sd, item->nameid, item->amount) ){
-					case CHKADDITEM_NEW:
-						slots += data->inventorySlotNeeded( item->amount );
-						break;
-					case CHKADDITEM_OVERAMOUNT:
-						clif_mail_getattachment(sd, msg, 2, MAIL_ATT_ITEM);
-						return;
-				}
-
-				totalweight += data->weight * item->amount;
+	if (attachment & MAIL_ATT_ITEM) {
+		pc_inventory_plan plan(*sd);
+		for (const auto& incoming : msg->item) {
+			if (!incoming.nameid && !incoming.amount)
+				continue;
+			if (plan.add(incoming, incoming.amount) != ADDITEM_SUCCESS) {
+				clif_mail_getattachment(sd, msg, 2, MAIL_ATT_ITEM);
+				return;
 			}
 		}
-
-		if( ( totalweight + sd->weight + sd->mail.pending_weight ) > sd->max_weight ){
-			clif_mail_getattachment(sd, msg, 2, MAIL_ATT_ITEM);
-			return;
-		}else if( pc_inventoryblank(sd) < ( slots + sd->mail.pending_slots ) ){
+		if (plan.weight + sd->mail.pending_weight > sd->max_weight ||
+			plan.new_slots + sd->mail.pending_slots > pc_inventoryblank(sd)) {
 			clif_mail_getattachment(sd, msg, 2, MAIL_ATT_ITEM);
 			return;
 		}
-
-		// To make sure another request fails
-		memset(msg->item, 0, MAIL_MAX_ITEM*sizeof(struct item));
-
-		// Store the pending weight (required for the "retrieve all" feature)
-		sd->mail.pending_weight += totalweight;
-		// Store the pending slots (required for the "retrieve all" feature)
-		sd->mail.pending_slots += slots;
+		sd->mail.pending_weight += plan.weight - sd->weight;
+		sd->mail.pending_slots += plan.new_slots;
+		memset(msg->item, 0, sizeof(msg->item));
+	}
+	if (attachment & MAIL_ATT_ZENY) {
+		sd->mail.pending_zeny += msg->zeny;
+		msg->zeny = 0;
 	}
 
 	intif_mail_getattach(sd,msg, (enum mail_attachment_type)attachment);
@@ -23030,6 +23050,7 @@ void clif_inventory_expansion_info( const map_session_data* sd ){
 	PACKET_ZC_EXTEND_BODYITEM_SIZE p = {};
 
 	p.packetType = HEADER_ZC_EXTEND_BODYITEM_SIZE;
+	static_assert(sizeof(p.expansionSize) >= 2, "inventory expansion needs a 16-bit field");
 	p.expansionSize = sd->status.inventory_slots - INVENTORY_BASE_SIZE;
 
 	clif_send( &p, sizeof( p ), sd, SELF );
@@ -23067,7 +23088,7 @@ void clif_parse_inventory_expansion_request( int32 fd, map_session_data* sd ){
 	}
 
 	// Check if the player already reached the maximum
-	if( sd->status.inventory_slots >= MAX_INVENTORY ){
+	if( MAX_INVENTORY == 600 || sd->status.inventory_slots >= MAX_INVENTORY ){
 		clif_inventory_expansion_response( sd, e_inventory_expansion_response::MAXIMUM_REACHED );
 		return;
 	}
@@ -23157,7 +23178,7 @@ void clif_parse_inventory_expansion_confirm( int32 fd, map_session_data* sd ){
 	}
 
 	// Check if the player already reached the maximum
-	if( sd->status.inventory_slots >= MAX_INVENTORY ){
+	if( MAX_INVENTORY == 600 || sd->status.inventory_slots >= MAX_INVENTORY ){
 		clif_inventory_expansion_result( sd, e_inventory_expansion_result::MAXIMUM_REACHED );
 		return;
 	}
@@ -25690,7 +25711,13 @@ static int32 clif_parse(int32 fd)
 
 	if (session[fd]->flag.eof) {
 		if (sd) {
-			if (sd->state.autotrade) {
+			if (sd->checkpoint.awaiting_hello) {
+				// No auth node, character, registry or container was created for this socket.
+				if (sd->checkpoint.hello_timer != INVALID_TIMER) delete_timer(sd->checkpoint.hello_timer,clif_hello_timeout);
+				session[fd]->session_data = nullptr;
+				sd->~map_session_data();
+				aFree(sd);
+			} else if (sd->state.autotrade) {
 				//Disassociate character from the socket connection.
 				session[fd]->session_data = nullptr;
 				sd->fd = 0;
@@ -25778,6 +25805,8 @@ static int32 clif_parse(int32 fd)
 		}
 	}
 	if ((int32)RFIFOREST(fd) < packet_len){
+		if (packet_db[cmd].func == clif_parse_WantToConnection || cmd == cz_save::hello || cmd == cz_save::warehouse_request)
+			return 0; // Wait for the rest without consuming bytes or advancing the crypt key.
 		ShowWarning( "clif_parse: Received packet 0x%04x with expected packet length %d, but only %d bytes remaining, disconnecting session #%d.\n", cmd, packet_len, RFIFOREST( fd ), fd );
 #ifdef DUMP_INVALID_PACKET
 		ShowDump( RFIFOP( fd, 0 ), RFIFOREST( fd ) );
@@ -25792,7 +25821,10 @@ static int32 clif_parse(int32 fd)
 		sd->cryptKey = ((sd->cryptKey * clif_cryptKey[1]) + clif_cryptKey[2]) & 0xFFFFFFFF; // Update key for the next packet
 #endif
 
-	if( packet_db[cmd].func == clif_parse_debug )
+	if (sd && sd->checkpoint.awaiting_hello) {
+		if (cmd == cz_save::hello) clif_parse_CzHello(fd,sd);
+		else if (packet_db[cmd].func != clif_parse_TickSend && packet_db[cmd].func != clif_parse_dull) clif_refresh_required(*sd);
+	} else if( packet_db[cmd].func == clif_parse_debug )
 		packet_db[cmd].func(fd, sd);
 	else if( packet_db[cmd].func != nullptr ) {
 		if( !sd && packet_db[cmd].func != clif_parse_WantToConnection )
@@ -25800,6 +25832,16 @@ static int32 clif_parse(int32 fd)
 		else
 		if( sd && sd->prev == nullptr && packet_db[cmd].func != clif_parse_LoadEndAck )
 			; //Only valid packet when player is not on a map
+		else if (sd && (sd->checkpoint.busy() || sd->checkpoint.departing || sd->checkpoint.cart_reload) &&
+			packet_db[cmd].func != clif_parse_LoadEndAck && packet_db[cmd].func != clif_parse_BankClose &&
+			packet_db[cmd].func != clif_parse_TickSend && packet_db[cmd].func != clif_parse_dull &&
+			packet_db[cmd].func != cz_map::warehouse && packet_db[cmd].func != clif_parse_QuitGame &&
+			!(sd->st && !sd->checkpoint.departing && packet_db[cmd].func == clif_parse_NpcCloseClicked &&
+				((sd->checkpoint.farm && sd->st->farm_ticket) || (sd->checkpoint.payout &&
+					sd->st->desk_ticket == sd->checkpoint.payout->ticket))) &&
+			!(!sd->checkpoint.departing && !sd->checkpoint.changing && !sd->checkpoint.selecting &&
+				(packet_db[cmd].func == clif_parse_WalkToXY || packet_db[cmd].func == clif_parse_ChangeDir)))
+			; // Consume the frame, but do not dispatch a second asset action while reconciling.
 		else
 			packet_db[cmd].func(fd, sd);
 	}
@@ -25850,6 +25892,12 @@ void packetdb_readdb(){
 #include "clif_packetdb.hpp"
 #include "clif_shuffle.hpp"
 
+#if PACKETVER == 20211103
+	packetdb_addpacket(cz_save::hello,6,clif_parse_CzHello,0);
+	packetdb_addpacket(cz_save::capabilities,6,nullptr,0);
+	packetdb_addpacket(cz_save::warehouse_request,UINT16_MAX,cz_map::warehouse,0);
+	packetdb_addpacket(cz_save::warehouse_result,UINT16_MAX,nullptr,0);
+#endif
 	ShowStatus("Using packet version: " CL_WHITE "%d" CL_RESET ".\n", PACKETVER);
 
 #ifdef PACKET_OBFUSCATION
@@ -25890,6 +25938,7 @@ void do_init_clif(void) {
 
 	add_timer_func_list(clif_clearunit_delayed_sub, "clif_clearunit_delayed_sub");
 	add_timer_func_list(clif_delayquit, "clif_delayquit");
+	add_timer_func_list(clif_hello_timeout,"clif_hello_timeout");
 
 #if PACKETVER_MAIN_NUM >= 20190403 || PACKETVER_RE_NUM >= 20190320
 	add_timer_func_list( clif_ping_timer, "clif_ping_timer" );

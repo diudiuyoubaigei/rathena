@@ -68,6 +68,11 @@ typedef struct Sql Sql;
 /// Allocates and initializes a new Sql handle.
 struct Sql* Sql_Malloc(void);
 
+// A checkpoint never permits reconnecting in the middle of a unit of work.
+// A false commit result may be indeterminate; check the receipt before retrying.
+bool Sql_BeginPinned(Sql* self);
+bool Sql_EndPinned(Sql* self, bool commit);
+
 
 
 /// Retrieves the last error number.
@@ -210,7 +215,7 @@ void Sql_FreeResult(Sql* self);
 #else
 #define Sql_ShowDebug(self) Sql_ShowDebug_(self, __FILE__, __LINE__)
 #endif
-/// Shows debug information (last query).
+/// Shows the SQL call site and error number only.
 void Sql_ShowDebug_(Sql* self, const char* debug_file, const unsigned long debug_line);
 
 
@@ -243,6 +248,8 @@ typedef struct s_column_length s_column_length;
 class SqlStmt{
 private:
 	StringBuf buf;
+	Sql* owner;
+	unsigned long connection_id;
 	MYSQL_STMT* stmt;
 	MYSQL_BIND* params;
 	MYSQL_BIND* columns;
@@ -251,11 +258,17 @@ private:
 	size_t max_columns;
 	bool bind_params;
 	bool bind_columns;
+	bool prepared;
+	bool executed;
 
-	void ShowDebugTruncatedColumn( size_t i );
+	bool Valid();
+	int32 Error();
+	int32 PrepareBuffer();
 
 public:
 	explicit SqlStmt( Sql& sql ) noexcept(false);
+	SqlStmt( const SqlStmt& ) = delete;
+	SqlStmt& operator=( const SqlStmt& ) = delete;
 	~SqlStmt();
 
 	/// Prepares the statement.

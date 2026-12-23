@@ -1,0 +1,752 @@
+//===== cz 服务器 =============================================
+//= 试衣镜：本人穿戴取样；收藏只记参考，不是物品或永久外观。
+//=============================================================
+prontera,174,189,4	script	试衣镜::cz_style	4_F_CAPEGIRL,{
+	.@aid = playerattached();
+	if (!.@aid) end;
+	.@cid = getcharid(0);
+	if (!.@cid || !isloggedin(.@aid, .@cid)) end;
+	// 取消试放或关掉选单后，校验条件不带到下一次对话。
+	@cz_style_fx_check = 0;
+	mes "[试衣镜]";
+	if (@cz_style_mask) {
+		callsub S_Restore;
+		mes "已恢复当前穿戴和颜色。";
+	}
+	mes "想试单件，先记下穿戴；想留住整套，选“我的搭配”。换装后请把原件留在背包里。";
+	mes "试穿和试染免费预览 10 秒，附近的人也看得到。不改装备、属性或实际颜色。";
+	mes "“我的搭配”可记住本角色常用的搭配和光效。只保存偏好，不会自动穿戴或播放。";
+	next;
+	.@pick = select("记下当前穿戴:试穿记下的款式:试染发色:试染衣色:试放光效（仅自己可见）:找正式造型师:我的搭配:离开");
+	if (.@pick == 8) close;
+	mes "[试衣镜]";
+	if (.@pick == 6) {
+		if (!getbattleflag("feature.stylist") || getmapxy(.@map$, .@x, .@y, BL_NPC, "Stylist#prontera")) {
+			mes "正式造型服务暂未开放。";
+			close;
+		}
+		mes "请找 Stylist（" + .@map$ + "，" + .@x + "，" + .@y + "），选 Change your style。";
+		mes "可选款式、材料和费用以造型师窗口为准。";
+		if (PACKETVER >= 20111010) navigateto .@map$, .@x, .@y, NAV_NONE, 0;
+		close;
+	}
+L_Ready:
+	if (!callsub(S_Owner, .@aid, .@cid)) end;
+	if (.@pick == 5) callsub S_FxStart, .@cid, .@replay;
+	if (!callsub(S_Ready)) {
+		mes "请在城内靠近镜子，解除变身、隐身或特殊状态后再来。";
+		close;
+	}
+	if (.@pick == 5) {
+		mes "光效免费，仅自己可见，不会改变身上的特效。";
+		.@fx = select("取消:花叶:飞翼爱心:礼花");
+		if (.@fx < 2 || .@fx > 4) close;
+		mes "关闭对话后播放一次。重播时须选中常用光效，否则取消。";
+		mes "若看不到，请检查客户端的特效设置。";
+		close2;
+		if (!callsub(S_Ready)) end;
+		if (.@fx == 2) specialeffect2 EF_FLOWERLEAF, SELF;
+		else if (.@fx == 3) specialeffect2 EF_VALLENTINE, SELF;
+		else if (.@fx == 4) specialeffect2 EF_ITEMPOKJUK, SELF;
+		end;
+	}
+	.@form$ = Class + ":" + Sex + ":" + BaseLevel;
+	if (.@pick == 1) {
+		deletearray @cz_style_piece$[0];
+		@cz_style_form$ = .@form$;
+		for (.@s = 0; .@s < 8; .@s++) {
+			.@piece$ = callsub(S_Sample, .@s);
+			if (.@piece$ == "") continue;
+			@cz_style_piece$[.@s] = .@piece$;
+			mes "已记下：" + getitemname(getequipid(.eq[.@s]));
+		}
+		if (!getarraysize(@cz_style_piece$))
+			mes "只收有唯一号、有外观、完好且非租赁的单部位头饰和披肩，时装也可以。";
+		else
+			mes "已替换单件样本。升级、转职或重新登录后请重新取样；不会影响“我的搭配”。";
+		close;
+	}
+	.@gear$ = callsub(S_Gear);
+	if (.@pick == 2) {
+		if (@cz_style_form$ != .@form$ || !getarraysize(@cz_style_piece$)) {
+			mes "请先穿好想试的款式，选“记下当前穿戴”。";
+			close;
+		}
+		for (.@s = 0; .@s < 8; .@s++) {
+			if (@cz_style_piece$[.@s] == "") continue;
+			.@p = .@s % 4;
+			.@view = callsub(S_Resolve, @cz_style_piece$[.@s], .@p);
+			if (!.@view || .@view == getlook(.look[.@p])) continue;
+			explode .@item$, @cz_style_piece$[.@s], ",";
+			.@slots[.@n] = .@s;
+			.@menu$ += .part$[.@p] + (.@s >= 4 ? "（时装）" : "") + "：" + replacestr(getitemname(atoi(.@item$[1])), ":", "：") + ":";
+			.@n++;
+		}
+		if (!.@n) {
+			mes "没有可对比的款式。请把完好的原件留在背包里，并换下占多个部位的头饰。";
+			close;
+		}
+		.@choice = select(.@menu$ + "取消") - 1;
+		if (.@choice < 0 || .@choice >= .@n) close;
+		.@s = .@slots[.@choice];
+		.@p = .@s % 4;
+		.@plan$[.@p] = @cz_style_piece$[.@s];
+		explode .@item$, .@plan$[.@p], ",";
+		.@value[.@p] = atoi(.@item$[2]);
+		.@mask = 1 << .@p;
+		mes "试穿：" + getitemname(atoi(.@item$[1]));
+	} else if (.@pick == 7) {
+		mes "每套只记本角色可见的单部位头饰、披肩和正式发色、衣色。空部位保留当前穿戴。";
+		mes "重新登录后仍可查看。不存物品，不解锁幻化；试穿要带齐原件。";
+		mes "选一套收藏，点“两套逐项对照”查看差别。两套都可用时还能选“两套混搭试穿”，不覆盖收藏。";
+		.@fav = cz_style_fav;
+		if (.@fav >= 1 && .@fav <= 5) .@favdata$ = cz_style_sets$[.@fav - 1];
+		mes .@favdata$ != "" ? "常用：搭配 " + .@fav + "。试穿只预览 10 秒，仍需带齐原件。" : "选一套可试穿的收藏，可把它设为常用。";
+		for (.@i = 0; .@i < 5; .@i++)
+			.@menu$ += "搭配 " + (.@i + 1) + (cz_style_sets$[.@i] == "" ? "（空）" : "（已收藏）") + ":";
+		.@set = select(.@menu$ + "取消:试穿常用搭配:清除常用搭配:常用光效:五套原件清点") - 1;
+		if (.@set == 5) close;
+		while (1) {
+			if (!callsub(S_Owner, .@aid, .@cid)) close;
+			if (!callsub(S_Ready)) close;
+			if (.@set != 9) break;
+			callsub S_Checklist;
+			.@again = select("返回我的搭配:重查原件");
+			if (.@again == 2) continue;
+			if (.@again != 1 || !callsub(S_Owner, .@aid, .@cid)) close;
+			.@menu$ = "";
+			.@favdata$ = "";
+			clear;
+			mes "[试衣镜]";
+			goto L_Ready;
+		}
+		if (.@set == 8) {
+			.@replay = callsub(S_Fx, .@aid, .@cid);
+			if (.@replay < 2 || .@replay > 4) close;
+			clear;
+			mes "请点“" + .fx$[.@replay] + "”确认重播。选其他项不播放。";
+			.@pick = 5;
+			goto L_Ready;
+		}
+		if (.@fav != cz_style_fav) close;
+		if (.@set == 7) {
+			if (!.@fav) { mes "还没有常用搭配。"; close; }
+			mes "只清除常用标记，不删除收藏。";
+			if (select("取消:确认清除常用搭配") != 2) close;
+			if (!callsub(S_Owner, .@aid, .@cid) || !callsub(S_Ready) || cz_style_fav != .@fav) close;
+			cz_style_fav = 0;
+			mes cz_style_fav ? "未能清除，请稍后再试。" : "已清除常用搭配。";
+			close;
+		}
+		if (.@set == 6) {
+			if (.@favdata$ == "") { mes "请先从可试穿的收藏中设一套常用搭配。"; close; }
+			.@set = .@fav - 1;
+			if (cz_style_sets$[.@set] != .@favdata$) close;
+			.@recall = 1;
+		}
+		if (.@set < 0 || .@set >= 5) close;
+		.@old$ = cz_style_sets$[.@set];
+		.@gear$ = callsub(S_Gear);
+		if (.@recall) clear;
+		else next;
+		mes "[搭配 " + (.@set + 1) + "]";
+		if (.@old$ == "") {
+			.@act = 3;
+		} else {
+			.@ok = callsub(S_Details, .@old$);
+			if (.@recall) {
+				if (!.@ok) { mes "常用搭配暂不可用。请带齐完好原件，核对职业、等级和部位。"; close; }
+				.@act = 1;
+			} else if (.@ok) {
+				.@act = select("整套试穿（收藏色）:整套试穿（另选试染色）:用当前穿戴覆盖:删除这套:两套混搭试穿:取消:设为常用搭配:两套逐项对照");
+				.@compare = .@act == 8;
+				if (.@act == 7) {
+					mes "本角色将记住搭配 " + (.@set + 1) + "。不换装、不染色，覆盖或删除这套时自动清除常用标记。";
+					if (select("取消:确认设为常用搭配") != 2) close;
+					if (!callsub(S_Owner, .@aid, .@cid) || !callsub(S_Ready) || .@gear$ != callsub(S_Gear)) close;
+					if (cz_style_fav != .@fav || cz_style_sets$[.@set] != .@old$ || !callsub(S_Details, .@old$, 1)) close;
+					cz_style_fav = .@set + 1;
+					mes cz_style_fav == .@set + 1 ? "已记住。下次在“我的搭配”选“试穿常用搭配”。" : "未能保存，请稍后再试。";
+					close;
+				}
+			} else {
+				mes "暂不能整套试穿。请带齐完好原件，核对职业、等级和部位。";
+				.@act = select("用当前穿戴覆盖:删除这套:取消:两套逐项对照") + 2;
+				if (.@act == 5) close;
+				.@compare = .@act == 6;
+			}
+		}
+		// 对照只借用混搭的第二套选择，核对后直接关闭。
+		if (.@compare) .@act = 5;
+		if (.@act < 1 || .@act > 5) close;
+		if ((.@act == 3 || .@act == 4) && .@fav == .@set + 1) mes "这会同时清除这套的常用标记。";
+		if (.@act == 4) {
+			mes "只删除搭配 " + (.@set + 1) + " 的参考记录，不动任何物品。";
+			if (select("取消:确认删除") != 2) close;
+			if (!callsub(S_Owner, .@aid, .@cid) || cz_style_fav != .@fav) close;
+			if (!callsub(S_Ready) || cz_style_sets$[.@set] != .@old$) close;
+			cz_style_sets$[.@set] = "";
+			if (cz_style_sets$[.@set] == "" && .@fav == .@set + 1) cz_style_fav = 0;
+			mes cz_style_sets$[.@set] == "" ? "已删除这套搭配。" : "未能删除，请稍后再试。";
+			close;
+		}
+		if (.@act == 3) {
+			if (!callsub(S_Ready)) close;
+			.@new$ = callsub(S_Capture);
+			if (.@new$ == "") {
+				mes "请至少穿一件可见、有唯一号、完好且非租赁的单部位头饰或披肩。";
+				close;
+			}
+			mes "将收藏以下部位和颜色，未列出的不记入：";
+			if (!callsub(S_Details, .@new$)) close;
+			if (.@old$ != "") {
+				if (select("取消:确认覆盖这套搭配") != 2) close;
+			} else if (select("取消:确认收藏") != 2) close;
+			if (!callsub(S_Owner, .@aid, .@cid) || cz_style_fav != .@fav) close;
+			if (!callsub(S_Ready)) close;
+			if (cz_style_sets$[.@set] != .@old$ || .@new$ != callsub(S_Capture)) {
+				mes "穿戴、颜色或记录有变，未保存。";
+				close;
+			}
+			cz_style_sets$[.@set] = .@new$;
+			if (cz_style_sets$[.@set] == .@new$ && .@fav == .@set + 1) cz_style_fav = 0;
+			mes cz_style_sets$[.@set] == .@new$ ? "已收藏。下次从“我的搭配”中选择这套试穿。" : "未能保存，请稍后再试。";
+			close;
+		}
+		if (.@act == 5) {
+			if (!callsub(S_Owner, .@aid, .@cid) || cz_style_sets$[.@set] != .@old$) close;
+			clear;
+			if (.@compare) mes "[两套逐项对照] 选另一套和搭配 " + (.@set + 1) + " 对照。";
+			else mes "[两套混搭] 以搭配 " + (.@set + 1) + " 为底，选另一套。";
+			.@list$ = "取消";
+			for (.@i = 0; .@i < 5; .@i++) {
+				if (.@i == .@set || cz_style_sets$[.@i] == "") continue;
+				.@alt[.@count] = .@i;
+				.@ref$[.@count] = cz_style_sets$[.@i];
+				.@count++;
+				.@list$ += ":搭配 " + (.@i + 1);
+			}
+			if (!.@count) {
+				mes .@compare ? "请在另一个空位收藏第二套，再来对照。" : "请在另一个空位收藏第二套，再来混搭。";
+				close;
+			}
+			.@which = select(.@list$) - 2;
+			if (.@which < 0 || .@which >= .@count) close;
+			.@other = .@alt[.@which];
+			.@second$ = .@ref$[.@which];
+			if (!callsub(S_Owner, .@aid, .@cid)) close;
+			if (!callsub(S_Ready) || .@gear$ != callsub(S_Gear)) close;
+			if (cz_style_sets$[.@set] != .@old$ || cz_style_sets$[.@other] != .@second$) close;
+			if (.@compare) {
+				callsub S_Compare, .@old$, .@second$, .@set + 1, .@other + 1;
+				close;
+			}
+		}
+		if (!.@ok) close;
+		.@preview$ = .@old$;
+		if (.@act == 5) {
+			if (!callsub(S_Details, .@second$)) {
+				mes "第二套暂不可用。请带齐两套原件再来。";
+				close;
+			}
+			.@preview$ = callsub(S_Mix, .@old$, .@second$, .@set + 1, .@other + 1);
+			if (.@preview$ == "") close;
+			clear;
+			mes "[核对混搭] 空位保留当前穿戴，发色和衣色只用于这一次。";
+			if (!callsub(S_Ready) || .@gear$ != callsub(S_Gear)) close;
+			if (cz_style_sets$[.@set] != .@old$ || cz_style_sets$[.@other] != .@second$) close;
+			if (!callsub(S_Details, .@old$, 1) || !callsub(S_Details, .@second$, 1)) {
+				mes "原件、职业或色板有变，未开始试穿。";
+				close;
+			}
+			if (!callsub(S_Details, .@preview$)) close;
+			mes "附近的人也能看到，最多 10 秒。不改两套收藏，不换装备。";
+			if (select("取消:确认混搭试穿") != 2) close;
+		}
+		explode .@setdata$, .@preview$, ":";
+		for (.@p = 0; .@p < 4; .@p++) {
+			if (.@setdata$[4 + .@p] == "-") continue;
+			.@plan$[.@p] = .@setdata$[4 + .@p];
+			explode .@item$, .@plan$[.@p], ",";
+			.@value[.@p] = atoi(.@item$[2]);
+			.@mask |= 1 << .@p;
+		}
+		for (.@p = 4; .@p < 6; .@p++) {
+			.@value[.@p] = atoi(.@setdata$[.@p - 2]);
+			if (.@act == 2) .@value[.@p] = callsub(S_Palette, .@p);
+			if (.@value[.@p] < 0) close;
+			.@mask |= 1 << .@p;
+		}
+		mes "本次发色 " + .@value[4] + " 号，衣色 " + .@value[5] + " 号。不改收藏色。";
+	} else {
+		.@p = .@pick + 1;
+		.@value[.@p] = callsub(S_Palette, .@p);
+		if (.@value[.@p] < 0) close;
+		.@mask = 1 << .@p;
+		mes "试染：" + .part$[.@p] + " " + .@value[.@p] + " 号";
+	}
+	// 一处只画一次。拒绝和另一头饰部位重复的图像，包括未改动的部位。
+	for (.@p = 0; .@p < 6; .@p++) {
+		.@real = getlook(.look[.@p]);
+		.@target = (.@mask & (1 << .@p)) ? .@value[.@p] : .@real;
+		if (.@target != .@real) .@changed |= 1 << .@p;
+	}
+	if (callsub(S_HeadConflict, .@mask, .@value)) {
+		mes "头饰外观重叠，请换下冲突的头饰再试。";
+		close;
+	}
+	if (!.@changed) {
+		mes "和当前外观一样，不必试穿。";
+		close;
+	}
+	mes "关闭后开始。再点我、换装或走远都会提前恢复。";
+	close2;
+	// 关闭后、显示前以及每次唤醒都重新核对全套，不能只查物品种类或旧格号。
+	if (!callsub(S_Owner, .@aid, .@cid)) end;
+	if (@cz_style_mask) end;
+	if (.@pick == 7 && cz_style_sets$[.@set] != .@old$) end;
+	if (.@act == 5 && cz_style_sets$[.@other] != .@second$) end;
+	for (.@step = 0; .@step < 20; .@step++) {
+		if (!callsub(S_Ready) || callsub(S_Gear) != .@gear$) break;
+		if (.@recall && (cz_style_fav != .@fav || cz_style_sets$[.@set] != .@old$)) break;
+		if (.@act == 5) {
+			if (cz_style_sets$[.@set] != .@old$ || cz_style_sets$[.@other] != .@second$) break;
+			if (!callsub(S_Details, .@old$, 1) || !callsub(S_Details, .@second$, 1)) break;
+		}
+		for (.@p = 0; .@p < 6; .@p++) {
+			if (!(.@mask & (1 << .@p))) continue;
+			if (.@p < 4) {
+				if (.@value[.@p] <= 0 || callsub(S_Resolve, .@plan$[.@p], .@p) != .@value[.@p]) break;
+			} else if (!callsub(S_Color, .@p, .@value[.@p])) break;
+		}
+		if (.@p < 6) break;
+		if (!.@step) {
+			.@start = gettimetick(0);
+			@cz_style_serial++;
+			.@serial = @cz_style_serial;
+			@cz_style_tick = .@start;
+			@cz_style_mask = .@changed;
+			for (.@p = 0; .@p < 6; .@p++)
+				if (.@changed & (1 << .@p)) changelook .look[.@p], .@value[.@p];
+		}
+		sleep2 500;
+		if (!callsub(S_Owner, .@aid, .@cid)) end;
+		// 旧计时器不得覆盖重新点镜子后开始的新预览。
+		if (!@cz_style_mask || @cz_style_serial != .@serial || @cz_style_tick != .@start) end;
+		if (gettimetick(0) - .@start >= 10000) break;
+	}
+	if (@cz_style_mask) callsub S_Restore;
+	else dispbottom "原件、穿戴或状态有变，已取消预览。";
+	end;
+
+S_Owner:
+	return playerattached() == getarg(0) && isloggedin(getarg(0), getarg(1));
+
+// 每次清点只用本次 S_Ready 的快照。用“逗号+唯一号+冒号”在五套中的首位置作索引，
+// 同一原件可供多套查询。索引只定位候选行，记录和原件仍交给试穿的解析器核验。
+S_Checklist:
+	clear;
+	mes "[五套原件清点] 只核对原件和条件，不试穿。";
+	for (.@i = 0; .@i < 5; .@i++) {
+		.@saved$[.@i] = cz_style_sets$[.@i];
+		if (.@saved$[.@i] != "") .@keys$ += .@saved$[.@i] + ":";
+	}
+	if (.@keys$ != "" && @inventorylist_count <= MAX_INVENTORY && getarraysize(@inventorylist_uniqueid$) == @inventorylist_count)
+		.@j = @inventorylist_count;
+	// 倒序单次遍历。下标 0 收纳不相关的行，不可用来查件；值 0 未找到，-1 重号，正数为行号加一。
+	while (.@j > 0) {
+		.@j--;
+		.@key = strpos(.@keys$, "," + @inventorylist_uniqueid$[.@j] + ":") + 1;
+		.@rows[.@key] = .@rows[.@key] ? -1 : .@j + 1;
+	}
+	for (.@i = 0; .@i < 5; .@i++) {
+		.@label$ = "搭配 " + (.@i + 1) + "：";
+		if (.@saved$[.@i] == "") {
+			mes .@label$ + "空";
+			continue;
+		}
+		.@status = callsub(S_Details, .@saved$[.@i], 2, .@keys$, .@rows);
+		if (!.@status) mes .@label$ + "暂不可试（请核对记录、职业、性别和色板）";
+		else if (.@status == (1 << 4)) mes .@label$ + "可试";
+		else {
+			.@parts$ = "";
+			for (.@p = 0; .@p < 4; .@p++)
+				if (.@status & (1 << .@p)) .@parts$ += (.@parts$ == "" ? "" : "、") + .part$[.@p];
+			mes .@label$ + "暂不可试（" + .@parts$ + "）";
+		}
+	}
+	mes "列出的部位：原件目前未找到或试穿条件不符。同款不能代替原件。";
+	return;
+
+// 清点和实际预览都要检查保留当前穿戴的头饰，不能只看收藏中的部位。
+S_HeadConflict:
+	if (!(getarg(0) & 7)) return 0;
+	for (.@p = 0; .@p < 3; .@p++) {
+		.@target = (getarg(0) & (1 << .@p)) ? getelementofarray(getarg(1), .@p) : getlook(.look[.@p]);
+		if (.@target <= 0) continue;
+		.@other = inarray(.@heads, .@target);
+		if (.@other >= 0) .@conflict |= (1 << .@other) | (1 << .@p);
+		.@heads[.@p] = .@target;
+	}
+	return .@conflict;
+
+// 只记录原试放菜单的编号。重播仍由本人点同名项确认，不代点、不另发包。
+S_Fx:
+	.@saved = cz_style_fx;
+	clear;
+	if (.@saved >= 2 && .@saved <= 4) mes "[常用光效] " + .fx$[.@saved];
+	else mes "[常用光效] 已关闭";
+	mes "只记本角色的偏好。选择重播后，点同名项播放一次，仅自己可见。关闭常用不影响单次试放。";
+	.@choice = select("取消:设为花叶:设为飞翼爱心:设为礼花:关闭常用光效:重播常用光效");
+	if (.@choice < 2 || .@choice > 6) close;
+	if (!callsub(S_Owner, getarg(0), getarg(1)) || cz_style_fx != .@saved) close;
+	if (.@choice == 6) {
+		if (.@saved < 2 || .@saved > 4) { mes "请先设置常用光效。"; close; }
+		return .@saved;
+	}
+	if (.@choice == 5) .@choice = 0;
+	mes .@choice ? "设置为“" + .fx$[.@choice] + "”，本次不播放。" : "清除本角色的常用光效？";
+	if (select("取消:确认保存光效偏好") != 2) close;
+	if (!callsub(S_Owner, getarg(0), getarg(1)) || !callsub(S_Ready) || cz_style_fx != .@saved) close;
+	cz_style_fx = .@choice;
+	if (cz_style_fx != .@choice) mes "未能保存，请稍后再试。";
+	else mes .@choice ? "已记住。可在这里重播或关闭。" : "已关闭常用光效。";
+	close;
+
+S_FxStart:
+	if (@cz_style_fx_next > gettimetick(0)) { mes "请稍等几秒再试放光效。"; close; }
+	if (!getarg(1) && cz_style_fx >= 2 && cz_style_fx <= 4)
+		mes "常用光效：" + .fx$[cz_style_fx] + "。单次试放不改偏好。";
+	@cz_style_fx_cid = getarg(0);
+	@cz_style_fx_check = getarg(1) ? -getarg(1) : -1;
+	return;
+
+S_Ready:
+	if (getmapxy(.@map$, .@x, .@y, BL_PC) || .@map$ != "prontera" || distance(.@x,.@y,174,189) > 4 || isdead()) return 0;
+	if (getmapflag(.@map$, MF_NOCOSTUME) || getmapflag(.@map$, MF_PVP) || getmapflag(.@map$, MF_GVG) || getmapflag(.@map$, MF_BATTLEGROUND)) return 0;
+	if (!checkoption1(0) || checkoption(OPTION_COSTUME | OPTION_TRANSFORM | OPTION_ORCISH | OPTION_HIDE | OPTION_CLOAK | OPTION_CHASEWALK | OPTION_INVISIBLE)) return 0;
+	if (getstatus(SC_BERSERK) || getstatus(SC_STEELBODY) || getstatus(SC__INVISIBILITY) || getstatus(SC_STEALTHFIELD) || getstatus(SC_CLOAKINGEXCEED)) return 0;
+	if (getstatus(SC_SPIRIT) || getstatus(SC_STRIPHELM) || getstatus(SC_SUHIDE) || getstatus(SC_CAMOUFLAGE) ||
+	    getstatus(SC_KYOUGAKU) || getstatus(SC_DRESSUP) || getstatus(SC_MONSTER_TRANSFORM) || getstatus(SC_ACTIVE_MONSTER_TRANSFORM)) return 0;
+	// getinventorylist 只覆盖前 count 行，先清唯一号尾项，避免重复检测读到上次的背包。
+	deletearray @inventorylist_uniqueid$[0];
+	@inventorylist_disguised = 1;
+	getinventorylist;
+	if (@inventorylist_disguised) return 0;
+	// 负数为打开菜单前，正数为 close2 后；1 是单次试放，2..4 必须与常用项及本人选择一致。
+	if (@cz_style_fx_check < 0) {
+		@cz_style_fx_check = -@cz_style_fx_check;
+	} else if (@cz_style_fx_check) {
+		.@fx = @cz_style_fx_check;
+		@cz_style_fx_check = 0;
+		if (!isloggedin(playerattached(), @cz_style_fx_cid) || @cz_style_fx_next > gettimetick(0)) return 0;
+		if (.@fx != 1 && (.@fx < 2 || .@fx > 4 || .@fx != cz_style_fx || @menu != .@fx)) return 0;
+		@cz_style_fx_next = gettimetick(0) + 3000;
+	}
+	return 1;
+
+S_Sample:
+	.@s = getarg(0);
+	.@id = getequipid(.eq[.@s]);
+	if (.@id <= 0) return "";
+	.@uid$ = getequipuniqueid(.eq[.@s]);
+	.@view = getiteminfo(.@id, ITEMINFO_VIEW);
+	if (!callsub(S_Owned, .@s, .@id, .@uid$, .@view)) return "";
+	return .@s + "," + .@id + "," + .@view + "," + .@uid$;
+
+S_Capture:
+	// 一套一条角色字符串：版本:职业,性别:发色:衣色:头上:头中:头下:披肩。
+	// 部件为 槽,物品,外观,唯一号；唯一号全程为无符号十进制文本。
+	.@data$ = "1:" + Class + "," + Sex + ":" + getlook(LOOK_HAIR_COLOR) + ":" + getlook(LOOK_CLOTHES_COLOR);
+	for (.@p = 0; .@p < 4; .@p++) {
+		.@piece$ = "";
+		.@shown = getlook(.look[.@p]);
+		// 与 pc_set_costume_view 一致：时装优先，还要与当前真实显示相符。
+		for (.@s = .@p + 4; .@s >= .@p; .@s -= 4) {
+			.@id = getequipid(.eq[.@s]);
+			if (.@id <= 0) continue;
+			if (.@shown <= 0) continue;
+			if (getiteminfo(.@id, ITEMINFO_VIEW) != .@shown) continue;
+			.@piece$ = callsub(S_Sample, .@s);
+			break;
+		}
+		if (.@piece$ != "") .@n++;
+		.@data$ += ":" + (.@piece$ == "" ? "-" : .@piece$);
+	}
+	if (!.@n || getstrlen(.@data$) >= 255) return "";
+	return .@data$;
+
+// 两套先各自通过原件和颜色检查，再仅在本次对话的局部变量中组合。
+S_Mix:
+	explode .@a$, getarg(0), ":";
+	explode .@b$, getarg(1), ":";
+	.@left = getarg(2);
+	.@right = getarg(3);
+	setarray .@field[0], 4, 5, 6, 7, 2, 3;
+	for (.@p = 0; .@p < 6; .@p++) {
+		.@k = .@field[.@p];
+		.@left$[.@p] = callsub(S_MixName, .@a$[.@k], .@p);
+		.@right$[.@p] = callsub(S_MixName, .@b$[.@k], .@p);
+		if (.@a$[.@k] != .@b$[.@k]) .@options |= 1 << .@p;
+	}
+	if (!.@options) {
+		mes "两套的原件和颜色完全相同，没有可切换的部位。";
+		return "";
+	}
+	while (1) {
+		clear;
+		mes "[两套混搭] 搭配 " + .@left + " 和 " + .@right + "，点部位可来回切换。";
+		.@list$ = "取消";
+		.@n = 0;
+		.@pieces = 0;
+		for (.@p = 0; .@p < 6; .@p++) {
+			.@k = .@field[.@p];
+			.@use = .@bits & (1 << .@p);
+			.@result$[.@k] = .@use ? .@b$[.@k] : .@a$[.@k];
+			if (.@p < 4 && .@result$[.@k] != "-") .@pieces++;
+			mes .part$[.@p] + " · 搭配 " + (.@use ? .@right : .@left) + "：" + (.@use ? .@right$[.@p] : .@left$[.@p]);
+			if (!(.@options & (1 << .@p))) continue;
+			.@change[.@n] = .@p;
+			.@n++;
+			.@list$ += ":" + .part$[.@p] + "换成搭配 " + (.@use ? .@left : .@right);
+		}
+		if (!.@pieces) mes "请至少保留一件头饰或披肩。";
+		.@choice = select(.@list$ + ":核对混搭") - 2;
+		if (.@choice < 0 || .@choice > .@n) return "";
+		if (.@choice == .@n) {
+			if (!.@pieces) continue;
+			.@result$[0] = .@a$[0];
+			.@result$[1] = .@a$[1];
+			return implode(.@result$, ":");
+		}
+		.@bits ^= 1 << .@change[.@choice];
+	}
+	return "";
+
+S_MixName:
+	if (getarg(1) >= 4) return getarg(0) + " 号";
+	if (getarg(0) == "-") return "保留当前穿戴";
+	explode .@item$, getarg(0), ",";
+	if (getarraysize(.@item$) != 4 || atoi(.@item$[1]) <= 0) return "记录损坏";
+	.@name$ = getitemname(atoi(.@item$[1]));
+	if (.@name$ == "null") return "未知物品";
+	return (atoi(.@item$[0]) >= 4 ? "（时装）" : "") + .@name$;
+
+S_Compare:
+	clear;
+	mes "[两套逐项对照] 搭配 " + getarg(2) + " / 搭配 " + getarg(3);
+	.@left = callsub(S_Details, getarg(0), 2);
+	.@right = callsub(S_Details, getarg(1), 2);
+	if (!.@left || !.@right) {
+		mes "搭配 " + (!.@left ? getarg(2) : getarg(3)) + " 暂不可试穿。请核对记录、职业、性别和色板，重新收藏后再对照。";
+		return;
+	}
+	explode .@a$, getarg(0), ":";
+	explode .@b$, getarg(1), ":";
+	setarray .@field[0], 4, 5, 6, 7, 2, 3;
+	for (.@p = 0; .@p < 6; .@p++) {
+		.@k = .@field[.@p];
+		.@first$ = callsub(S_MixName, .@a$[.@k], .@p);
+		.@second$ = callsub(S_MixName, .@b$[.@k], .@p);
+		.@note$ = "";
+		if (.@p >= 4) {
+			.@note$ = .@a$[.@k] == .@b$[.@k] ? "（相同）" : "（不同）";
+		} else if ((.@left | .@right) & (1 << .@p)) {
+			if (.@left & (1 << .@p)) .@first$ += "（缺原件或不可试穿）";
+			if (.@right & (1 << .@p)) .@second$ += "（缺原件或不可试穿）";
+		} else if (.@a$[.@k] != "-" && .@b$[.@k] != "-") {
+			// 两件均通过 S_Resolve。完整记录含文本唯一号，不能只按显示名或外观认原件。
+			explode .@one$, .@a$[.@k], ",";
+			explode .@two$, .@b$[.@k], ",";
+			if (.@a$[.@k] == .@b$[.@k]) .@note$ = "（同一原件）";
+			else if (.@one$[1] == .@two$[1]) .@note$ = "（同款不同原件）";
+			else if (.@one$[2] == .@two$[2]) .@note$ = "（同外观不同物品）";
+			else .@note$ = "（不同款）";
+		}
+		mes .part$[.@p] + "：" + .@first$ + " / " + .@second$ + .@note$;
+	}
+	mes "空位保留当前穿戴。这里只对照，不试穿、不改色、不收费。";
+	return;
+
+S_Details:
+	.@quiet = getarg(1, 0);
+	.@indexed = getargcount() == 4;
+	explode .@data$, getarg(0), ":";
+	if (getarraysize(.@data$) != 8 || .@data$[0] != "1") {
+		if (!.@quiet) mes "记录不完整，请重新收藏。";
+		return 0;
+	}
+	if (implode(.@data$, ":") != getarg(0)) {
+		if (!.@quiet) mes "记录不完整，请重新收藏。";
+		return 0;
+	}
+	.@ok = .@data$[1] == Class + "," + Sex;
+	if (!.@ok && !.@quiet) mes "职业或性别已变，请重新穿戴后收藏。";
+	for (.@p = 0; .@p < 4; .@p++) {
+		.@piece$ = .@data$[4 + .@p];
+		if (.@piece$ == "-") continue;
+		if (.@indexed) {
+			.@view = callsub(S_Resolve, .@piece$, .@p, getarg(2), getarg(3));
+			.@value[.@p] = .@view;
+			.@mask |= 1 << .@p;
+		} else .@view = callsub(S_Resolve, .@piece$, .@p);
+		if (!.@view) .@missing |= 1 << .@p;
+		if (!.@quiet) {
+			deletearray .@a$[0];
+			explode .@a$, .@piece$, ",";
+			if (getarraysize(.@a$) != 4 || atoi(.@a$[1]) <= 0) mes .part$[.@p] + "：记录损坏";
+			else mes .part$[.@p] + (atoi(.@a$[0]) >= 4 ? "（时装）" : "") + "：" + getitemname(atoi(.@a$[1])) + (.@view ? "（原件在身）" : "^FF0000（缺原件或不可用）^000000");
+		}
+		.@n++;
+	}
+	if (!.@quiet) mes "发色 " + atoi(.@data$[2]) + " 号，衣色 " + atoi(.@data$[3]) + " 号。";
+	if (.@data$[2] != "" + atoi(.@data$[2]) || .@data$[3] != "" + atoi(.@data$[3]) ||
+	    !callsub(S_Color, 4, atoi(.@data$[2])) || !callsub(S_Color, 5, atoi(.@data$[3]))) {
+		if (!.@quiet) mes "颜色超出当前色板。";
+		return 0;
+	}
+	if (!.@n || !.@ok) return 0;
+	if (.@indexed) .@missing |= callsub(S_HeadConflict, .@mask, .@value);
+	// 对照和清点返回位标记：第 4 位表示资料可读，低 4 位标出缺件或不可用的部位。
+	if (.@quiet == 2) return (1 << 4) | .@missing;
+	return !.@missing;
+
+S_Resolve:
+	.@p = getarg(1);
+	explode .@a$, getarg(0), ",";
+	if (getarraysize(.@a$) != 4) return 0;
+	if (implode(.@a$, ",") != getarg(0)) return 0;
+	.@k = 3;
+	while (.@k) {
+		.@k--;
+		if (.@a$[.@k] != "" + atoi(.@a$[.@k])) return 0;
+	}
+	.@s = atoi(.@a$[0]);
+	if (.@s != .@p && .@s != .@p + 4) return 0;
+	// 不能把单件画在当前跨多个部位的整件头饰上。
+	for (.@t = .@p; .@t < 8; .@t += 4) {
+		.@worn = getequipid(.eq[.@t]);
+		if (.@worn <= 0) continue;
+		if (getiteminfo(.@worn, ITEMINFO_LOCATIONS) != .pos[.@t]) return 0;
+	}
+	.@view = atoi(.@a$[2]);
+	if (getargcount() == 4) {
+		.@key = strpos(getarg(2), "," + .@a$[3] + ":") + 1;
+		if (!.@key) return 0;
+		.@row = getelementofarray(getarg(3), .@key);
+		if (.@row <= 0) return 0;
+	}
+	if (!callsub(S_Owned, .@s, atoi(.@a$[1]), .@a$[3], .@view, .@row)) return 0;
+	return .@view;
+
+S_Owned:
+	.@s = getarg(0);
+	.@id = getarg(1);
+	.@uid$ = getarg(2);
+	.@view = getarg(3);
+	if (.@uid$ == "" || .@uid$ == "0" || .@id <= 0 || .@view <= 0) return 0;
+	.@row = getarg(4, 0);
+	if (.@row) .@i = .@row - 1;
+	else if (getarraysize(@inventorylist_uniqueid$)) {
+		// 两个参数都用角色变量；重复唯一号也不作有效原件。
+		@cz_style_probe$ = .@uid$;
+		.@hits = countinarray(@inventorylist_uniqueid$, @cz_style_probe$);
+		@cz_style_probe$ = "";
+		if (.@hits != 1) return 0;
+		.@i = inarray(@inventorylist_uniqueid$, .@uid$);
+	} else {
+		// 旧引擎只能证实当前穿戴，绝不以同编号或同格物品替代背包原件。
+		.@i = inarray(@inventorylist_equip, .pos[.@s]);
+	}
+	if (.@i < 0 || .@i >= @inventorylist_count) return 0;
+	if (.@row && @inventorylist_uniqueid$[.@i] != .@uid$) return 0;
+	if (@inventorylist_id[.@i] != .@id || @inventorylist_amount[.@i] != 1) return 0;
+	if (@inventorylist_equip[.@i]) {
+		if (@inventorylist_equip[.@i] != .pos[.@s] || getequipid(.eq[.@s]) != .@id) return 0;
+		if (getequipuniqueid(.eq[.@s]) != .@uid$) return 0;
+	} else if (@inventorylist_uniqueid$[.@i] != .@uid$) return 0;
+	if (!@inventorylist_identify[.@i] || @inventorylist_attribute[.@i] || @inventorylist_expire[.@i]) return 0;
+	if (getiteminfo(.@id, ITEMINFO_TYPE) != IT_ARMOR || getiteminfo(.@id, ITEMINFO_LOCATIONS) != .pos[.@s]) return 0;
+	if (getiteminfo(.@id, ITEMINFO_VIEW) != .@view || (.@s % 4 == 3 && PACKETVER < 20110111)) return 0;
+	.@sex = getiteminfo(.@id, ITEMINFO_GENDER);
+	.@max = getiteminfo(.@id, ITEMINFO_EQUIPLEVELMAX);
+	return (.@sex == SEX_BOTH || .@sex == Sex) && BaseLevel >= getiteminfo(.@id, ITEMINFO_EQUIPLEVELMIN) && (!.@max || BaseLevel <= .@max);
+
+S_Color:
+	.@p = getarg(0);
+	.@min = getbattleflag("min_" + .key$[.@p]);
+	.@max = getbattleflag("max_" + .key$[.@p]);
+	.@now = getlook(.look[.@p]);
+	return .@min >= 0 && .@now >= .@min && .@now <= .@max && getarg(1) >= .@min && getarg(1) <= .@max;
+
+S_Palette:
+	.@p = getarg(0);
+	.@min = getbattleflag("min_" + .key$[.@p]);
+	.@max = getbattleflag("max_" + .key$[.@p]);
+	.@now = getlook(.look[.@p]);
+	if (!callsub(S_Color, .@p, .@now) || .@max - .@min > 31) {
+		mes "当前没有可安全试染的颜色。";
+		return -1;
+	}
+	mes .part$[.@p] + "现在是 " + .@now + " 号。色板随职业和客户端资源而异。";
+	for (.@i = .@min; .@i <= .@max; .@i++)
+		.@menu$ += .@i + " 号" + (.@i == .@now ? "（当前）" : "") + ":";
+	.@value = .@min + select(.@menu$ + "取消") - 1;
+	return .@value < .@min || .@value > .@max ? -1 : .@value;
+
+S_Gear:
+	.@gear$ = Class + ":" + Sex + ":" + BaseLevel;
+	for (.@p = 0; .@p < 6; .@p++) .@gear$ += ":" + getlook(.look[.@p]);
+	for (.@i = EQI_ACC_L; .@i < EQI_MAX; .@i++) {
+		.@id = getequipid(.@i);
+		.@gear$ += ":" + .@id;
+		if (.@id > 0) .@gear$ += "/" + getequipuniqueid(.@i);
+	}
+	return .@gear$;
+
+OnPCLoadMapEvent:
+OnPCDieEvent:
+OnPCLogoutEvent:
+	if (@cz_style_mask) callsub S_Restore;
+	end;
+
+S_Restore:
+	// 只复原本次改过的部位，逐一取此刻的真实值，不把旧快照盖回去。
+	for (.@p = 0; .@p < 6; .@p++)
+		if (@cz_style_mask & (1 << .@p)) changelook .look[.@p], getlook(.look[.@p]);
+	@cz_style_mask = 0;
+	@cz_style_tick = 0;
+	return;
+
+// 只读本人记录概况。远处不碰背包快照，不校验原件，不应用外观。
+OnStyle:
+	if (!playerattached()) end;
+	if (charat(.@atcmd_command$, 0) != "@") end;
+	if (.@atcmd_numparameters) {
+		dispbottom "只查本人，请直接输入 @czstyle。";
+		end;
+	}
+	for (.@i = 0; .@i < 5; .@i++) {
+		if (cz_style_sets$[.@i] == "") continue;
+		.@saved$ += (.@n ? "、" : "") + (.@i + 1) + (cz_style_fav == .@i + 1 ? "（常用）" : "");
+		.@n++;
+	}
+	dispbottom "[试衣镜] 本角色已收藏 " + .@n + "/5 套" + (.@n ? "，位置：" + .@saved$ : "") + "。";
+	.@fx$ = "已关闭";
+	if (cz_style_fx >= 2 && cz_style_fx <= 4) .@fx$ = .fx$[cz_style_fx];
+	dispbottom "正式发色 " + getlook(LOOK_HAIR_COLOR) + " 号，衣色 " + getlook(LOOK_CLOTHES_COLOR) + " 号。常用光效：" + .@fx$ + "。";
+	dispbottom "普隆德拉 174,189，选“我的搭配”核对原件。" + (.@n >= 2 ? "可选两套混搭试穿。" : "收藏两套后可混搭。");
+	end;
+
+OnInit:
+	bindatcmd "czstyle", strnpcinfo(3) + "::OnStyle", 0, 100;
+	setarray .pos[0], EQP_HEAD_TOP, EQP_HEAD_MID, EQP_HEAD_LOW, EQP_GARMENT,
+	                  EQP_COSTUME_HEAD_TOP, EQP_COSTUME_HEAD_MID, EQP_COSTUME_HEAD_LOW, EQP_COSTUME_GARMENT;
+	setarray .eq[0], EQI_HEAD_TOP, EQI_HEAD_MID, EQI_HEAD_LOW, EQI_GARMENT,
+	                 EQI_COSTUME_HEAD_TOP, EQI_COSTUME_HEAD_MID, EQI_COSTUME_HEAD_LOW, EQI_COSTUME_GARMENT;
+	setarray .look[0], LOOK_HEAD_TOP, LOOK_HEAD_MID, LOOK_HEAD_BOTTOM, LOOK_ROBE, LOOK_HAIR_COLOR, LOOK_CLOTHES_COLOR;
+	setarray .part$[0], "头上", "头中", "头下", "披肩", "发色", "衣色";
+	setarray .fx$[2], "花叶", "飞翼爱心", "礼花";
+	setarray .key$[4], "hair_color", "cloth_color";
+	end;
+}

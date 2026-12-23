@@ -1,0 +1,25 @@
+{"key":"9de643145a89fdde","kind":"mes","src":["Required: Base {0} / Job {1}."],"zh":["需要基础等级 {0}、职业等级 {1}。"]}
+{"key":"f5a8141e603cc68b","kind":"mes","src":["Base levels still needed: {0}."],"zh":["基础等级还差 {0} 级。"]}
+{"key":"d1699f9c4e77fc6c","kind":"mes","src":["Job levels still needed: {0}."],"zh":["职业等级还差 {0} 级。"]}
+{"key":"4f3cf6f3a2cc04b7","kind":"mes","src":["Dismount, leave your Mado Gear and put away your cart or falcon first."],"zh":["请先解除骑乘、卸下魔导机甲，收起手推车和猎鹰。"]}
+{"key":"6bed509f311f7a63","kind":"mes","src":["{0}","Job changes are free."],"zh":["{0}","这里可以免费转职。"]}
+{"key":"1e8b137faf24b91b","kind":"mes","src":["{0}","Read-only preview: {1} (non-trans third job)."],"zh":["{0}","只读预览：{1}（未转生的普通三转）。"]}
+{"key":"2d60806d4e77ce12","kind":"mes","src":["Same-branch transcendent third job: {0}."],"zh":["同分支对应的转生三转职业：{0}。"]}
+{"key":"f62e57247e61dbbe","kind":"mes","src":["Current levels: Base {0} / Job {1}.","Skill points used: {2}; remaining: {3}.","Basic Skill ({4}) and free skills are excluded."],"zh":["当前基础等级 {0}，职业等级 {1}。","技能点：已用 {2} 点，剩余 {3} 点。","已用点数不含基本技能（{4} 级）及免费技能。"]}
+{"key":"48aae10a9c812321","kind":"mes","src":["{0}","A class change could affect job quests and make gear unusable.","This preview makes no changes to your character.","You cannot rebirth or advance to fourth job normally. Route correction is not available."],"zh":["{0}","变更职业可能影响职业任务进度，部分装备也可能无法继续穿戴。","这里只供查看，不会更改角色、洗点或转职。","你已无法按正常路线转生或四转。路线补正尚未开放。"]}
+{"key":"222aa25ebe5f5af0","kind":"mes","src":["For the six regular job families, rebirth after second job at Base {0} / Job {1}.","Follow the same branch through high first, transcendent second and third, then fourth job."],"zh":["普通六系推荐路线：二转后，基础等级达到 {0}、职业等级达到 {1} 时先转生。","之后沿原分支走进阶一转、进阶二转、转生三转，再四转。"]}
+{"key":"d9e9bc75cc89fa34","kind":"mes","src":["For all skill points, wait for Job {0}."],"zh":["建议练到职业等级 {0}，拿满本阶段的技能点。"]}
+{"key":"4d61b54b393cae8e","kind":"mes","src":["Rebirth is recommended for fourth job."],"zh":["想要四转，推荐先转生。"]}
+{"key":"9d6b308544973386","kind":"mes","src":["The special route skips rebirth and goes straight to third job.","After that, you cannot rebirth or reach fourth job here."],"zh":["特殊路线会跳过转生，直接三转。","之后在这里将无法转生，也不能四转。"]}
+{"key":"021741c92f266691","kind":"data","src":["^0055FFRebirth (recommended)^000000"],"zh":["^0055FF转生（推荐）^000000"]}
+{"key":"1aabbd6d8da0a91d","kind":"data","src":[" ~ Special route details"],"zh":[" ~ 特殊路线说明"]}
+{"key":"26e9b27620909c3f","kind":"mes","src":["Your class or level changed. Please start again."],"zh":["你的职业或等级已变化，请重新对话。"]}
+{"key":"1a14d12512f6f787","kind":"mes","src":["Job change failed. Please check your current job."],"zh":["转职失败，请核对当前职业。"]}
+{"key":"9145f814ebe160e7","kind":"mes","src":["Job changed to {0}."],"zh":["已成功转职为{0}。"]}
+{"key":"489e6d7bcd897203","kind":"mes","src":["Special route: change directly to {0}.","This blocks rebirth and fourth job here. No correction is available."],"zh":["特殊路线：不转生，直接转职为{0}。","之后在这里将无法转生或四转，路线补正尚未开放。"]}
+{"key":"5fd280fcdaffad6c","kind":"menu","src":["Go back","I understand. Skip rebirth"],"zh":["返回","我已了解，跳过转生"]}
+{"key":"3536d6004139c518","kind":"mes","src":["{0}","Final check: become {1} without rebirth?","You will lose the normal path to rebirth and fourth job."],"zh":["{0}","最后确认：跳过转生，直接转职为{1}？","这样将无法按正常路线再转生或四转。"]}
+{"key":"71be0d11fdb44864","kind":"menu","src":["Go back","Confirm non-trans third job"],"zh":["返回","确认转为未转生的普通三转"]}
+{"key":"8046955c6d61684f","kind":"mes","src":["Rebirth resets Base and Job to 1, resets stats and skills, and keeps your job path."],"zh":["转生后，基础和职业等级都回到 1 级。","属性和技能会重置，之后仍走原职业路线。"]}
+{"key":"592fbe0b1cf51d80","kind":"mes","src":["{0}","Current Job {1}; recommended Job {2}.","Changing now means {3} fewer skill points for this stage."],"zh":["{0}","当前职业等级 {1}，推荐练到 {2} 级。","现在转职，本阶段将少拿 {3} 个技能点。"]}
+{"key":"9eb2330044a39c7a","kind":"menu","src":["Keep training","Change early"],"zh":["先继续练级","仍要提前转职"]}

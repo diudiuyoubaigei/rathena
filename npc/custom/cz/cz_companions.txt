@@ -1,0 +1,182 @@
+//===== cz 服务器 =============================================
+//= 佣兵向导：只送到公会，签约和结算由 other/mercenary_rent.txt 处理。
+//=============================================================
+prontera,172,189,4	script	佣兵向导::cz_companions	4_M_JOB_KNIGHT2,{
+	.@cid = getcharid(0);
+	mes "[佣兵向导]";
+	mes "想找什么样的帮手？我带你去公会。";
+	mes "到公会购买或兑换卷轴，使用后召唤佣兵，";
+	mes "可同行 30 分钟。战术在佣兵面板选择。";
+	next;
+	switch (select("承伤（护卫或挑衅）:输出（弓手二连矢）:治疗与救护（解状态或舍身）:我的合同与忠诚:不用了:按公会查全部阶级")) {
+	case 1:
+		mes "[佣兵向导]";
+		mes "枪兵能替主人承伤，但护卫有等级差限制，";
+		mes "也不能保护十字军系主人。";
+		mes "剑士能挑衅敌人，不保证一直吸引仇恨。";
+		next;
+		.@pick = select("3 阶枪兵（护卫）:2 阶剑士（挑衅）:不用了");
+		if (.@pick == 3) close;
+		.@guild$ = .@pick == 1 ? "Spear" : "Sword";
+		.@grade = .@pick == 1 ? 3 : 2;
+		break;
+	case 2:
+		.@guild$ = "Bow";
+		.@grade = 1;
+		break;
+	case 3:
+		mes "[佣兵向导]";
+		mes "枪兵能解除睡眠、眩晕，不会回血。";
+		mes "剑士需手动确认舍身，按佣兵当前 HP";
+		mes "为主人回血。^FF0000佣兵会死亡，合同结束。^000000";
+		next;
+		.@pick = select("1 阶枪兵（解状态）:7 阶剑士（舍身回血）:不用了");
+		if (.@pick == 3) close;
+		.@guild$ = .@pick == 1 ? "Spear" : "Sword";
+		.@grade = .@pick == 1 ? 1 : 7;
+		break;
+	case 4:
+		mes "[我的合同与忠诚]";
+		callsub S_Report, 0;
+		mes "随时用 @czmerc 查询。关面板是待命，不是解约。";
+		close;
+	case 6:
+		.@browse = 1;
+		break;
+	default:
+		close;
+	}
+
+L_Guild:
+	if (.@browse) {
+		mes "[按公会查全部阶级]";
+		mes "只查本人的条件和卷轴，不会代买或召唤。";
+		.@pick = select("枪兵公会:剑士公会:弓兵公会:离开");
+		if (.@pick < 1 || .@pick > 3) close;
+		.@guild$ = .@pick == 1 ? "Spear" : (.@pick == 2 ? "Sword" : "Bow");
+		clear;
+	}
+	.@label$ = .@guild$ == "Spear" ? "枪兵" : (.@guild$ == "Sword" ? "剑士" : "弓兵");
+	.@g = .@guild$ == "Spear" ? SPEAR_MERC_GUILD : (.@guild$ == "Sword" ? SWORD_MERC_GUILD : ARCH_MERC_GUILD);
+	setarray .@requires[7], 50, 100, 300, 500;
+
+L_Rank:
+	if (.@browse) {
+		mes "[" + .@label$ + "公会] 请选择阶级";
+		mes "基础等级 " + BaseLevel + "，本公会忠诚 " + mercenary_get_faith(.@g) + "。";
+		mes "1 至 9 阶：阶级 × 7,000 金币，不扣忠诚。";
+		mes "7、8、9 阶分别需忠诚 50、100、300。";
+		mes "10 阶需忠诚 500，扣 400 忠诚，不收金币。";
+		.@grade = select("1 阶:2 阶:3 阶:4 阶:5 阶:6 阶:7 阶:8 阶:9 阶:10 阶（忠诚兑换）:换公会:离开:按当前条件挑阶级");
+		clear;
+		if (.@grade == 11) goto L_Guild;
+		while (.@grade == 13) {
+			.@faith = mercenary_get_faith(.@g);
+			.@menu$ = "";
+			.@n = 0;
+			// 十阶可能单独达标，菜单序号不是阶级。
+			for (.@i = 1; .@i <= 10; .@i++) {
+				.@level = .@i == 10 ? 90 : 5 + 10 * .@i;
+				.@price = .@i == 10 ? 0 : 7000 * .@i;
+				if (BaseLevel < .@level || .@faith < .@requires[.@i] || Zeny < .@price) continue;
+				.@n++;
+				.@ready[.@n] = .@i;
+				.@menu$ += .@i + " 阶" + (.@i == 10 ? "（忠诚兑换）" : "") + ":";
+			}
+			mes "[" + .@label$ + "公会] 按当前条件挑阶级";
+			mes "基础等级 " + BaseLevel + "，本公会忠诚 " + .@faith + "，金币 " + Zeny + "。";
+			if (.@n) mes "以下阶级满足这三项条件，选一阶查看详情。";
+			else mes "暂无同时满足这三项条件的阶级。";
+			mes "这里只筛选，不能代替招募员核对。";
+			mes "领到卷轴后还需自行使用，不保证能召唤。";
+			.@pick = select(.@menu$ + "重查:返回全部阶级");
+			clear;
+			if (.@pick == .@n + 1) continue;
+			if (.@pick == .@n + 2) goto L_Rank;
+			if (.@pick < 1 || .@pick > .@n) close;
+			.@grade = .@ready[.@pick];
+		}
+		if (.@grade < 1 || .@grade > 10) close;
+	}
+	// 与招募员一致：九阶需 95 级，十阶另走忠诚兑换。换阶时重新取本人数据。
+	.@id = (.@guild$ == "Spear" ? 12172 : (.@guild$ == "Sword" ? 12162 : 12152)) + .@grade;
+	.@level = .@grade == 10 ? 90 : 5 + 10 * .@grade;
+	.@price = .@grade == 10 ? 0 : 7000 * .@grade;
+	.@required = .@requires[.@grade];
+	.@faith = mercenary_get_faith(.@g);
+	mes "^0066CC" + .@grade + " 阶" + .@label$ + "卷轴 #" + .@id + "^000000，随身已有 " + countitem(.@id) + " 张。";
+	mes "基础等级 " + BaseLevel + " / " + .@level + "。";
+	if (BaseLevel < .@level) mes "基础等级还差 " + (.@level - BaseLevel) + " 级。";
+	mes .@label$ + "公会忠诚 " + .@faith + (.@required ? " / " + .@required : "（无要求）") + "。";
+	if (.@faith < .@required) mes "忠诚还差 " + (.@required - .@faith) + "。";
+	if (.@grade == 10)
+		mes "兑换扣 400 忠诚，不收金币。";
+	else
+		mes "购买需 " + (.@price / 1000) + ",000 金币，不扣忠诚。身上 " + Zeny + " 金币。";
+	if (Zeny < .@price) mes "还差 " + (.@price - Zeny) + " 金币。";
+	if (getmercinfo(0)) mes "已有合同，不能同时召唤第二名佣兵。";
+	if (!checkweight(.@id, 1)) mes "背包放不下卷轴，请先整理。";
+	if (.@browse) {
+		.@pick = select("返回换阶比较:请带路（再确认）:离开");
+		clear;
+		if (.@pick == 1) goto L_Rank;
+		if (.@pick != 2) close;
+	}
+	if (getmapxy(.@map$, .@x, .@y, BL_NPC, "Mercenary Manager#" + .@guild$) != 0) {
+		mes "暂时找不到这位招募员，请稍后再来。";
+		close;
+	}
+	mes "到达" + .@label$ + "公会后点 Mercenary Manager，";
+	if (.@grade == 10)
+		mes "选「十阶忠诚兑换」（扣 400 忠诚）。";
+	else
+		mes "选「购买合同卷轴」，再选 " + .@grade + " 阶" + .@label$ + "。";
+	mes "这里只带路，不扣费。购买或兑换由招募员重新核对。";
+	next;
+	if (select("取消，留在这里:传送到招募员身边") != 2) close;
+	if (.@cid != getcharid(0) || isdead() || getmapxy(.@here$, .@px, .@py, BL_PC) ||
+		.@here$ != "prontera" || distance(.@px, .@py, 172, 189) > 3 ||
+		getmapxy(.@map$, .@x, .@y, BL_NPC, "Mercenary Manager#" + .@guild$) != 0) {
+		mes "现在无法带路。请回到向导身边再试。";
+		close;
+	}
+	close2;
+	warp .@map$, .@x, .@y - 1;
+	end;
+
+OnInit:
+	bindatcmd "czmerc", strnpcinfo(3) + "::OnContract", 0, 100;
+	end;
+
+OnContract:
+	if (charat(.@atcmd_command$, 0) != "@") end;
+	if (.@atcmd_numparameters) {
+		dispbottom "只查本人，请直接输入 @czmerc。";
+		end;
+	}
+	callsub S_Report, 1;
+	end;
+
+// 只读本人角色，面板倒计时不是这里的时钟。getmercinfo(6) 是剩余毫秒。
+S_Report:
+	.@chat = getarg(0);
+	if (getmercinfo(0)) {
+		.@seconds = (max(0, getmercinfo(6)) + 999) / 1000;
+		callsub S_Line, .@chat, "[佣兵] " + getmercinfo(2) + " Lv." + getmercinfo(7) + "，本次击杀 " + getmercinfo(5) + "。";
+		if (.@seconds > 0)
+			callsub S_Line, .@chat, "[合同] 剩余 " + (.@seconds / 60) + " 分 " + (.@seconds % 60) + " 秒。";
+		else
+			callsub S_Line, .@chat, "[合同] 剩余时间为零，请稍后再查。";
+	} else {
+		callsub S_Line, .@chat, "[佣兵] 当前没有生效的合同。主城向导在 (172,189)。";
+	}
+	.@sword = mercenary_get_faith(SWORD_MERC_GUILD);
+	callsub S_Line, .@chat, "[公会忠诚] 枪兵 " + mercenary_get_faith(SPEAR_MERC_GUILD) + "，剑士 " + .@sword + "，弓兵 " + mercenary_get_faith(ARCH_MERC_GUILD) + "。";
+	callsub S_Line, .@chat, "[7 阶剑士] " + (.@sword < 50 ? "忠诚还差 " + (50 - .@sword) : "忠诚已达标") + "，另需基础等级 75 和 49,000 金币。";
+	return;
+
+S_Line:
+	if (getarg(0)) dispbottom getarg(1);
+	else mes getarg(1);
+	return;
+}

@@ -11,6 +11,7 @@
 #include <common/cbasetypes.hpp>
 #include <common/db.hpp>
 #include <common/malloc.hpp>
+#include <common/cz_checkpoint.hpp> // cz_save::FarmPlot
 #include <common/mmo.hpp>
 #include <common/timer.hpp>
 
@@ -333,6 +334,10 @@ struct script_state {
 	unsigned clear_cutin : 1;
 	char* funcname; // Stores the current running function name
 	uint32 id;
+	uint64 desk_ticket; // session-local market or house dialogue, never a pointer into the VM
+	uint64 farm_ticket; // one outstanding builtin, independent of reusable script ids
+	cz_save::FarmPlot farm_plots[3]; // authoritative view for this dialogue only
+	uint8 farm_view_valid; // set only after a validated status/reply from char
 };
 
 struct script_reg {

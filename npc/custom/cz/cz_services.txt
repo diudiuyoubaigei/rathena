@@ -3,13 +3,17 @@
 //=============================================================
 
 //------------------------------------------------------------
-// 一站式服务员：治疗、增益、鉴定、修理、仓库、记录点、解除异常
+// 一站式服务员：治疗、增益、鉴定、修理、仓库、记录点、解除异常、银行、传送指路
 //------------------------------------------------------------
 prontera,162,189,4	script	一站式服务员::cz_service	4_F_NURSE,{
 	mes "[一站式服务员]";
 	mes "冒险辛苦啦！需要什么服务？";
 	next;
-	switch (select("治疗（免费）:祝福和加速（免费）:鉴定全部物品（每件 40 Zeny）:修理全部装备:打开仓库:在这里记录重生点:解除异常状态:不用了")) {
+	setarray .@price[0], 40, 5000;
+L_Menu:
+	.@service = select("治疗（免费）:祝福和加速（免费）:鉴定全部物品（每件 40 Zeny）:修理全部装备（每件 5,000 Zeny）:打开仓库:在这里记录重生点:解除异常状态:打开银行:传送和上次地点(指路):不用了:出发前清点");
+L_Service:
+	switch (.@service) {
 	case 1:
 		percentheal 100, 100;
 		specialeffect2 EF_HEAL2;
@@ -25,58 +29,56 @@ prontera,162,189,4	script	一站式服务员::cz_service	4_F_NURSE,{
 		mes "祝你一路顺风！";
 		close;
 	case 3:
-		getinventorylist;
-		for (.@i = 0; .@i < @inventorylist_count; .@i++)
-			if (!@inventorylist_identify[.@i])
-				.@count++;
-		if (!.@count) {
-			mes "[一站式服务员]";
-			mes "你身上没有需要鉴定的物品。";
-			close;
-		}
-		.@cost = .@count * 40;
-		mes "[一站式服务员]";
-		mes "有 " + .@count + " 件物品没鉴定，";
-		mes "一共 " + .@cost + " Zeny。";
-		next;
-		if (select("鉴定:算了") == 2)
-			close;
-		if (Zeny < .@cost) {
-			mes "[一站式服务员]";
-			mes "Zeny 不够哦。";
-			close;
-		}
-		Zeny -= .@cost;
-		identifyall;
-		mes "[一站式服务员]";
-		mes "全部鉴定好了。";
-		close;
 	case 4:
-		getinventorylist;
-		for (.@i = 0; .@i < @inventorylist_count; .@i++)
-			if (@inventorylist_attribute[.@i])
-				.@broken++;
-		if (!.@broken) {
-			mes "[一站式服务员]";
-			mes "你的装备都完好无损。";
+		.@repair = (.@service == 4);
+		.@action$ = .@repair ? "修理" : "鉴定";
+		.@unit = .@price[.@repair];
+		.@cid = getcharid(0);
+		.@aid = getcharid(3);
+		.@quoted = .@service;
+		.@count = callsub(L_Quote, .@repair, .@quote$);
+		mes "[一站式服务员]";
+		if (.@cid <= 0 || .@aid <= 0 || .@count < 0 || (.@count && .@quote$ == "")) {
+			mes "暂时无法核对背包，请重新查看报价。没有扣费。";
 			close;
 		}
-		.@cost = .@broken * 5000;
-		mes "[一站式服务员]";
-		mes "有 " + .@broken + " 件装备坏了，";
-		mes "修理一共 " + callfunc("F_InsertComma", .@cost) + " Zeny。";
-		next;
-		if (select("修理:算了") == 2)
+		if (.@count <= 0) {
+			mes .@repair ? "你的装备都完好无损。" : "你身上没有需要鉴定的物品。";
 			close;
+		}
+		.@cost = .@count * .@unit;
+		mes "待" + .@action$ + "：" + .@count + " 件";
+		mes "单价：" + callfunc("F_InsertComma", .@unit) + " Zeny / 件";
+		mes "合计：^0000FF" + callfunc("F_InsertComma", .@cost) + " Zeny^000000";
+		.@wallet = Zeny;
+		mes "持有：" + callfunc("F_InsertComma", .@wallet) + " Zeny";
+		if (.@wallet < .@cost)
+			mes "还差：" + callfunc("F_InsertComma", .@cost - .@wallet) + " Zeny";
+		else
+			mes "办理后剩余：" + callfunc("F_InsertComma", .@wallet - .@cost) + " Zeny";
+		next;
+		if (select("取消（不扣费）:确认全部" + .@action$) != 2)
+			close;
+		mes "[一站式服务员]";
+		if (getcharid(0) != .@cid || getcharid(3) != .@aid || .@service != .@quoted || .@quoted != 3 + .@repair) {
+			mes "角色或服务有变，请重新查看报价。没有扣费。";
+			close;
+		}
+		.@now = callsub(L_Quote, .@repair, .@current$);
+		if (.@now != .@count || .@current$ != .@quote$) {
+			mes "名单或件数有变，请重新查看报价。没有扣费。";
+			close;
+		}
 		if (Zeny < .@cost) {
-			mes "[一站式服务员]";
-			mes "Zeny 不够哦。";
+			mes "Zeny 不足，没有扣费。";
 			close;
 		}
 		Zeny -= .@cost;
-		repairall;
-		mes "[一站式服务员]";
-		mes "修好了，跟新的一样。";
+		if (.@repair)
+			repairall;
+		else
+			identifyall;
+		mes "已" + .@action$ + " " + .@count + " 件，收取 " + callfunc("F_InsertComma", .@cost) + " Zeny。";
 		close;
 	case 5:
 		if (basicskillcheck() && getskilllv("NV_BASIC") < 6) {
@@ -110,8 +112,188 @@ prontera,162,189,4	script	一站式服务员::cz_service	4_F_NURSE,{
 		mes "异常状态都解除了。";
 		close;
 	case 8:
+		// openbank 只请求原生银行窗口，存取及权限由服务器处理。
+		if (PACKETVER < 20151202 || !getbattleflag("feature.banking") || getmapflag(strcharinfo(3), MF_NOBANK)) {
+			mes "[一站式服务员]";
+			mes "这里暂时不能使用银行。";
+			close;
+		}
+		close2;
+		openbank;
+		end;
+	case 9:
+		mes "[一站式服务员]";
+		if (getmapxy(.@map$, .@x, .@y, BL_NPC, "Warper#prt") != 0) {
+			mes "暂时找不到传送员。";
+			close;
+		}
+		mes "请找传送员 Warper（" + .@x + ", " + .@y + "）选择目的地。";
+		if (lastwarp$ != "")
+			mes "返回上次地点 " + lastwarp$ + "，请在传送员处选 Last Warp。";
+		else
+			mes "使用传送员后，就能在他那里选 Last Warp 返回上次地点。";
+		navigateto .@map$, .@x, .@y, NAV_NONE, 0;
+		close;
+	case 10:
+		close;
+	case 11:
+		goto L_Checklist;
+	}
+	end;
+
+L_Quote:
+	// 本人清单按物理槽倒序拼目标行，不依赖跨对话的 @inventorylist 或压缩行号。
+	// 每行覆盖物品号、堆叠、UID、状态与四个卡槽/改名信息；不输出名字或 UID。
+	.@repair = getarg(0);
+	deletearray @inventorylist_uniqueid$[0];
+	deletearray @inventorylist_id[0];
+	deletearray .@rows$[0];
+	getinventorylist;
+	.@i = @inventorylist_count;
+	if (.@i < 0 || .@i > MAX_INVENTORY || getarraysize(@inventorylist_uniqueid$) != .@i ||
+	    inarray(@inventorylist_uniqueid$, "") >= 0 || getarraysize(@inventorylist_id) != .@i) return -1;
+	// sprintf 的数值参数限 int32；UID 用原始十进制串（普通堆叠的 "0" 不是缺失）。
+	if (.@i && max(@inventorylist_id) > INT_MAX) return -1;
+	if (.@repair) {
+		// 修理：已孵化宠物蛋排除口径与 getbrokenid/repairall 一致；attribute 由筛选隐含。
+		while (.@i--) {
+			if (@inventorylist_attribute[.@i] == 1 && @inventorylist_card1[.@i] != CARD0_PET)
+				.@rows$[getarraysize(.@rows$)] = sprintf("%d:%d:%s:%d:%d:%d:%d:%d",
+					@inventorylist_id[.@i], @inventorylist_amount[.@i], @inventorylist_uniqueid$[.@i],
+					@inventorylist_identify[.@i], @inventorylist_card1[.@i], @inventorylist_card2[.@i],
+					@inventorylist_card3[.@i], @inventorylist_card4[.@i]);
+		}
+	} else {
+		// 鉴定：identify != 1 由筛选隐含，保留损坏状态与卡槽变化供确认前复核。
+		while (.@i--) {
+			if (@inventorylist_identify[.@i] != 1)
+				.@rows$[getarraysize(.@rows$)] = sprintf("%d:%d:%s:%d:%d:%d:%d:%d",
+					@inventorylist_id[.@i], @inventorylist_amount[.@i], @inventorylist_uniqueid$[.@i],
+					@inventorylist_attribute[.@i], @inventorylist_card1[.@i], @inventorylist_card2[.@i],
+					@inventorylist_card3[.@i], @inventorylist_card4[.@i]);
+		}
+	}
+	.@n = getarraysize(.@rows$);
+	if (.@n != callsub(L_Count, .@repair, .@n)) return -1;
+	if (.@n) set getarg(1), implode(.@rows$, ";");
+	return .@n;
+
+L_Checklist:
+	.@unid = callsub(L_Count, 0);
+	.@broken = callsub(L_Count, 1);
+	mes "[出发前清点]";
+	if (.@unid < 0 || .@broken < 0) {
+		mes "暂时无法核对背包，没有扣费。";
 		close;
 	}
+	.@idFee = .@unid * .@price[0];
+	.@fixFee = .@broken * .@price[1];
+	.@total = .@idFee + .@fixFee;
+	.@wallet = Zeny;
+	mes "待鉴定：" + .@unid + " 件 × " + callfunc("F_InsertComma", .@price[0]) + " = " + callfunc("F_InsertComma", .@idFee) + " Zeny";
+	mes "待修理：" + .@broken + " 件 × " + callfunc("F_InsertComma", .@price[1]) + " = " + callfunc("F_InsertComma", .@fixFee) + " Zeny";
+	mes "两项合计：" + callfunc("F_InsertComma", .@total) + " Zeny";
+	mes "随身：" + callfunc("F_InsertComma", .@wallet) + " Zeny";
+	if (.@wallet < .@total)
+		mes "两项还差：" + callfunc("F_InsertComma", .@total - .@wallet) + " Zeny";
+	else
+		mes "预计剩余：" + callfunc("F_InsertComma", .@wallet - .@total) + " Zeny";
+	.@menu$ = "返回服务菜单:离开";
+	if (.@total) {
+		mes "清点不扣费。同一件可有两项，每次只选一项重新报价。";
+		// 空选项不显示，但保留序号；3、4 仍分别进入原鉴定、修理分支。
+		.@menu$ += ":" + (.@unid ? "鉴定（重新报价）" : "");
+		.@menu$ += ":" + (.@broken ? "修理（重新报价）" : "");
+		.@menu$ += ":" + (.@unid ? "待鉴定明细" : "");
+		if (.@broken) .@menu$ += ":待修理明细";
+	} else mes "无需鉴定或修理，可以出发了。";
+	.@pick = select(.@menu$);
+	if (.@pick == 2) close;
+	clear;
+	if (.@pick == 1) goto L_Menu;
+	if (.@pick == 3 || .@pick == 4) {
+		.@service = .@pick;
+		goto L_Service;
+	}
+	if (.@pick != 5 && .@pick != 6) close;
+	callsub L_Details, .@pick == 6, .@pick == 6 ? .@broken : .@unid;
+	goto L_Checklist;
+
+L_Details:
+	.@repair = getarg(0);
+	.@count = callsub(L_Count, .@repair);
+	if (.@count <= 0 || .@count != getarg(1)) {
+		mes "待办件数有变，请重新清点。";
+		next;
+		return;
+	}
+	// 按槽而非堆叠数量计件；card1 是引擎的 card[0]，已孵化宠物蛋不修理。
+	getinventorylist;
+	while (.@i < @inventorylist_count) {
+		if (.@repair ? (@inventorylist_attribute[.@i] == 1 && @inventorylist_card1[.@i] != CARD0_PET)
+		             : @inventorylist_identify[.@i] != 1) {
+			.@row[.@n] = .@i;
+			.@n++;
+		}
+		.@i++;
+	}
+	.@action$ = .@repair ? "修理" : "鉴定";
+	if (.@n != .@count) {
+		mes "待" + .@action$ + "：" + .@count + " 件。";
+		mes "背包明细与批量服务件数不符，只列总数。";
+		next;
+		return;
+	}
+	// 翻页只读本次快照，不再取可能被别的脚本覆盖的 @inventorylist。
+	copyarray .@slot[0], @inventorylist_idx[0], @inventorylist_count;
+	if (.@repair) {
+		copyarray .@known[0], @inventorylist_identify[0], @inventorylist_count;
+		copyarray .@item[0], @inventorylist_id[0], @inventorylist_count;
+	}
+	.@size = 5;
+	.@pages = (.@n + .@size - 1) / .@size;
+	.@page = 1;
+L_Page:
+	mes "[待" + .@action$ + "明细] 第 " + .@page + "/" + .@pages + " 页";
+	mes "清点时的背包槽号从 1 起，不是窗口排序。";
+	.@start = (.@page - 1) * .@size;
+	for (.@i = .@start; .@i < min(.@start + .@size, .@n); .@i++) {
+		.@r = .@row[.@i];
+		.@name$ = "未鉴定物品";
+		if (.@repair && .@known[.@r] == 1)
+			.@name$ = getitemname(.@item[.@r]);
+		mes "背包槽 " + (.@slot[.@r] + 1) + "：" + .@name$;
+	}
+	.@menu$ = "返回清单";
+	if (.@pages > 1)
+		.@menu$ += ":" + (.@page > 1 ? "上一页" : "") + ":" + (.@page < .@pages ? "下一页" : "") + ":跳到指定页";
+	.@turn = select(.@menu$);
+	clear;
+	if (.@turn == 1) return;
+	if (.@turn == 2 && .@page > 1) .@page--;
+	else if (.@turn == 3 && .@page < .@pages) .@page++;
+	else if (.@turn == 4 && .@pages > 1) {
+		mes "输入页码 1～" + .@pages + "，0 留在本页。";
+		if (input(.@target, 0, .@pages) != 0) close;
+		if (.@target) .@page = .@target;
+		clear;
+	} else close;
+	goto L_Page;
+
+L_Count:
+	// 与批量命令使用同一口径；getbrokenid 会排除已孵化的宠物蛋。
+	if (!getarg(0))
+		return identifyall(0);
+	// 报价已逐槽清点，只验证修理序号的上界，避免每件都从头查找。
+	.@n = getarg(1, -1);
+	if (.@n >= 0) {
+		if ((.@n && !getbrokenid(.@n)) || getbrokenid(.@n + 1)) return -1;
+		return .@n;
+	}
+	.@n = 0;
+	while (getbrokenid(.@n + 1))
+		.@n++;
+	return .@n;
 }
 
 //------------------------------------------------------------
@@ -119,50 +301,47 @@ prontera,162,189,4	script	一站式服务员::cz_service	4_F_NURSE,{
 //------------------------------------------------------------
 prontera,164,189,4	script	洗练师::cz_reroll	4_M_SAGE_A,{
 	mes "[洗练师]";
-	mes "我能把装备上的附加属性洗掉，";
-	mes "再随机赋予 1 到 3 条新的。";
-	mes "每次收 ^0000FF100,000 Zeny^000000，";
-	mes "武器另加 1 个" + getitemname(984) + "，";
-	mes "其他装备另加 1 个" + getitemname(985) + "。";
-	next;
+	mes "普通洗练会替换全部附加属性。";
+	mes "想保留几条？可以先免费试算，不会改动装备。";
 	setarray .@slots[0], EQI_HAND_R, EQI_HAND_L, EQI_ARMOR, EQI_GARMENT, EQI_SHOES, EQI_HEAD_TOP, EQI_ACC_L, EQI_ACC_R;
+	setarray .@pos[0], EQP_HAND_R, EQP_HAND_L, EQP_ARMOR, EQP_GARMENT, EQP_SHOES, EQP_HEAD_TOP, EQP_ACC_L, EQP_ACC_R;
 	setarray .@slotname$[0], "右手", "左手", "铠甲", "披肩", "鞋子", "头饰（上）", "左饰品", "右饰品";
-	.@menu$ = "";
+	// 列菜单时就记下原件，不能等玩家选完再认当前同名装备。
 	for (.@i = 0; .@i < getarraysize(.@slots); .@i++) {
-		.@id = getequipid(.@slots[.@i]);
-		.@menu$ += (.@id > 0 ? .@slotname$[.@i] + "：" + getitemname(.@id) : "") + ":";
+		.@ids[.@i] = getequipid(.@slots[.@i]);
+		if (.@ids[.@i] <= 0) continue;
+		.@uids$[.@i] = getequipuniqueid(.@slots[.@i]);
+		.@choice[.@num] = .@i;
+		.@num++;
+		.@menu$ += .@slotname$[.@i] + "：" + replacestr(getitemname(.@ids[.@i]), ":", "：") + ":";
+		.@brief$ += .@slotname$[.@i] + " #" + .@ids[.@i] + ":";
 	}
-	.@menu$ += "不洗了";
-	.@pick = select(.@menu$) - 1;
-	if (.@pick >= getarraysize(.@slots))
+	if (!.@num) mes "洗练或试算需先穿戴装备，查看对照不需要原件。";
+	// 旧部位和离开的序号不变。长菜单整项改用编号，不截断多字节名称。
+	.@tail$ = "离开:上次普通洗练对照";
+	if (getstrlen(.@menu$ + .@tail$) >= 255) .@menu$ = .@brief$;
+	.@pick = select(.@menu$ + .@tail$) - 1;
+	if (.@pick == .@num + 1) goto L_Record;
+	if (.@pick < 0 || .@pick >= .@num) close;
+	clear;
+	.@i = .@choice[.@pick];
+	.@slot = .@slots[.@i];
+	.@bit = .@pos[.@i];
+	.@item = .@ids[.@i];
+	.@uid$ = .@uids$[.@i];
+	if (.@uid$ == "" || .@uid$ == "0") {
+		mes "这件装备没有可核实的唯一号，无法洗练或试算。没有扣费。";
 		close;
-	.@slot = .@slots[.@pick];
-	.@item = getequipid(.@slot);
-	.@weapon = (getiteminfo(.@item, ITEMINFO_TYPE) == IT_WEAPON);
+	}
+	.@type = getiteminfo(.@item, ITEMINFO_TYPE);
+	.@weapon = (.@type == IT_WEAPON);
+	if (!.@weapon && .@type != IT_ARMOR) goto L_Changed;
+	if (.@weapon && !(.@bit & (EQP_HAND_R | EQP_HAND_L))) goto L_Changed;
+	.@gear$ = callsub(L_Gear, .@slot, .@bit, .@item, .@uid$, .@type);
+	if (.@gear$ == "") goto L_Changed;
+	.@title$ = .@slotname$[.@i] + "：" + getitemname(.@item) + " #" + .@item;
+	.@fee = 100000;
 	.@stone = .@weapon ? 984 : 985;
-	mes "[洗练师]";
-	mes "这件 " + getitemname(.@item) + " 现在的附加属性：";
-	callsub L_Show, .@slot;
-	next;
-	if (select("洗练:算了") == 2)
-		close;
-	if (Zeny < 100000 || countitem(.@stone) < 1) {
-		mes "[洗练师]";
-		mes "材料不够：要 100,000 Zeny 和 1 个" + getitemname(.@stone) + "。";
-		close;
-	}
-	if (getequipid(.@slot) != .@item) {
-		mes "[洗练师]";
-		mes "咦，你刚才换装备了？";
-		close;
-	}
-	Zeny -= 100000;
-	delitem .@stone, 1;
-	for (.@i = 0; .@i < 5; .@i++)
-		setrandomoption(.@slot, .@i, 0, 0, 0);
-	// 属性条数：1 条 50%，2 条 35%，3 条 15%
-	.@r = rand(100);
-	.@count = (.@r < 50) ? 1 : ((.@r < 85) ? 2 : 3);
 	if (.@weapon) {
 		// 编号, 最小值, 最大值, 权重
 		setarray .@opt[0], 13, 1, 3, 20;	// 物理攻击 %
@@ -183,33 +362,306 @@ prontera,164,189,4	script	洗练师::cz_reroll	4_M_SAGE_A,{
 		for (.@r = 25; .@r <= 34; .@r++)	// 属性抗性 %
 			setarray .@opt[getarraysize(.@opt)], .@r, 3, 10, 2;
 	}
+	// 普通洗练和试算共用同一池。旧属性可以超新预算，只计算选中保留的条目。
 	.@n = getarraysize(.@opt) / 4;
-	for (.@i = 0; .@i < .@n; .@i++)
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@rule[.@opt[.@i * 4]] = .@i + 1;
 		.@w[.@i] = .@opt[.@i * 4 + 3];
+	}
+	for (.@i = 0; .@i < 5; .@i++) {
+		.@id = getequiprandomoption(.@slot, .@i, ROA_ID);
+		.@val = getequiprandomoption(.@slot, .@i, ROA_VALUE);
+		.@param = getequiprandomoption(.@slot, .@i, ROA_PARAM);
+		.@oid[.@i] = .@id;
+		.@value[.@i] = .@val;
+		.@line$[.@i] = callsub(L_Line, .@i, .@id, .@val, .@param);
+		if (.@param || (!.@id && .@val) || .@id < 0) {
+			.@bad = .@i + 1;
+			continue;
+		}
+		if (!.@id) continue;
+		.@last = .@i + 1;
+		if (!.@rule[.@id] || .@seen[.@id]) {
+			.@bad = .@last;
+			continue;
+		}
+		.@seen[.@id] = 1;
+		.@p = (.@rule[.@id] - 1) * 4;
+		.@low = .@opt[.@p + 1];
+		.@high = .@opt[.@p + 2];
+		if (.@val < .@low || .@val > .@high) .@bad = .@last;
+		else if (.@low == .@high) .@strength[.@i] = 100;
+		else .@strength[.@i] = 20 + 80 * (.@val - .@low) / (.@high - .@low);
+	}
+L_Mode:
+	mes .@title$;
+	mes "已核对穿戴原件，精炼 +" + getequiprefinerycnt(.@slot) + "。";
+	for (.@i = 0; .@i < 5; .@i++) mes .@line$[.@i];
+	if (.@bad) {
+		mes "第 " + .@bad + " 槽有重复、池外或数值、参数异常的属性，不能洗练或试算。没有扣费。";
+		close;
+	}
+	.@normal$ = "普通洗练（全部替换）";
+	if (.@last > 3) {
+		mes "第 4 或 5 槽有属性，普通洗练无法处理，只能试算或查看可出属性。";
+		.@normal$ = "";
+	}
+	.@mode = select(.@normal$ + ":保留属性试算（免费）:离开:可出属性（免费）");
+	if (.@mode == 2) goto L_Preview;
+	if (.@mode == 4) goto L_Pool;
+	if (.@mode != 1 || .@last > 3) close;
+
+	clear;
+	if (callsub(L_Gear, .@slot, .@bit, .@item, .@uid$, .@type) != .@gear$) goto L_Changed;
+	mes "[普通洗练] " + .@title$;
+	mes "已核对穿戴原件，精炼 +" + getequiprefinerycnt(.@slot) + "。";
+	for (.@i = 0; .@i < 5; .@i++) mes .@line$[.@i];
+	mes "^FF0000全部替换，无法还原。^000000";
+	mes "1 条 50%，2 条 35%，3 条 15%。";
+	if (!callsub(L_Price, .@fee, .@stone)) close;
+	if (select("取消（不扣费）:确认普通洗练") != 2) close;
+	clear;
+	if (callsub(L_Gear, .@slot, .@bit, .@item, .@uid$, .@type) != .@gear$) goto L_Changed;
+	if (Zeny < .@fee || countitem(.@stone) < 1) {
+		mes "余额或矿石不足，没有扣费。";
+		goto L_NoRecord;
+	}
+	// 仅普通洗练：先抽完整组，不先清空旧属性。确认后不再等待玩家输入。
+	.@r = rand(100);
+	.@count = (.@r < 50) ? 1 : ((.@r < 85) ? 2 : 3);
 	for (.@k = 0; .@k < .@count; .@k++) {
 		.@p = callfunc("F_CzPick", .@w);
-		.@w[.@p] = 0;	// 同一条不重复
-		setrandomoption(.@slot, .@k, .@opt[.@p * 4], rand(.@opt[.@p * 4 + 1], .@opt[.@p * 4 + 2]), 0);
+		if (.@p < 0 || .@p >= .@n) goto L_Changed;
+		if (.@w[.@p] <= 0) goto L_Changed;
+		.@w[.@p] = 0;
+		.@newid[.@k] = .@opt[.@p * 4];
+		.@newval[.@k] = rand(.@opt[.@p * 4 + 1], .@opt[.@p * 4 + 2]);
 	}
+	// 每次写入都会触发卸装和重穿。只更新有变化的槽，逐次确认仍是原件。
+	for (.@i = 0; .@i < 5; .@i++) {
+		if (.@oid[.@i] == .@newid[.@i] && .@value[.@i] == .@newval[.@i]) continue;
+		if (!setrandomoption(.@slot, .@i, .@newid[.@i], .@newval[.@i], 0)) goto L_Interrupted;
+		if (getequipid(.@slot) != .@item) goto L_Interrupted;
+		if (getequipuniqueid(.@slot) != .@uid$) goto L_Interrupted;
+	}
+	for (.@i = 0; .@i < 5; .@i++) {
+		if (getequiprandomoption(.@slot, .@i, ROA_ID) != .@newid[.@i] ||
+		    getequiprandomoption(.@slot, .@i, ROA_VALUE) != .@newval[.@i] ||
+		    getequiprandomoption(.@slot, .@i, ROA_PARAM)) goto L_Interrupted;
+	}
+	.@before = countitem(.@stone);
+	if (Zeny < .@fee || .@before < 1) goto L_Interrupted;
+	delitem .@stone, 1;
+	if (countitem(.@stone) != .@before - 1) goto L_Interrupted;
+	.@cash = Zeny;
+	Zeny -= .@fee;
+	if (Zeny != .@cash - .@fee) {
+		mes "无法核实本次扣款，请检查装备和余额并联系管理员。";
+		goto L_NoRecord;
+	}
+	// 只存已核实的显示文字。标题、实付、五槽一次覆盖，空槽也清除上次的对应行。
+	.@record$[0] = .@title$;
+	.@record$[1] = "实付：" + callfunc("F_InsertComma", .@fee) + " Zeny 和 " + getitemname(.@stone) + " #" + .@stone + " 1 个。";
+	for (.@i = 0; .@i < 5; .@i++) {
+		if (!.@oid[.@i] && !.@newid[.@i]) continue;
+		.@record$[2 + .@i] = .@line$[.@i] + " → " + callsub(L_Line, .@i, .@newid[.@i], .@newval[.@i], 0);
+	}
+	copyarray @cz_reroll_record$[0], .@record$[0], 7;
 	specialeffect2 EF_REFINEOK;
-	mes "[洗练师]";
-	mes "洗好了！新的附加属性：";
-	callsub L_Show, .@slot;
+	mes "[普通洗练完成]";
+	mes "本次登录可再找我选“上次普通洗练对照”。";
+	goto L_ShowRecord;
+
+L_Record:
+	clear;
+	mes "[上次普通洗练对照]";
+	if (@cz_reroll_record$[0] == "") {
+		mes "本次登录还没有核实成功的普通洗练。";
+		close;
+	}
+	mes "只显示本角色本次登录最近一次成功的普通洗练，失败或中断不更新。";
+	mes "这是历史记录，不代表当前同名装备，不能还原。";
+L_ShowRecord:
+	mes @cz_reroll_record$[0];
+	mes @cz_reroll_record$[1];
+	mes "按槽对照：原属性 → 新属性";
+	for (.@i = 2; .@i < 7; .@i++)
+		if (@cz_reroll_record$[.@i] != "") mes @cz_reroll_record$[.@i];
 	close;
 
-L_Show:
-	.@s = getarg(0);
-	.@any = 0;
-	for (.@j = 0; .@j < 5; .@j++) {
-		.@oid = getequiprandomoption(.@s, .@j, ROA_ID);
-		if (.@oid <= 0)
-			continue;
-		.@any = 1;
-		mes "· " + callfunc("F_CzOptName", .@oid) + " +" + getequiprandomoption(.@s, .@j, ROA_VALUE);
+L_Changed:
+	mes "无法核实原件或属性已有变化。请确认装备已鉴定、完好、未过期且能正常穿戴。没有扣费。";
+	goto L_NoRecord;
+L_Interrupted:
+	mes "洗练中断，未收取 Zeny。属性可能已部分改变，请检查原件并联系管理员。";
+L_NoRecord:
+	mes "本次未更新对照。若有旧记录，那是此前成功的洗练。";
+	close;
+
+L_Preview:
+	clear;
+	mes "[保留属性试算] " + .@title$;
+	mes "只试算，不扣费、不提交，也不改变装备。";
+	mes "每保留一条加 " + callfunc("F_InsertComma", .@fee) + " Zeny，矿石仍为 1 个。";
+	mes "以下是假设的潜力档位，不代表这件装备的实际潜力。请选择能容纳原属性的档位。";
+	setarray .@budgets[0], 0, 100, 170, 220, 260, 300;
+	.@min = max(1, .@last);
+	.@levels$ = "";
+	for (.@i = .@min; .@i <= 5; .@i++)
+		.@levels$ += .@i + " 槽（预算 " + .@budgets[.@i] + "）:";
+	.@potential = .@min + select(.@levels$ + "离开") - 1;
+	if (.@potential < .@min || .@potential > 5) close;
+	.@budget = .@budgets[.@potential];
+	.@locks = 0;
+	.@warn$ = "";
+	while (1) {
+		clear;
+		if (callsub(L_Gear, .@slot, .@bit, .@item, .@uid$, .@type) != .@gear$) goto L_Changed;
+		mes "[假设 " + .@potential + " 槽] " + .@title$;
+		mes "只试算，不扣费、不提交。点选原属性可保留或取消。";
+		.@menu$ = "";
+		.@choices = 0;
+		.@locked = 0;
+		.@spent = 0;
+		.@random$ = "";
+		for (.@i = 0; .@i < .@potential; .@i++) {
+			.@keep = .@locks & (1 << .@i);
+			if (!.@keep) .@random$ += " " + (.@i + 1);
+			if (!.@oid[.@i]) continue;
+			if (.@keep) {
+				.@locked++;
+				.@spent += .@strength[.@i];
+			}
+			.@toggle[.@choices] = .@i;
+			.@choices++;
+			.@menu$ += (.@keep ? "取消保留 " : "保留 ") + .@line$[.@i] + "（" + .@strength[.@i] + " 点）:";
+		}
+		if (!.@choices) mes "目前没有可保留的属性。";
+		.@open = .@potential - .@locked;
+		mes "保留 " + .@locked + " 条，剩余随机位 " + .@open + " 个：" + .@random$ + "。";
+		mes "强度预算 " + .@budget + "，保留占 " + .@spent + "，剩 " + (.@budget - .@spent) + " 点。";
+		mes "每个随机位至少 20 点，共需预留 " + (20 * .@open) + " 点。";
+		callsub L_Price, .@fee * (1 + .@locked), .@stone, 1;
+		if (.@warn$ != "") mes "^FF0000" + .@warn$ + "^000000";
+		.@pick = select(.@menu$ + "重选档位（清空选择）:结束试算") - 1;
+		if (.@pick < 0 || .@pick > .@choices) close;
+		if (.@pick == .@choices) goto L_Preview;
+		.@i = .@toggle[.@pick];
+		.@warn$ = "";
+		if (!(.@locks & (1 << .@i))) {
+			if (.@open <= 1) .@warn$ = "不能全部保留，至少留一个随机位。";
+			else if (.@spent + .@strength[.@i] + 20 * (.@open - 1) > .@budget)
+				.@warn$ = "预算不足，无法再保留这一条。";
+		}
+		if (.@warn$ == "") .@locks ^= 1 << .@i;
 	}
-	if (!.@any)
-		mes "（没有）";
-	return;
+	close;
+
+L_Pool:
+	.@size = 5;
+	.@pages = (.@n + .@size - 1) / .@size;
+	.@page = 1;
+L_PoolPage:
+	clear;
+	if (callsub(L_Gear, .@slot, .@bit, .@item, .@uid$, .@type) != .@gear$) goto L_Changed;
+	mes "[可出属性（免费）] 第 " + .@page + "/" + .@pages + " 页";
+	mes .@title$;
+	mes "普通洗练按相对权重不放回抽取，权重不是单项概率。";
+	.@start = (.@page - 1) * .@size;
+	for (.@i = .@start; .@i < min(.@start + .@size, .@n); .@i++) {
+		.@base = .@i * 4;
+		mes "#" + .@opt[.@base] + " " + callfunc("F_CzOptName", .@opt[.@base])
+			+ " 值 " + .@opt[.@base + 1] + "～" + .@opt[.@base + 2] + " 权重 " + .@opt[.@base + 3];
+	}
+	.@turn = select("返回洗练选择:" + (.@page > 1 ? "上一页" : "") + ":" + (.@page < .@pages ? "下一页" : "") + ":离开");
+	if (.@turn == 1) {
+		clear;
+		if (callsub(L_Gear, .@slot, .@bit, .@item, .@uid$, .@type) != .@gear$) goto L_Changed;
+		goto L_Mode;
+	}
+	if (.@turn == 2 && .@page > 1) .@page--;
+	else if (.@turn == 3 && .@page < .@pages) .@page++;
+	else close;
+	goto L_PoolPage;
+
+L_Price:
+	.@fee = getarg(0);
+	.@stone = getarg(1);
+	.@preview = getarg(2, 0);
+	.@wallet = Zeny;
+	.@amount = countitem(.@stone);
+	// Zeny 封顶 MAX_ZENY、费用最多 500000，差值不溢出；countitem 不计租赁。
+	.@gap = max(0, .@fee - .@wallet);
+	.@oregap = max(0, 1 - .@amount);
+	mes (.@preview ? "假设计费：" : "总价：") + callfunc("F_InsertComma", .@fee) + " Zeny 和 " + getitemname(.@stone) + " 1 个。";
+	mes "持有：" + callfunc("F_InsertComma", .@wallet) + " Zeny，矿石 " + .@amount + " 个。";
+	if (.@gap)
+		.@after$ = "金币缺口 " + callfunc("F_InsertComma", .@gap) + " Zeny";
+	else
+		.@after$ = "金币余款 " + callfunc("F_InsertComma", .@wallet - .@fee) + " Zeny";
+	if (.@oregap)
+		.@after$ += "，矿石缺口 " + .@oregap + " 个。";
+	else
+		.@after$ += "，矿石剩余 " + (.@amount - 1) + " 个。";
+	mes (.@preview ? "按当前保留方案若办理：" : "普通洗练办理后：") + .@after$;
+	if (.@gap || .@oregap) {
+		if (!.@preview) mes "余额或矿石不足，不能普通洗练，未扣费。";
+		return 0;
+	}
+	return 1;
+
+L_Line:
+	.@text$ = (getarg(0) + 1) + ". #" + getarg(1) + " ";
+	if (getarg(1)) .@text$ += callfunc("F_CzOptName", getarg(1));
+	else .@text$ += "空";
+	.@text$ += " 值 " + getarg(2);
+	if (getarg(3)) .@text$ += " 参数 " + getarg(3);
+	return .@text$;
+
+L_Gear:
+	// 唯一号全程按十进制字符串比较。背包行号只在本次读取内有效。
+	.@s = getarg(0);
+	.@pos = getarg(1);
+	.@id = getarg(2);
+	.@uid$ = getarg(3);
+	if (getequipid(.@s) != .@id) return "";
+	if (getequipuniqueid(.@s) != .@uid$) return "";
+	if (getiteminfo(.@id, ITEMINFO_TYPE) != getarg(4) || isdead()) return "";
+	deletearray @inventorylist_uniqueid$[0];
+	getinventorylist;
+	.@row = -1;
+	// 用倒序 while 减少跳转，兼容 600 格满背包。
+	.@j = @inventorylist_count;
+	while (.@j > 0) {
+		.@j--;
+		.@matches += (@inventorylist_uniqueid$[.@j] == .@uid$);
+		.@mask = @inventorylist_equip[.@j];
+		if (!.@mask) continue;
+		.@overlap |= .@occupied & .@mask;
+		.@occupied |= .@mask;
+		if (.@mask & .@pos) .@row = .@j;
+	}
+	if (.@row < 0) return "";
+	// 穿戴位报告和本次背包清单必须同时指向唯一的原件。
+	if (.@matches != 1 || @inventorylist_uniqueid$[.@row] != .@uid$) return "";
+	.@mask = @inventorylist_equip[.@row];
+	if ((.@overlap & .@mask) || (.@mask & ~(EQP_HAND_R | EQP_HAND_L | EQP_ARMOR | EQP_GARMENT | EQP_SHOES | EQP_HEAD_TOP | EQP_HEAD_MID | EQP_HEAD_LOW | EQP_ACC_RL))) return "";
+	if (@inventorylist_id[.@row] != .@id || @inventorylist_amount[.@row] != 1 ||
+	    @inventorylist_identify[.@row] != 1 || @inventorylist_attribute[.@row]) return "";
+	.@expires = @inventorylist_expire[.@row];
+	if (.@expires && .@expires <= gettimetick(2)) return "";
+	if (getstatus(SC_BERSERK) || getstatus(SC_STEELBODY) || getstatus(SC_KYOUGAKU) || getstatus(SC_SUHIDE)) return "";
+	if ((.@mask & (EQP_HAND_R | EQP_HAND_L)) && getstatus(SC__WEAKNESS)) return "";
+	if (getarg(4) == IT_WEAPON && (getstatus(SC_STRIPWEAPON) || getstatus(SC_PYROCLASTIC))) return "";
+	if (getarg(4) == IT_ARMOR && (.@mask & EQP_HAND_L) && getstatus(SC_STRIPSHIELD)) return "";
+	if ((.@mask & EQP_ARMOR) && getstatus(SC_STRIPARMOR)) return "";
+	if ((.@mask & EQP_HEAD_TOP) && getstatus(SC_STRIPHELM)) return "";
+	if ((.@mask & EQP_ACC_RL) && getstatus(SC__STRIPACCESSORY)) return "";
+	.@snap$ = .@mask + "," + .@expires + "," + @inventorylist_refine[.@row] + "," + @inventorylist_enchantgrade[.@row] + "," + @inventorylist_bound[.@row];
+	.@snap$ += "," + @inventorylist_card1[.@row] + "," + @inventorylist_card2[.@row] + "," + @inventorylist_card3[.@row] + "," + @inventorylist_card4[.@row];
+	for (.@j = 0; .@j < 5; .@j++)
+		.@snap$ += "/" + getequiprandomoption(.@s, .@j, ROA_ID) + "," + getequiprandomoption(.@s, .@j, ROA_VALUE) + "," + getequiprandomoption(.@s, .@j, ROA_PARAM);
+	return .@snap$;
 }
 
 // 附加属性的中文名
@@ -252,69 +704,228 @@ function	script	F_CzOptName	{
 prontera,166,189,4	script	卡片图鉴管理员::cz_album	4_F_ALCHE,{
 	setarray .@need[0], 10, 30, 60, 100, 150, 220, 300;
 	setarray .@desc$[0], "最大 HP +1%", "全能力 +1", "物理、魔法攻击 +1%", "最大 SP +2%", "全能力再 +1", "物理、魔法攻击再 +1%", "最大 HP 再 +2%，全能力再 +1";
+	.@cid = getcharid(0);
+	.@aid = getcharid(3);
+	if (.@cid <= 0 || .@aid <= 0) close;
+	.@size = 6;
+L_Desk:
+	.@unseen = 0;
 	.@lv = callfunc("F_CzAlbumLevel");
-	.@next = (.@lv < getarraysize(.@need)) ? .@need[.@lv] : 0;
 	mes "[卡片图鉴管理员]";
 	mes "你已经收藏了 ^0000FF" + cz_album_cnt + "^000000 种卡片，图鉴 " + .@lv + " 级。";
-	if (.@next)
-		mes "再收集 " + (.@next - cz_album_cnt) + " 种就能升到下一级。";
+	if (.@lv < getarraysize(.@need))
+		mes "再收集 " + (.@need[.@lv] - cz_album_cnt) + " 种就能升到下一级。";
 	else
 		mes "所有等级都已经达成了，了不起！";
+	mes "选“交一张卡片”先免费查背包，确认前不扣卡。";
 	next;
-	switch (select("交一张卡片:查看图鉴加成:不了")) {
+	switch (select("交一张卡片:查看图鉴加成:怪物图鉴（免费查阅）:不了")) {
 	case 1:
-		getinventorylist;
-		.@menu$ = "";
-		.@c = 0;
-		for (.@i = 0; .@i < @inventorylist_count; .@i++) {
-			.@id = @inventorylist_id[.@i];
-			if (getiteminfo(.@id, ITEMINFO_TYPE) != IT_CARD || getd("cz_album_" + .@id))
-				continue;
-			if (.@c && inarray(.@cards, .@id) >= 0)
-				continue;
-			.@cards[.@c] = .@id;
-			.@c++;
-			.@menu$ += getitemname(.@id) + ":";
-		}
-		if (!.@c) {
-			mes "[卡片图鉴管理员]";
-			mes "你身上没有图鉴里还没有的卡片。";
-			close;
-		}
-		.@menu$ += "不交了";
-		.@p = select(.@menu$) - 1;
-		if (.@p >= .@c)
-			close;
-		.@id = .@cards[.@p];
-		mes "[卡片图鉴管理员]";
-		mes "要把 ^FF0000" + getitemname(.@id) + "^000000 交给我吗？";
-		mes "^FF0000交出去就拿不回来了。^000000";
-		next;
-		if (select("交:不交") == 2)
-			close;
-		if (countitem(.@id) < 1 || getd("cz_album_" + .@id))
-			close;
-		delitem .@id, 1;
-		setd "cz_album_" + .@id, 1;
-		cz_album_cnt++;
-		.@new = callfunc("F_CzAlbumLevel");
-		mes "[卡片图鉴管理员]";
-		mes "收好了！现在一共 " + cz_album_cnt + " 种。";
-		if (.@new > .@lv) {
-			callfunc "F_CzAlbumApply";
-			specialeffect2 EF_ANGEL2;
-			mes "^0000FF图鉴升到了 " + .@new + " 级，加成已经生效！^000000";
-		}
-		close;
+		.@start = 0;
+		goto L_List;
 	case 2:
 		mes "[卡片图鉴管理员]";
 		for (.@i = 0; .@i < getarraysize(.@need); .@i++)
 			mes (cz_album_cnt >= .@need[.@i] ? "^0000FF" : "^999999") + .@need[.@i] + " 种：" + .@desc$[.@i] + "^000000";
 		close;
 	case 3:
+		callfunc "F_CzFieldBook";
+		close;
+	case 4:
 		close;
 	}
 	end;
+
+L_List:
+	clear;
+	if (getcharid(0) != .@cid || getcharid(3) != .@aid) close;
+	.@total = cz_album_cnt;
+	.@lv = callfunc("F_CzAlbumLevel");
+	.@gap$ = "已达最高档。";
+	if (.@lv < getarraysize(.@need))
+		.@gap$ = "下一档 " + .@need[.@lv] + " 种，还差 " + (.@need[.@lv] - .@total) + " 种。";
+	callsub L_Bag;
+	// 物品编号是无符号数，脚本数组下标却按有符号 int 读取；不能用越界编号查重。
+	if (getarraysize(@inventorylist_id) != @inventorylist_count || @inventorylist_count > MAX_INVENTORY || max(@inventorylist_id) > INT_MAX) {
+		mes "无法安全核实背包清单或物品编号，没有扣卡。";
+		close;
+	}
+	// 每次翻页重读全包。按本轮编号去重，保护检查只做本页，不在 600 格循环里逐堆复扫。
+	.@scan++;
+	.@c = 0;
+	.@i = 0;
+	while (.@i < @inventorylist_count) {
+		.@id = @inventorylist_id[.@i];
+		.@i++;
+		if (getiteminfo(.@id, ITEMINFO_TYPE) != IT_CARD || .@seen[.@id] == .@scan) continue;
+		.@seen[.@id] = .@scan;
+		// 只按收录标记推进计数；未入选的位置由下一种覆盖，分页只读前 .@c 项。
+		.@cards[.@c] = .@id;
+		.@c += !(.@unseen && getd("cz_album_" + .@id));
+	}
+	if (!.@c) {
+		.@start = 0;
+		mes .@unseen ? "[背包查册] 背包里没有未收录的卡片。" : "[背包查册] 背包里没有卡片。";
+		mes .@gap$;
+		.@menu$ = "离开:返回主菜单";
+		.@opts = 1;
+		goto L_ListActions;
+	}
+	.@pages = (.@c + .@size - 1) / .@size;
+	.@start = min(.@start, (.@pages - 1) * .@size);
+	.@rows = min(.@size, .@c - .@start);
+	mes "[背包查册] " + (.@unseen ? "未收录" : "全部") + "共 " + .@c + " 种，第 " + (.@start / .@size + 1) + "/" + .@pages + " 页。";
+	mes "图鉴已收录 " + .@total + " 种。" + .@gap$;
+	mes "未收录不等于可交，只收普通卡。选序号查详情或保护原因。";
+	.@menu$ = "取消，返回主菜单";
+	for (.@i = 0; .@i < .@rows; .@i++) {
+		.@id = .@cards[.@start + .@i];
+		.@row = inarray(@inventorylist_id, .@id);
+		if (.@row < 0 || .@row >= @inventorylist_count) goto L_Changed;
+		.@slot[.@i] = @inventorylist_idx[.@row];
+		.@held[.@i] = countitem(.@id) + rentalcountitem(.@id);
+		.@known[.@i] = getd("cz_album_" + .@id);
+		.@why$[.@i] = callsub(L_Protect, .@id, .@slot[.@i], .@held[.@i]);
+		.@tag$ = .@known[.@i] ? "已收录" : (.@why$[.@i] == "" ? "未交" : "保护");
+		// 卡名只进正文，长名字和半角冒号都不会改动选项数或顺序。
+		mes (.@i + 1) + ". " + getitemname(.@id) + " x " + .@held[.@i] + " [" + .@tag$ + "]";
+		.@menu$ += ":" + (.@i + 1) + ". " + .@tag$ + " #" + .@id;
+	}
+	.@opts = .@rows;
+	.@prev = -1;
+	.@more = -1;
+	.@jump = -1;
+	if (.@start > 0) {
+		.@prev = .@opts;
+		.@opts++;
+		.@menu$ += ":上一页";
+	}
+	if (.@start + .@rows < .@c) {
+		.@more = .@opts;
+		.@opts++;
+		.@menu$ += ":下一页";
+	}
+	if (.@pages > 2) {
+		.@jump = .@opts;
+		.@opts++;
+		.@menu$ += ":跳到指定页";
+	}
+L_ListActions:
+	.@refresh = .@opts;
+	.@opts++;
+	.@menu$ += ":按当前条件重查";
+	.@toggle = .@opts;
+	.@opts++;
+	.@menu$ += (.@unseen ? ":显示全部" : ":只看未收录");
+	.@pick = select(.@menu$) - 2;
+	clear;
+	if (!.@c && .@pick == -1) close;
+	if (.@pick == -1) goto L_Desk;
+	if (.@pick < 0 || .@pick >= .@opts) close;
+	if (.@pick == .@refresh) goto L_List;
+	if (.@pick == .@toggle) {
+		.@unseen = !.@unseen;
+		.@start = 0;
+		goto L_List;
+	}
+	if (!.@c) goto L_Desk; // 空列表只剩“返回主菜单”，不能沿用上一页的选项或卡片。
+	if (.@pick == .@prev) {
+		.@start -= .@size;
+		goto L_List;
+	}
+	if (.@pick == .@more) {
+		.@start += .@size;
+		goto L_List;
+	}
+	if (.@pick == .@jump) {
+		mes "请输入页码 1～" + .@pages + "，输入 0 返回本页。";
+		if (input(.@page, 0, .@pages) != 0) close;
+		if (.@page > 0) .@start = (.@page - 1) * .@size;
+		goto L_List;
+	}
+	if (.@pick >= .@rows) close;
+	.@id = .@cards[.@start + .@pick];
+	.@idx = .@slot[.@pick];
+	.@n = .@held[.@pick];
+	mes "[卡片核对] " + getitemname(.@id) + " #" + .@id;
+	mes "背包同款持有 " + .@n + " 张（含保护卡）。";
+	mes .@gap$;
+	if (.@known[.@pick] || .@why$[.@pick] != "") {
+		mes .@known[.@pick] ? "已收录，重复卡不能再交。" : "未交，当前不能交付。";
+		if (.@why$[.@pick] != "") mes "保护原因：" + .@why$[.@pick] + "。";
+		goto L_Return;
+	}
+	if (!callsub(L_Verify, .@cid, .@aid, .@total, .@id, .@idx, .@n)) goto L_Changed;
+	mes "未交。图鉴将增加 1 种，背包同款剩 " + (.@n - 1) + " 张。";
+	mes "^FF0000永久消耗 1 张，交出去就拿不回来了。^000000";
+	if (select("取消:确认交付 1 张") != 2) goto L_List;
+	// 不跨等待沿用清单行号；重新核实原槽位和整堆，再按槽位只扣一张。
+	if (!callsub(L_Verify, .@cid, .@aid, .@total, .@id, .@idx, .@n)) goto L_Changed;
+	if (!delitemidx(.@idx, 1)) goto L_Error;
+	if (countitem(.@id) != .@n - 1 || rentalcountitem(.@id)) goto L_Error;
+	setd "cz_album_" + .@id, 1;
+	if (getd("cz_album_" + .@id) != 1) goto L_RecordError;
+	cz_album_cnt++;
+	if (cz_album_cnt != .@total + 1) goto L_RecordError;
+	.@new = callfunc("F_CzAlbumLevel");
+	clear;
+	mes "[卡片图鉴管理员]";
+	mes "已收录 " + getitemname(.@id) + "，消耗 1 张。现在一共 " + cz_album_cnt + " 种。";
+	if (.@new > .@lv) {
+		callfunc "F_CzAlbumApply";
+		specialeffect2 EF_ANGEL2;
+		mes "^0000FF图鉴升到了 " + .@new + " 级，加成已经生效！^000000";
+	}
+L_Return:
+	if (select("离开:返回列表") == 2) goto L_List;
+	close;
+
+L_Changed:
+	mes "卡片、持有数量或图鉴状态有变，没有扣卡，请重新核对。";
+	goto L_Return;
+L_RecordError:
+	mes "已扣 1 张，但图鉴记录无法核实。请联系管理员，不要重复交付。";
+	close;
+L_Error:
+	mes "扣卡结果无法核实，未入册。请先检查背包并联系管理员，不要重复交付。";
+	close;
+
+L_Bag:
+	// 清单只覆盖前 count 行；不让旧尾项参与 max、inarray 或唯一号核对。
+	deletearray @inventorylist_id[0];
+	deletearray @inventorylist_uniqueid$[0];
+	getinventorylist;
+	return;
+
+L_Verify:
+	if (getcharid(0) != getarg(0) || getcharid(3) != getarg(1)) return 0;
+	.@id = getarg(3);
+	if (cz_album_cnt != getarg(2) || getd("cz_album_" + .@id)) return 0;
+	callsub L_Bag;
+	return callsub(L_Protect, .@id, getarg(4), getarg(5)) == "";
+
+L_Protect:
+	.@id = getarg(0);
+	.@idx = getarg(1);
+	.@n = getarg(2);
+	.@row = inarray(@inventorylist_id, .@id);
+	if (.@row < 0 || .@row >= @inventorylist_count) return "找不到原卡";
+	if (.@idx < 0 || .@idx >= MAX_INVENTORY || @inventorylist_idx[.@row] != .@idx ||
+	    @inventorylist_id[.@row] != .@id || getiteminfo(.@id, ITEMINFO_TYPE) != IT_CARD) return "卡片或位置有变";
+	// countitem 不含租赁。清单每行数量为正，首堆不等于同款总数就有其他堆，哪怕不相邻。
+	.@rent = rentalcountitem(.@id);
+	if (.@n < 1 || countitem(.@id) + .@rent != .@n) return "持有数量有变";
+	if (@inventorylist_amount[.@row] != .@n) return "同编号混放多堆，请先把其他堆存入仓库";
+	if (getiteminfo(.@id, ITEMINFO_SUBTYPE) != CARD_NORMAL) return "附魔石等非普通卡不收录";
+	if (@inventorylist_favorite[.@row]) return "已设为收藏";
+	if (@inventorylist_bound[.@row]) return "绑定卡";
+	if (.@rent || @inventorylist_expire[.@row]) return "租赁卡";
+	if (@inventorylist_equip[.@row]) return "已装备";
+	if (@inventorylist_uniqueid$[.@row] != "0") return "有特殊编号或无法核实编号";
+	// 与老饕相同：鉴定、精炼、损坏、四个卡槽、品级及五组随机属性都须为普通状态。
+	if (countitem4(.@id, 1, 0, 0, 0, 0, 0, 0, 0, .@zero, .@zero, .@zero) != .@n) return "未鉴定或有特殊属性";
+	if (!@inventorylist_tradable[.@row]) return "不可交易";
+	return "";
 
 OnPCLoginEvent:
 	// 加成是永久的 bonus_script，下线也会保存；只在记录对不上时重新加一次
@@ -360,50 +971,303 @@ function	script	F_CzAlbumApply	{
 //------------------------------------------------------------
 prontera,168,189,4	script	点歌机::cz_jukebox	4_M_BARD,{
 	mes "[吟游诗人]";
-	mes "想听点什么？";
-	mes "游戏里的背景音乐我都会弹，";
-	mes "告诉我编号（1 到 150）就行。";
+	mes "曲号 1 到 150，试听、收藏和主城点歌全部免费。";
+	mes "能否听到取决于客户端的曲库和音乐设置。";
+	mes "@czradio 查看队列，@czradiooff 退出本轮收听。";
+	if (.now)
+		mes "主城：第 " + .now + " 号，候播 " + getarraysize(.queue) + " 首。";
 	next;
-	switch (select("给我自己放一首:随机一首给自己:给全普隆德拉放一首（5,000 Zeny）:不听了")) {
+	.@recent_limit = 6;
+	switch (select("按编号试听:随机试听:我的收藏（试听）:主城队列:退出收听并恢复地图音乐:离开:最近试听")) {
 	case 1:
-		input .@n, 1, 150;
-		callsub L_Play, .@n, 0;
+		if (input(.@n, 0, 150) != 0 || .@n < 1)
+			close;
 		break;
 	case 2:
-		callsub L_Play, rand(1, 150), 0;
+		.@n = rand(1, 150);
 		break;
 	case 3:
-		if (.last_all + 300 > gettimetick(2)) {
-			mes "[吟游诗人]";
-			mes "刚给大家放过，歇 " + (.last_all + 300 - gettimetick(2)) + " 秒再来吧。";
-			close;
-		}
-		if (Zeny < 5000) {
-			mes "[吟游诗人]";
-			mes "要 5,000 Zeny 哦。";
-			close;
-		}
-		input .@n, 1, 150;
-		Zeny -= 5000;
-		.last_all = gettimetick(2);
-		callsub L_Play, .@n, 1;
-		break;
+		goto L_Favorites;
 	case 4:
+		mes "[主城队列]";
+		if (!.now) {
+			mes "队列是空的。试听后选择加入主城队列，就能点第一首。";
+			close;
+		}
+		// 只操作展示过的场次、曲次和本账号候播；-1 表示原页没有可撤回的曲子。
+		.@session = .session;
+		.@turn = .turn;
+		.@song = .now;
+		.@pos = -1;
+		mes "当前：第 " + .@song + " 号，还剩 " + max(0, 180 - getnpctimer(0) / 1000) + " 秒。";
+		for (.@i = 0; .@i < min(5, getarraysize(.queue)); .@i++) {
+			if (.owner[.@i] == getcharid(3)) {
+				.@pos = .@i;
+				.@queued = .queue[.@i];
+				.@queued_at = .queued_at[.@i];
+			}
+			mes (.@i + 1) + ". 第 " + .queue[.@i] + " 号" + (.@pos == .@i ? "（本账号）" : "");
+		}
+		next;
+		.@action = select("收听主城队列:撤回我的候播:离开");
+		if (.@action != 1 && .@action != 2) close;
+		if (!.now || .session <= 0 || .session != .@session || .turn != .@turn || .now != .@song || getnpctimer(0) >= 180000) goto L_Stale;
+		if (.@action == 1) {
+			@cz_bgm_radio = .session;
+			callsub L_Play, .now;
+			mes "已登记本轮收听，已请求播放。可用 @czradiooff 退出。";
+			close;
+		}
+		if (inarray(.owner, getcharid(3)) != .@pos) goto L_Stale;
+		if (.@pos < 0) {
+			mes "你没有候播的曲子。正在播放的曲子不能撤回。";
+			close;
+		}
+		if (!.@queued || .queue[.@pos] != .@queued || .queued_at[.@pos] != .@queued_at) goto L_Stale;
+		deletearray .queue[.@pos], 1;
+		deletearray .owner[.@pos], 1;
+		deletearray .queued_at[.@pos], 1;
+		mes "已撤回候播，点歌间隔不变。";
+		close;
+	case 5:
+		goto L_Restore;
+	case 6:
+		close;
+	case 7:
+		while (1) {
+			mes "[最近试听]";
+			.@size = min(.@recent_limit, getarraysize(@cz_bgm_recent));
+			if (!.@size) {
+				mes "本次登录还没有试听记录。按编号、随机或从收藏里选一首吧。";
+				close;
+			}
+			mes "本次登录只记你最近 " + .@recent_limit + " 首不同曲目的试听请求，最近的在前。";
+			mes "能否听到以客户端为准。选一首重听会退出本轮主城收听。";
+			.@menu$ = "";
+			for (.@i = 0; .@i < .@size; .@i++) {
+				.@shown[.@i] = @cz_bgm_recent[.@i];
+				.@menu$ += "第 " + .@shown[.@i] + " 号" + (inarray(cz_bgm_fav, .@shown[.@i]) >= 0 ? "（已收藏）" : "（未收藏）") + ":";
+			}
+			next;
+			.@pick = select(.@menu$ + "刷新列表:清空最近试听:取消") - 1;
+			if (.@pick == .@size) continue;
+			if (.@pick < 0 || .@pick > .@size + 1) close;
+			.@clear = (.@pick == .@size + 1);
+			if (.@clear) {
+				mes "清空你本次登录的最近试听？不会影响收藏、收听或主城队列。";
+				next;
+				if (select("取消:确认清空") != 2) close;
+			}
+			// 重听和清空都只针对刚才展示的记录。
+			for (.@i = 0; .@i < .@size; .@i++)
+				if (@cz_bgm_recent[.@i] != .@shown[.@i]) break;
+			if (.@i != .@size || getarraysize(@cz_bgm_recent) != .@size) {
+				mes "试听记录已变，请重新选择。";
+				close;
+			}
+			if (.@clear) {
+				deletearray @cz_bgm_recent[0];
+				mes "已清空最近试听。";
+				close;
+			}
+			.@n = .@shown[.@pick];
+			break;
+		}
+		break;
+	}
+
+L_Preview:
+	// 先个人试听；BGM 指令没有播放回执，不按请求扣费。
+	if (.@n < 1 || .@n > 150) close;
+	@cz_bgm_radio = 0;
+	callsub L_Play, .@n;
+	// 只记本人试听请求。移到最前时只需后移前面的曲号，满额时挤掉最旧一首。
+	.@move = inarray(@cz_bgm_recent, .@n);
+	if (.@move < 0)
+		.@move = min(.@recent_limit - 1, getarraysize(@cz_bgm_recent));
+	copyarray @cz_bgm_recent[1], @cz_bgm_recent[0], .@move;
+	@cz_bgm_recent[0] = .@n;
+	.@pos = inarray(cz_bgm_fav, .@n);
+	.@prev = .@n == 1 ? 150 : .@n - 1;
+	.@next = .@n == 150 ? 1 : .@n + 1;
+	mes "[吟游诗人]";
+	mes "已为你请求试听第 " + .@n + " 号，能否听到以客户端为准。";
+	next;
+	.@action = select("继续自己听:" + (.@pos < 0 ? "加入收藏" : "移出收藏") + ":加入主城队列:恢复地图音乐:上一首（第 " + .@prev + " 号）:下一首（第 " + .@next + " 号）:从收藏换曲");
+	if (.@action == 5 || .@action == 6) {
+		.@n = .@action == 5 ? .@prev : .@next;
+		goto L_Preview;
+	}
+	if (.@action == 7) goto L_Favorites;
+	switch (.@action) {
+	case 1:
+		close;
+	case 2:
+		if (.@pos >= 0) {
+			deletearray cz_bgm_fav[.@pos], 1;
+			mes "已移出收藏。";
+		} else if (getarraysize(cz_bgm_fav) >= 10) {
+			mes "每个角色可收藏 10 首。请先移出一首。";
+		} else {
+			cz_bgm_fav[getarraysize(cz_bgm_fav)] = .@n;
+			mes "已收藏第 " + .@n + " 号。";
+		}
+		close;
+	case 3:
+		mes "[主城队列]";
+		.@session = .session;
+		.@turn = .turn;
+		mes "将第 " + .@n + " 号点给自愿收听的冒险者？";
+		mes "每首 3 分钟，最多候播 5 首。每个账号 5 分钟可点一次，限候播 1 首。";
+		next;
+		if (select("取消:免费点歌并收听本轮") != 2)
+			close;
+		if (.session != .@session || .turn != .@turn || (.now && getnpctimer(0) >= 180000)) goto L_Stale;
+		.@time = gettimetick(2);
+		.@size = getarraysize(.queue);
+		if (#cz_bgm_after > .@time) {
+			mes "请再等 " + (#cz_bgm_after - .@time) + " 秒再点歌。";
+			close;
+		}
+		if (.@size >= 5 || inarray(.owner, getcharid(3)) >= 0) {
+			mes "队列已满，或你已有一首候播。";
+			close;
+		}
+		if (.now == .@n || inarray(.queue, .@n) >= 0) {
+			mes "这首已在播放或候播，请换一首吧。";
+			close;
+		}
+		if (.now) {
+			.queue[.@size] = .@n;
+			.owner[.@size] = getcharid(3);
+			.queued_at[.@size] = .@time;	// 同账号有 300 秒冷却，同号重新入队也能区分。
+			mes "第 " + .@n + " 号排在候播第 " + (.@size + 1) + " 位。";
+		} else {
+			// 场次取系统毫秒，不因墙钟回拨而复用旧收听登记。
+			.session = gettimetick(0) + 1;
+			.now = .@n;
+			initnpctimer;
+			mes "第 " + .@n + " 号已排在本轮第一首。";
+		}
+		#cz_bgm_after = .@time + 300;
+		@cz_bgm_radio = .session;
+		callsub L_Play, .now;
+		close;
+	case 4:
+		goto L_Restore;
+	}
+	end;
+
+L_Favorites:
+	// 两个收藏入口共用；每次重建有效行，确认时只试听展示过的曲号。
+	.@size = getarraysize(cz_bgm_fav);
+	if (.@size > 10) {
+		mes "收藏数量异常，未切换曲目。";
 		close;
 	}
-	mes "[吟游诗人]";
-	mes "想换回原来的音乐，换个地图再回来就行。";
+	.@menu$ = "";
+	.@rows = 0;
+	for (.@i = 0; .@i < .@size; .@i++) {
+		.@fav = cz_bgm_fav[.@i];
+		if (.@fav < 1 || .@fav > 150 || inarray(cz_bgm_fav, .@fav) != .@i) continue;
+		.@slot[.@rows] = .@i;
+		.@shown[.@rows] = .@fav;
+		.@menu$ += "第 " + .@fav + " 号:";
+		.@rows++;
+	}
+	if (!.@rows) {
+		mes "还没有可试听的收藏。先试听一首，再选加入收藏吧。";
+		close;
+	}
+	.@pick = select(.@menu$ + "取消并退出") - 1;
+	if (.@pick < 0 || .@pick >= .@rows) close;
+	if (getarraysize(cz_bgm_fav) != .@size || cz_bgm_fav[.@slot[.@pick]] != .@shown[.@pick]) {
+		mes "收藏已变，请重新选择。";
+		close;
+	}
+	.@n = .@shown[.@pick];
+	goto L_Preview;
+
+L_Stale:
+	mes "场次或曲目已变，原选择已过期。请重新查看主城队列。";
 	close;
+
+L_Restore:
+	mes callsub(S_RadioOff);
+	close;
+
+S_RadioOff:
+	@cz_bgm_radio = 0;
+	if (strcharinfo(3) != "prontera")
+		return "已退出本轮收听，不在普隆德拉，未更改地图音乐。";
+	playBGM "08";
+	return "已退出本轮收听，已请求恢复普隆德拉主题曲（08）。";
 
 L_Play:
 	.@f$ = (getarg(0) < 10 ? "0" : "") + getarg(0);
-	if (getarg(1)) {
-		playBGMall .@f$, "prontera";
-		mapannounce "prontera", strcharinfo(0) + " 给大家点了一首第 " + getarg(0) + " 号曲子～", bc_map, "0x99CCFF";
-	} else {
-		playBGM .@f$;
-	}
-	mes "[吟游诗人]";
-	mes "第 " + getarg(0) + " 号曲子，请欣赏～";
+	playBGM .@f$;
 	return;
+
+OnInit:
+	bindatcmd "czradio", strnpcinfo(3) + "::OnRadio", 0, 100;
+	bindatcmd "czradiooff", strnpcinfo(3) + "::OnRadioOff", 0, 100;
+	end;
+
+// 排队的事件只保留标签，不带即时命令前缀；不能补查或延迟退出。
+OnRadio:
+	if (charat(.@atcmd_command$, 0) != "@") end;
+	if (.@atcmd_numparameters) {
+		dispbottom "只查本人，请直接输入 @czradio。";
+		end;
+	}
+	if (.now) {
+		dispbottom "[主城电台] 当前第 " + .now + " 号，还剩 " + max(0, 180 - getnpctimer(0) / 1000) + " 秒。";
+		.@size = min(5, getarraysize(.queue));
+		for (.@i = 0; .@i < .@size; .@i++) {
+			.@order$ += (.@i ? "、" : "") + .queue[.@i] + " 号";
+			if (.owner[.@i] == getcharid(3)) {
+				.@order$ += "（本账号）";
+				.@mine$ = "第 " + (.@i + 1) + " 位，" + .queue[.@i] + " 号";
+			}
+		}
+	} else {
+		dispbottom "[主城电台] 当前未播。可到普隆德拉 168,189 免费点歌。";
+	}
+	dispbottom "候播顺序：" + (.@order$ == "" ? "无" : .@order$) + "。";
+	.@joined = .now && .session > 0 && @cz_bgm_radio == .session;
+	dispbottom "本人本轮收听：" + (.@joined ? "已登记" : "未登记") + "；仅在普隆德拉跟播，播放以客户端为准。";
+	.@wait = max(0, #cz_bgm_after - gettimetick(2));
+	dispbottom "本账号候播：" + (.@mine$ == "" ? "无" : .@mine$) + "；点歌冷却：" + .@wait + " 秒。退出收听用 @czradiooff。";
+	end;
+
+OnRadioOff:
+	if (charat(.@atcmd_command$, 0) != "@") end;
+	if (.@atcmd_numparameters) {
+		dispbottom "只能本人退出，请直接输入 @czradiooff。";
+		end;
+	}
+	dispbottom callsub(S_RadioOff);
+	end;
+
+OnTimer180000:
+	stopnpctimer;
+	.turn++;	// 同一轮内再次播到相同曲号，也不能沿用旧页。
+	.now = .queue[0];
+	if (.now) {
+		deletearray .queue[0], 1;
+		deletearray .owner[0], 1;
+		deletearray .queued_at[0], 1;
+		initnpctimer;
+	}
+	// 仅本轮主动收听且仍在普隆德拉的玩家；不打断其他 NPC 对话。
+	addrid(5, 1, "prontera");
+	if (.session <= 0 || @cz_bgm_radio != .session)
+		end;
+	if (.now) {
+		callsub L_Play, .now;
+	} else {
+		@cz_bgm_radio = 0;
+		playBGM "08";
+	}
+	end;
 }

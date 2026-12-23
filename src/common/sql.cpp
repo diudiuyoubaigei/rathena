@@ -4,6 +4,7 @@
 #include "sql.hpp"
 
 #include <cstdlib>// strtoul
+#include <errmsg.h>
 
 #include "cbasetypes.hpp"
 #include "cli.hpp"
@@ -32,6 +33,14 @@ struct Sql
 	MYSQL_ROW row;
 	unsigned long* lengths;
 	int32 keepalive;
+	bool pinned;
+	bool failed;
+	bool poisoned;
+	bool disconnected;
+	bool closing;
+	size_t statements;
+	unsigned long connection_id;
+	char encoding[64];
 };
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -46,13 +55,14 @@ Sql* Sql_Malloc(void)
 	Sql* self;
 
 	CREATE(self, Sql, 1);
-	mysql_init(&self->handle);
+	if( mysql_init(&self->handle) == nullptr ){
+		aFree(self);
+		return nullptr;
+	}
 	StringBuf_Init(&self->buf);
 	self->lengths = nullptr;
 	self->result = nullptr;
 	self->keepalive = INVALID_TIMER;
-	my_bool reconnect = 1;
-	mysql_options(&self->handle, MYSQL_OPT_RECONNECT, &reconnect);
 	return self;
 }
 
@@ -63,7 +73,113 @@ Sql* Sql_Malloc(void)
  * @return last error number
  */
 uint32 Sql_GetError( Sql* self ){
-	return mysql_errno( &self->handle );
+	return self ? mysql_errno( &self->handle ) : 0;
+}
+
+// A poisoned handle is terminal. Only a known disconnect may be recovered, and
+// never by replaying a command or reconnecting underneath an active statement.
+static bool Sql_P_SameConnection(Sql* self)
+{
+	if( !self || self->poisoned || self->disconnected || !self->connection_id )
+		return false;
+	if( mysql_thread_id(&self->handle) != self->connection_id ){
+		self->poisoned = true;
+		ShowSQL("DB connection changed unexpectedly; handle disabled.\n");
+		return false;
+	}
+	return true;
+}
+
+static int32 Sql_P_Error(Sql* self, uint32 code)
+{
+	if( self->pinned )
+		self->failed = true;
+	if( code == CR_SERVER_GONE_ERROR || code == CR_SERVER_LOST || code == CR_SERVER_LOST_EXTENDED )
+		self->disconnected = true;
+	else if( code == CR_COMMANDS_OUT_OF_SYNC || code == CR_MALFORMED_PACKET )
+		self->poisoned = true;
+	else
+		Sql_P_SameConnection(self);
+	// The server's error text can contain SQL, identifiers and bound values.
+	ShowSQL("DB operation failed (error %u).\n", code);
+	ra_mysql_error_handler(code);
+	return SQL_ERROR;
+}
+
+static bool Sql_P_SetReconnect(Sql* self, my_bool reconnect)
+{
+	if( mysql_options(&self->handle, MYSQL_OPT_RECONNECT, &reconnect) ){
+		self->poisoned = true;
+		ShowSQL("Cannot control DB reconnect; handle disabled.\n");
+		return false;
+	}
+	return true;
+}
+
+static bool Sql_P_SaveEncoding(Sql* self)
+{
+	const char* encoding = mysql_character_set_name(&self->handle);
+	if( !encoding || !*encoding || strlen(encoding) >= sizeof(self->encoding) ){
+		self->poisoned = true;
+		return false;
+	}
+	safestrncpy(self->encoding, encoding, sizeof(self->encoding));
+	return true;
+}
+
+// Do not expose the new session until the client (including escaping) and the
+// server agree on the original character set and the server enforces strict SQL.
+static bool Sql_P_VerifySession(Sql* self, unsigned long id)
+{
+	MYSQL* handle = &self->handle;
+	if( !id || id == self->connection_id || !*self->encoding ||
+		mysql_set_character_set(handle, self->encoding) || mysql_thread_id(handle) != id ||
+		!mysql_character_set_name(handle) || strcmpi(mysql_character_set_name(handle), self->encoding) != 0 )
+		return false;
+
+	if( mysql_query(handle, "SELECT @@character_set_client,@@character_set_connection,@@character_set_results,"
+		"(FIND_IN_SET('STRICT_TRANS_TABLES',@@SESSION.sql_mode) OR FIND_IN_SET('STRICT_ALL_TABLES',@@SESSION.sql_mode))") )
+		return false;
+	MYSQL_RES* result = mysql_store_result(handle);
+	if( !result )
+		return false;
+	MYSQL_ROW row = mysql_fetch_row(result);
+	const bool valid = mysql_num_fields(result) == 4 && mysql_num_rows(result) == 1 && row &&
+		row[0] && row[1] && row[2] && row[3] && strcmpi(row[0], self->encoding) == 0 &&
+		strcmpi(row[1], self->encoding) == 0 && strcmpi(row[2], self->encoding) == 0 && strcmp(row[3], "1") == 0;
+	mysql_free_result(result);
+	return valid && mysql_thread_id(handle) == id;
+}
+
+static bool Sql_P_Ready(Sql* self)
+{
+	if( !self || self->poisoned || self->failed || !self->connection_id )
+		return false;
+	if( !self->disconnected )
+		return Sql_P_SameConnection(self);
+	if( self->pinned || self->statements != 0 )
+		return false;
+
+	Sql_FreeResult(self);
+	if( !Sql_P_SetReconnect(self, 1) )
+		return false;
+	const int32 status = mysql_ping(&self->handle);
+	const uint32 code = mysql_errno(&self->handle);
+	if( !Sql_P_SetReconnect(self, 0) )
+		return false;
+	if( status ){
+		Sql_P_Error(self, code);
+		return false;
+	}
+	const unsigned long id = mysql_thread_id(&self->handle);
+	if( !Sql_P_VerifySession(self, id) ){
+		self->poisoned = true;
+		ShowSQL("Cannot verify replacement DB session; handle disabled.\n");
+		return false;
+	}
+	self->connection_id = id;
+	self->disconnected = false;
+	return true;
 }
 
 static int32 Sql_P_Keepalive(Sql* self);
@@ -80,7 +196,7 @@ static int32 Sql_P_Keepalive(Sql* self);
  */
 int32 Sql_Connect(Sql* self, const char* user, const char* passwd, const char* host, uint16 port, const char* db)
 {
-	if( self == nullptr )
+	if( !self || self->poisoned || self->connection_id || !Sql_P_SetReconnect(self, 0) )
 		return SQL_ERROR;
 
 	StringBuf_Clear(&self->buf);
@@ -95,9 +211,13 @@ int32 Sql_Connect(Sql* self, const char* user, const char* passwd, const char* h
 
 	if( !mysql_real_connect(&self->handle, host, user, passwd, db, (uint32)port, nullptr/*unix_socket*/, 0/*clientflag*/) )
 	{
-		ShowSQL("%s\n", mysql_error(&self->handle));
+		ShowSQL("DB connection failed (error %u).\n", mysql_errno(&self->handle));
 		return SQL_ERROR;
 	}
+
+	self->connection_id = mysql_thread_id(&self->handle);
+	if( !self->connection_id || !Sql_P_SetReconnect(self, 0) || !Sql_P_SaveEncoding(self) )
+		return SQL_ERROR;
 
 	self->keepalive = Sql_P_Keepalive(self);
 	if( self->keepalive == INVALID_TIMER )
@@ -166,9 +286,14 @@ int32 Sql_GetColumnNames(Sql* self, const char* table, char* out_buf, size_t buf
 /// Changes the encoding of the connection.
 int32 Sql_SetEncoding(Sql* self, const char* encoding)
 {
-	if( self && Sql_Query(self, "SET NAMES %s", encoding) == 0 )
-		return SQL_SUCCESS;
-	return SQL_ERROR;
+	if( !encoding || !*encoding || !Sql_P_Ready(self) || self->pinned )
+		return SQL_ERROR;
+	Sql_FreeResult(self);
+	if( mysql_set_character_set(&self->handle, encoding) ){
+		self->poisoned = true;
+		return Sql_P_Error(self, mysql_errno(&self->handle));
+	}
+	return Sql_P_SameConnection(self) && Sql_P_SaveEncoding(self) ? SQL_SUCCESS : SQL_ERROR;
 }
 
 
@@ -176,9 +301,15 @@ int32 Sql_SetEncoding(Sql* self, const char* encoding)
 /// Pings the connection.
 int32 Sql_Ping(Sql* self)
 {
-	if( self && mysql_ping(&self->handle) == 0 )
-		return SQL_SUCCESS;
-	return SQL_ERROR;
+	if( !self || self->pinned || self->poisoned )
+		return SQL_ERROR;
+	if( self->disconnected )
+		return Sql_P_Ready(self) ? SQL_SUCCESS : SQL_ERROR;
+	if( !Sql_P_SameConnection(self) )
+		return SQL_ERROR;
+	if( mysql_ping(&self->handle) )
+		return Sql_P_Error(self, mysql_errno(&self->handle));
+	return Sql_P_SameConnection(self) ? SQL_SUCCESS : SQL_ERROR;
 }
 
 
@@ -188,6 +319,8 @@ int32 Sql_Ping(Sql* self)
 /// @private
 static TIMER_FUNC(Sql_P_KeepaliveTimer){
 	Sql* self = (Sql*)data;
+	if( self->poisoned || self->pinned )
+		return 0;
 	ShowInfo("Pinging SQL server to keep connection alive...\n");
 	Sql_Ping(self);
 	return 0;
@@ -257,29 +390,29 @@ int32 Sql_Query(Sql* self, const char* query, ...)
 
 
 
+/// Both query paths use the same connection and error checks.
+static int32 Sql_P_Query(Sql* self, const char* query, unsigned long length)
+{
+	if( mysql_real_query(&self->handle, query, length) )
+		return Sql_P_Error(self, mysql_errno(&self->handle));
+	if( !Sql_P_SameConnection(self) )
+		return SQL_ERROR;
+	self->result = mysql_store_result(&self->handle);
+	if( mysql_errno(&self->handle) || (!self->result && mysql_field_count(&self->handle)) )
+		return Sql_P_Error(self, mysql_errno(&self->handle));
+	return Sql_P_SameConnection(self) ? SQL_SUCCESS : SQL_ERROR;
+}
+
 /// Executes a query.
 int32 Sql_QueryV(Sql* self, const char* query, va_list args)
 {
-	if( self == nullptr )
+	if( !query || !Sql_P_Ready(self) )
 		return SQL_ERROR;
 
 	Sql_FreeResult(self);
 	StringBuf_Clear(&self->buf);
 	StringBuf_Vprintf(&self->buf, query, args);
-	if( mysql_real_query(&self->handle, StringBuf_Value(&self->buf), (unsigned long)StringBuf_Length(&self->buf)) )
-	{
-		ShowSQL("DB error - %s\n", mysql_error(&self->handle));
-		ra_mysql_error_handler(mysql_errno(&self->handle));
-		return SQL_ERROR;
-	}
-	self->result = mysql_store_result(&self->handle);
-	if( mysql_errno(&self->handle) != 0 )
-	{
-		ShowSQL("DB error - %s\n", mysql_error(&self->handle));
-		ra_mysql_error_handler(mysql_errno(&self->handle));
-		return SQL_ERROR;
-	}
-	return SQL_SUCCESS;
+	return Sql_P_Query(self, StringBuf_Value(&self->buf), (unsigned long)StringBuf_Length(&self->buf));
 }
 
 
@@ -287,34 +420,61 @@ int32 Sql_QueryV(Sql* self, const char* query, va_list args)
 /// Executes a query.
 int32 Sql_QueryStr(Sql* self, const char* query)
 {
-	if( self == nullptr )
+	if( !query || !Sql_P_Ready(self) )
 		return SQL_ERROR;
 
 	Sql_FreeResult(self);
 	StringBuf_Clear(&self->buf);
 	StringBuf_AppendStr(&self->buf, query);
-	if( mysql_real_query(&self->handle, StringBuf_Value(&self->buf), (unsigned long)StringBuf_Length(&self->buf)) )
-	{
-		ShowSQL("DB error - %s\n", mysql_error(&self->handle));
-		ra_mysql_error_handler(mysql_errno(&self->handle));
-		return SQL_ERROR;
-	}
-	self->result = mysql_store_result(&self->handle);
-	if( mysql_errno(&self->handle) != 0 )
-	{
-		ShowSQL("DB error - %s\n", mysql_error(&self->handle));
-		ra_mysql_error_handler(mysql_errno(&self->handle));
-		return SQL_ERROR;
-	}
-	return SQL_SUCCESS;
+	return Sql_P_Query(self, StringBuf_Value(&self->buf), (unsigned long)StringBuf_Length(&self->buf));
 }
 
 
 
+bool Sql_BeginPinned(Sql* self)
+{
+	if( !self || self->pinned || !Sql_P_Ready(self) )
+		return false;
+	self->pinned = true;
+	if( Sql_QueryStr(self, "START TRANSACTION") == SQL_SUCCESS )
+		return true;
+	Sql_EndPinned(self, false);
+	return false;
+}
+
+bool Sql_EndPinned(Sql* self, bool commit)
+{
+	if( !self || !self->pinned )
+		return false;
+
+	Sql_FreeResult(self);
+	bool ok = false;
+	if( commit && !self->failed && Sql_P_SameConnection(self) ){
+		if( mysql_commit(&self->handle) )
+			Sql_P_Error(self, mysql_errno(&self->handle));
+		else
+			ok = Sql_P_SameConnection(self);
+	}
+	// Never issue cleanup on another session. A successful rollback cannot
+	// resolve a lost COMMIT reply; only a later receipt lookup can do that.
+	if( !ok && Sql_P_SameConnection(self) ){
+		if( mysql_rollback(&self->handle) ){
+			Sql_P_Error(self, mysql_errno(&self->handle));
+			if( !self->disconnected )
+				self->poisoned = true;
+		}else{
+			ok = Sql_P_SameConnection(self) && !commit;
+		}
+	}
+	self->pinned = false;
+	self->failed = false;
+	return ok;
+}
+
 /// Returns the number of the AUTO_INCREMENT column of the last INSERT/UPDATE query.
 uint64 Sql_LastInsertId(Sql* self)
 {
-	if( self )
+	if( Sql_P_SameConnection(self) && !self->failed )
 		return (uint64)mysql_insert_id(&self->handle);
 	else
 		return 0;
@@ -325,7 +485,7 @@ uint64 Sql_LastInsertId(Sql* self)
 /// Returns the number of columns in each row of the result.
 uint32 Sql_NumColumns(Sql* self)
 {
-	if( self && self->result )
+	if( Sql_P_SameConnection(self) && !self->failed && self->result )
 		return (uint32)mysql_num_fields(self->result);
 	return 0;
 }
@@ -335,7 +495,7 @@ uint32 Sql_NumColumns(Sql* self)
 /// Returns the number of rows in the result.
 uint64 Sql_NumRows(Sql* self)
 {
-	if( self && self->result )
+	if( Sql_P_SameConnection(self) && !self->failed && self->result )
 		return (uint64)mysql_num_rows(self->result);
 	return 0;
 }
@@ -345,7 +505,7 @@ uint64 Sql_NumRows(Sql* self)
 /// Returns the number of rows affected by the last query
 uint64 Sql_NumRowsAffected(Sql* self)
 {
-	if( self )
+	if( Sql_P_SameConnection(self) && !self->failed )
 		return (uint64)mysql_affected_rows(&self->handle);
 	return 0;
 }
@@ -355,17 +515,18 @@ uint64 Sql_NumRowsAffected(Sql* self)
 /// Fetches the next row.
 int32 Sql_NextRow(Sql* self)
 {
-	if( self && self->result )
+	if( Sql_P_SameConnection(self) && !self->failed && self->result )
 	{
 		self->row = mysql_fetch_row(self->result);
 		if( self->row )
 		{
 			self->lengths = mysql_fetch_lengths(self->result);
-			return SQL_SUCCESS;
+			return self->lengths ? SQL_SUCCESS : Sql_P_Error(self, mysql_errno(&self->handle));
 		}
 		self->lengths = nullptr;
 		if( mysql_errno(&self->handle) == 0 )
 			return SQL_NO_DATA;
+		return Sql_P_Error(self, mysql_errno(&self->handle));
 	}
 	return SQL_ERROR;
 }
@@ -375,7 +536,7 @@ int32 Sql_NextRow(Sql* self)
 /// Gets the data of a column.
 int32 Sql_GetData(Sql* self, size_t col, char** out_buf, size_t* out_len)
 {
-	if( self && self->row )
+	if( Sql_P_SameConnection(self) && !self->failed && self->row && self->lengths )
 	{
 		if( col < Sql_NumColumns(self) )
 		{
@@ -414,15 +575,22 @@ void Sql_Close(Sql* self) {
 }
 
 
-/// Shows debug information (last query).
+/// Keep source locations useful without disclosing private build paths.
+static const char* Sql_P_SourceFile(const char* file)
+{
+	if( !file )
+		return "?";
+	const char* slash = strrchr(file, '/');
+	if( slash )
+		file = slash + 1;
+	slash = strrchr(file, '\\');
+	return slash ? slash + 1 : file;
+}
+
+/// Only report the call site, never the SQL buffer or the server's error text.
 void Sql_ShowDebug_(Sql* self, const char* debug_file, const unsigned long debug_line)
 {
-	if( self == nullptr )
-		ShowDebug("at %s:%lu - self is nullptr\n", debug_file, debug_line);
-	else if( StringBuf_Length(&self->buf) > 0 )
-		ShowDebug("at %s:%lu - %s\n", debug_file, debug_line, StringBuf_Value(&self->buf));
-	else
-		ShowDebug("at %s:%lu\n", debug_file, debug_line);
+	ShowDebug("SQL at %s:%lu (error %u)\n", Sql_P_SourceFile(debug_file), debug_line, Sql_GetError(self));
 }
 
 
@@ -433,8 +601,16 @@ void Sql_Free(Sql* self)
 	if( self )
 	{
 		Sql_FreeResult(self);
+		if( self->keepalive != INVALID_TIMER ){
+			delete_timer(self->keepalive, Sql_P_KeepaliveTimer);
+			self->keepalive = INVALID_TIMER;
+		}
+		// Keep the owner alive just long enough for outstanding statements to close.
+		if( self->statements ){
+			self->closing = self->poisoned = true;
+			return;
+		}
 		self->buf.~StringBuf();
-		if( self->keepalive != INVALID_TIMER ) delete_timer(self->keepalive, Sql_P_KeepaliveTimer);
 		Sql_Close(self);
 		aFree(self);
 	}
@@ -460,7 +636,7 @@ static enum enum_field_types Sql_P_SizeToMysqlIntType(int32 sz)
 	case 4: return MYSQL_TYPE_LONG;
 	case 8: return MYSQL_TYPE_LONGLONG;
 	default:
-		ShowDebug("SizeToMysqlIntType: unsupported size (%d)\n", sz);
+		ShowDebug("SizeToMysqlIntType: unsupported size\n");
 		return MYSQL_TYPE_NULL;
 	}
 }
@@ -548,7 +724,7 @@ static int32 Sql_P_BindSqlDataType(MYSQL_BIND* bind, enum SqlDataType buffer_typ
 		bind->buffer_type = MYSQL_TYPE_BLOB;
 		break;
 	default:
-		ShowDebug("Sql_P_BindSqlDataType: unsupported buffer type (%d)\n", buffer_type);
+		ShowDebug("Sql_P_BindSqlDataType: unsupported buffer type\n");
 		return SQL_ERROR;
 	}
 	bind->buffer = buffer;
@@ -560,85 +736,29 @@ static int32 Sql_P_BindSqlDataType(MYSQL_BIND* bind, enum SqlDataType buffer_typ
 
 
 
-/// Prints debug information about a field (type and length).
-///
-/// @private
-static void Sql_P_ShowDebugMysqlFieldInfo(const char* prefix, enum enum_field_types type, int32 is_unsigned, unsigned long length, const char* length_postfix)
-{
-	const char* sign = (is_unsigned ? "UNSIGNED " : "");
-	const char* type_string;
-	switch( type )
-	{
-	default:
-		ShowDebug("%stype=%s%u, length=%lu\n", prefix, sign, type, length);
-		return;
-#define SHOW_DEBUG_OF(x) case x: type_string = #x; break
-	SHOW_DEBUG_OF(MYSQL_TYPE_TINY);
-	SHOW_DEBUG_OF(MYSQL_TYPE_SHORT);
-	SHOW_DEBUG_OF(MYSQL_TYPE_LONG);
-	SHOW_DEBUG_OF(MYSQL_TYPE_INT24);
-	SHOW_DEBUG_OF(MYSQL_TYPE_LONGLONG);
-	SHOW_DEBUG_OF(MYSQL_TYPE_DECIMAL);
-	SHOW_DEBUG_OF(MYSQL_TYPE_FLOAT);
-	SHOW_DEBUG_OF(MYSQL_TYPE_DOUBLE);
-	SHOW_DEBUG_OF(MYSQL_TYPE_TIMESTAMP);
-	SHOW_DEBUG_OF(MYSQL_TYPE_DATE);
-	SHOW_DEBUG_OF(MYSQL_TYPE_TIME);
-	SHOW_DEBUG_OF(MYSQL_TYPE_DATETIME);
-	SHOW_DEBUG_OF(MYSQL_TYPE_YEAR);
-	SHOW_DEBUG_OF(MYSQL_TYPE_STRING);
-	SHOW_DEBUG_OF(MYSQL_TYPE_VAR_STRING);
-	SHOW_DEBUG_OF(MYSQL_TYPE_BLOB);
-	SHOW_DEBUG_OF(MYSQL_TYPE_SET);
-	SHOW_DEBUG_OF(MYSQL_TYPE_ENUM);
-	SHOW_DEBUG_OF(MYSQL_TYPE_NULL);
-#undef SHOW_DEBUG_TYPE_OF
-	}
-	ShowDebug("%stype=%s%s, length=%lu%s\n", prefix, sign, type_string, length, length_postfix);
-}
-
-
-
-/// Reports debug information about a truncated column.
-///
-/// @private
-void SqlStmt::ShowDebugTruncatedColumn( size_t i ){
-	MYSQL_RES* meta;
-	MYSQL_FIELD* field;
-	MYSQL_BIND* column;
-
-	meta = mysql_stmt_result_metadata(this->stmt);
-	field = mysql_fetch_field_direct(meta, (uint32)i);
-	ShowSQL("DB error - data of field '%s' was truncated.\n", field->name);
-	ShowDebug("column - %lu\n", (unsigned long)i);
-	Sql_P_ShowDebugMysqlFieldInfo("data   - ", field->type, field->flags&UNSIGNED_FLAG, this->column_lengths[i].length, "");
-	column = &this->columns[i];
-	if( column->buffer_type == MYSQL_TYPE_STRING )
-		Sql_P_ShowDebugMysqlFieldInfo("buffer - ", column->buffer_type, column->is_unsigned, column->buffer_length, "+1(nul-terminator)");
-	else
-		Sql_P_ShowDebugMysqlFieldInfo("buffer - ", column->buffer_type, column->is_unsigned, column->buffer_length, "");
-	mysql_free_result(meta);
-}
-
-
-
 /// Allocates and initializes a new SqlStmt handle.
-SqlStmt::SqlStmt( Sql& sql ){
-	this->stmt = mysql_stmt_init( &sql.handle );
-
-	if( this->stmt == nullptr ){
-		ShowSQL( "DB error - %s\n", mysql_error( &sql.handle ) );
-		throw std::runtime_error( "Out of memory" );
+SqlStmt::SqlStmt( Sql& sql ) : owner(&sql), connection_id(0), stmt(nullptr),
+	params(nullptr), columns(nullptr), column_lengths(nullptr), max_params(0), max_columns(0),
+	bind_params(false), bind_columns(false), prepared(false), executed(false){
+	if( !Sql_P_Ready(this->owner) )
+		return;
+	this->stmt = mysql_stmt_init(&sql.handle);
+	if( !this->stmt ){
+		Sql_P_Error(this->owner, mysql_errno(&sql.handle));
+		return;
 	}
+	++sql.statements;
+	this->connection_id = sql.connection_id;
+	StringBuf_Init(&this->buf);
+}
 
-	StringBuf_Init( &this->buf );
-	this->params = nullptr;
-	this->columns = nullptr;
-	this->column_lengths = nullptr;
-	this->max_params = 0;
-	this->max_columns = 0;
-	this->bind_params = false;
-	this->bind_columns = false;
+bool SqlStmt::Valid(){
+	return this->stmt && Sql_P_SameConnection(this->owner) && !this->owner->failed &&
+		this->connection_id == this->owner->connection_id;
+}
+
+int32 SqlStmt::Error(){
+	return Sql_P_Error(this->owner, mysql_stmt_errno(this->stmt));
 }
 
 
@@ -659,54 +779,52 @@ int32 SqlStmt::Prepare(const char* query, ...){
 
 /// Prepares the statement.
 int32 SqlStmt::PrepareV(const char* query, va_list args){
-	this->FreeResult();
+	if( !query || !this->Valid() )
+		return SQL_ERROR;
 	StringBuf_Clear( &this->buf );
 	StringBuf_Vprintf( &this->buf, query, args );
-
-	if( mysql_stmt_prepare( this->stmt, StringBuf_Value( &this->buf ), (unsigned long)StringBuf_Length( &this->buf ) ) ){
-		ShowSQL( "DB error - %s\n", mysql_stmt_error( this->stmt ) );
-		ra_mysql_error_handler( mysql_stmt_errno( this->stmt ) );
-		return SQL_ERROR;
-	}
-
-	this->bind_params = false;
-
-	return SQL_SUCCESS;
+	return this->PrepareBuffer();
 }
 
 
 
 /// Prepares the statement.
 int32 SqlStmt::PrepareStr(const char* query){
-	this->FreeResult();
+	if( !query || !this->Valid() )
+		return SQL_ERROR;
 	StringBuf_Clear( &this->buf );
 	StringBuf_AppendStr( &this->buf, query );
+	return this->PrepareBuffer();
+}
 
-	if( mysql_stmt_prepare( this->stmt, StringBuf_Value( &this->buf ), (unsigned long)StringBuf_Length( &this->buf ) ) ){
-		ShowSQL( "DB error - %s\n", mysql_stmt_error( this->stmt ) );
-		ra_mysql_error_handler( mysql_stmt_errno( this->stmt ) );
-		return SQL_ERROR;
-	}
-
+int32 SqlStmt::PrepareBuffer(){
+	this->FreeResult();
+	this->prepared = false;
 	this->bind_params = false;
-
-	return SQL_SUCCESS;
+	if( !this->Valid() )
+		return SQL_ERROR;
+	if( mysql_stmt_prepare( this->stmt, StringBuf_Value( &this->buf ), (unsigned long)StringBuf_Length( &this->buf ) ) )
+		return this->Error();
+	this->prepared = this->Valid();
+	return this->prepared ? SQL_SUCCESS : SQL_ERROR;
 }
 
 
 
 /// Returns the number of parameters in the prepared statement.
 size_t SqlStmt::NumParams(){
-	return (size_t)mysql_stmt_param_count( this->stmt );
+	return this->Valid() && this->prepared ? (size_t)mysql_stmt_param_count( this->stmt ) : 0;
 }
 
 
 
 /// Binds a parameter to a buffer.
 int32 SqlStmt::BindParam(size_t idx, enum SqlDataType buffer_type, void* buffer, size_t buffer_len){
-	if( !this->bind_params ){
+	if( !this->Valid() || !this->prepared )
+		return SQL_ERROR;
+	const size_t count = this->NumParams();
+	if( !this->bind_params && count ){
 		// initialize the bindings
-		size_t count = this->NumParams();
 
 		if( this->max_params < count ){
 			this->max_params = count;
@@ -722,7 +840,7 @@ int32 SqlStmt::BindParam(size_t idx, enum SqlDataType buffer_type, void* buffer,
 		this->bind_params = true;
 	}
 
-	if( idx < this->max_params ){
+	if( idx < count ){
 		return Sql_P_BindSqlDataType( this->params + idx, buffer_type, buffer, buffer_len, nullptr, nullptr );
 	}else{
 		// TODO: for real...? Check this! [Lemongrass]
@@ -734,59 +852,57 @@ int32 SqlStmt::BindParam(size_t idx, enum SqlDataType buffer_type, void* buffer,
 
 /// Executes the prepared statement.
 int32 SqlStmt::Execute(){
+	if( !this->Valid() || !this->prepared )
+		return SQL_ERROR;
 	this->FreeResult();
-
+	if( !this->Valid() )
+		return SQL_ERROR;
 	if( ( this->bind_params && mysql_stmt_bind_param( this->stmt, this->params ) ) ||
 		mysql_stmt_execute( this->stmt ) )
-	{
-		ShowSQL("DB error - %s\n", mysql_stmt_error(this->stmt));
-		ra_mysql_error_handler(mysql_stmt_errno(this->stmt));
+		return this->Error();
+	if( !this->Valid() )
 		return SQL_ERROR;
-	}
-
-	this->bind_columns = false;
 
 	// store all the data
-	if( mysql_stmt_store_result( this->stmt ) ){
-		ShowSQL( "DB error - %s\n", mysql_stmt_error( this->stmt ) );
-		ra_mysql_error_handler( mysql_stmt_errno( this->stmt ) );
-		return SQL_ERROR;
-	}
-
-	return SQL_SUCCESS;
+	if( mysql_stmt_store_result( this->stmt ) )
+		return this->Error();
+	this->executed = this->Valid();
+	return this->executed ? SQL_SUCCESS : SQL_ERROR;
 }
 
 
 
 /// Returns the number of the AUTO_INCREMENT column of the last INSERT/UPDATE statement.
 uint64 SqlStmt::LastInsertId(){
-	return (uint64)mysql_stmt_insert_id( this->stmt );
+	return this->Valid() && this->executed ? (uint64)mysql_stmt_insert_id( this->stmt ) : 0;
 }
 
 
 
 /// Returns the number of columns in each row of the result.
 size_t SqlStmt::NumColumns(){
-	return (size_t)mysql_stmt_field_count( this->stmt );
+	return this->Valid() && this->prepared ? (size_t)mysql_stmt_field_count( this->stmt ) : 0;
 }
 
 
 
 /// Binds the result of a column to a buffer.
 int32 SqlStmt::BindColumn(size_t idx, enum SqlDataType buffer_type, void* buffer, size_t buffer_len, uint32* out_length, int8* out_is_null){
+	if( !this->Valid() || !this->executed )
+		return SQL_ERROR;
 	if( buffer_type == SQLDT_STRING || buffer_type == SQLDT_ENUM )
 	{
 		if( buffer_len < 1 )
 		{
-			ShowDebug("SqlStmt::BindColumn: buffer_len(%" PRIuPTR ") is too small, no room for the nul-terminator\n", buffer_len);
+			ShowDebug("SqlStmt::BindColumn: no room for the nul-terminator\n");
 			return SQL_ERROR;
 		}
 		--buffer_len;// nul-terminator
 	}
 
-	if( !this->bind_columns ){
+	const size_t cols = this->NumColumns();
+	if( !this->bind_columns && cols ){
 		// initialize the bindings
-		size_t cols = this->NumColumns();
 
 		if( this->max_columns < cols ){
 			this->max_columns = cols;
@@ -803,7 +919,7 @@ int32 SqlStmt::BindColumn(size_t idx, enum SqlDataType buffer_type, void* buffer
 		this->bind_columns = true;
 	}
 
-	if( idx < this->max_columns ){
+	if( idx < cols ){
 		this->column_lengths[idx].out_length = out_length;
 		return Sql_P_BindSqlDataType( this->columns + idx, buffer_type, buffer, buffer_len, &this->column_lengths[idx].length, out_is_null );
 	}else{
@@ -816,61 +932,30 @@ int32 SqlStmt::BindColumn(size_t idx, enum SqlDataType buffer_type, void* buffer
 
 /// Returns the number of rows in the result.
 uint64 SqlStmt::NumRows(){
-	return (uint64)mysql_stmt_num_rows( this->stmt );
+	return this->Valid() && this->executed ? (uint64)mysql_stmt_num_rows( this->stmt ) : 0;
 }
 
 
 
 /// Fetches the next row.
 int32 SqlStmt::NextRow(){
-	int32 err;
-
-	// bind columns
-	if( this->bind_columns && mysql_stmt_bind_result(this->stmt, this->columns) ){
-		err = 1;// error binding columns
-	}else{
-		// fetch row
-		err = mysql_stmt_fetch( this->stmt );
-	}
-
-	// check for errors
+	if( !this->Valid() || !this->executed || !this->bind_columns )
+		return SQL_ERROR;
+	if( mysql_stmt_bind_result(this->stmt, this->columns) )
+		return this->Error();
+	const int32 err = mysql_stmt_fetch( this->stmt );
+	if( !this->Valid() )
+		return SQL_ERROR;
 	if( err == MYSQL_NO_DATA )
 		return SQL_NO_DATA;
 #if defined(MYSQL_DATA_TRUNCATED)
-	// MySQL 5.0/5.1 defines and returns MYSQL_DATA_TRUNCATED [FlavioJS]
-	if( err == MYSQL_DATA_TRUNCATED )
-	{
-		my_bool truncated;
-
-		if( !this->bind_columns ){
-			ShowSQL("DB error - data truncated (unknown source, columns are not bound)\n");
-			return SQL_ERROR;
-		}
-
-		// find truncated column
-		size_t cols = this->NumColumns();
-
-		for( size_t i = 0; i < cols; ++i ){
-			MYSQL_BIND* column = &this->columns[i];
-			column->error = &truncated;
-			mysql_stmt_fetch_column( this->stmt, column, (uint32)i, 0 );
-			column->error = nullptr;
-			if( truncated )
-			{// report truncated column
-				this->ShowDebugTruncatedColumn( i );
-				return SQL_ERROR;
-			}
-		}
-		ShowSQL("DB error - data truncated (unknown source)\n");
-		return SQL_ERROR;
+	if( err == MYSQL_DATA_TRUNCATED ){
+		ShowSQL("DB error - result data truncated.\n");
+		return this->Error();
 	}
 #endif
 	if( err )
-	{
-		ShowSQL("DB error - %s\n", mysql_stmt_error(this->stmt));
-		ra_mysql_error_handler(mysql_stmt_errno(this->stmt));
-		return SQL_ERROR;
-	}
+		return this->Error();
 
 	// propagate column lengths and clear unused parts of string/enum/blob buffers
 	size_t cols = this->NumColumns();
@@ -885,8 +970,8 @@ int32 SqlStmt::NextRow(){
 		{// report truncated column
 			if( column->buffer_type == MYSQL_TYPE_STRING || column->buffer_type == MYSQL_TYPE_BLOB )
 			{// string/enum/blob column
-				this->ShowDebugTruncatedColumn( i );
-				return SQL_ERROR;
+				ShowSQL("DB error - result data truncated.\n");
+				return this->Error();
 			}
 			// FIXME numeric types and null [FlavioJS]
 		}
@@ -913,19 +998,23 @@ int32 SqlStmt::NextRow(){
 
 /// Frees the result of the statement execution.
 void SqlStmt::FreeResult(){
-	mysql_stmt_free_result( this->stmt );
+	if( !this->executed )
+		return;
+	this->executed = false;
+	this->bind_columns = false;
+	if( this->Valid() && mysql_stmt_free_result(this->stmt) ){
+		this->Error();
+		if( !this->owner->disconnected )
+			this->owner->poisoned = true;
+	}
 }
 
 
 
-/// Shows debug information (with statement).
+/// Shows the call site only. The statement buffer may contain private data.
 void SqlStmt::ShowDebug_(const char* debug_file, const unsigned long debug_line){
 #if !defined(SQL_REMOVE_SHOWDEBUG)
-	if( StringBuf_Length( &this->buf ) > 0 ){
-		ShowDebug("at %s:%lu - %s\n", debug_file, debug_line, StringBuf_Value(&this->buf));
-	}else{
-		ShowDebug("at %s:%lu\n", debug_file, debug_line);
-	}
+	ShowDebug("SQL statement at %s:%lu\n", Sql_P_SourceFile(debug_file), debug_line);
 #endif
 }
 
@@ -933,10 +1022,13 @@ void SqlStmt::ShowDebug_(const char* debug_file, const unsigned long debug_line)
 
 /// Frees a SqlStmt.
 SqlStmt::~SqlStmt(){
-	this->FreeResult();
 	if( this->stmt != nullptr ){
-		mysql_stmt_close( this->stmt );
+		// close also releases any result, including for a disconnected statement.
+		if( mysql_stmt_close(this->stmt) && Sql_P_SameConnection(this->owner) )
+			Sql_P_Error(this->owner, mysql_errno(&this->owner->handle));
 		this->stmt = nullptr;
+		if( --this->owner->statements == 0 && this->owner->closing )
+			Sql_Free(this->owner);
 	}
 
 	if( this->params != nullptr ){
@@ -964,7 +1056,7 @@ void ra_mysql_error_handler(uint32 ecode) {
 			if( mysql_reconnect_type == 1 ) {
 				static uint32 retry = 1;
 				if( ++retry > mysql_reconnect_count ) {
-					ShowFatalError("MySQL has been unreachable for too long, %d reconnects were attempted. Shutting Down\n", retry);
+					ShowFatalError("MySQL reconnect limit reached. Shutting down.\n");
 					exit(EXIT_FAILURE);
 				}
 			}
@@ -979,10 +1071,10 @@ void Sql_inter_server_read(const char* cfgName, bool first) {
 	fp = fopen(cfgName, "r");
 	if(fp == nullptr) {
 		if( first ) {
-			ShowFatalError("File not found: %s\n", cfgName);
+			ShowFatalError("Cannot open SQL configuration file.\n");
 			exit(EXIT_FAILURE);
 		} else
-			ShowError("File not found: %s\n", cfgName);
+			ShowError("Cannot open imported SQL configuration file.\n");
 		return;
 	}
 
@@ -998,7 +1090,7 @@ void Sql_inter_server_read(const char* cfgName, bool first) {
 				case 2:
 					break;
 				default:
-					ShowError("%s::mysql_reconnect_type is set to %d which is not valid, defaulting to 1...\n", cfgName, mysql_reconnect_type);
+					ShowError("Invalid SQL reconnect policy; using the default.\n");
 					mysql_reconnect_type = 1;
 					break;
 			}

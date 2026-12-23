@@ -19,11 +19,15 @@ void SkillDilectioHeal::castendNoDamageId(block_list* src, block_list* target, u
 			int32 heal_amount = skill_calc_heal(src, target, getSkillId(), skill_lv, 1);
 
 			clif_skill_nodamage(nullptr, *target, AL_HEAL, heal_amount);
-			status_heal(target, heal_amount, 0, 0);
+			status_skill_heal(map_id2bl(skill_area_temp[7]), target, heal_amount);
 		} else if (sd)
 			party_foreachsamemap(skill_area_sub, sd, skill_get_splash(getSkillId(), skill_lv), src, getSkillId(), skill_lv, tick, flag | BCT_PARTY | 3, skill_castend_nodamage_id);
 	} else {
 		clif_skill_nodamage(src, *target, getSkillId(), skill_lv); // Placed here to display animation on target only.
+		// Keep the original caster for credit only; the target remains the center and formula source.
+		const int32 previous = skill_area_temp[7];
+		skill_area_temp[7] = src->id;
 		skill_castend_nodamage_id(target, target, getSkillId(), skill_lv, tick, 1);
+		skill_area_temp[7] = previous;
 	}
 }

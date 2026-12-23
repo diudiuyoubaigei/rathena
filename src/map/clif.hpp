@@ -95,13 +95,18 @@ enum e_BANKING_DEPOSIT_ACK : uint8_t {
 	BDA_ERROR    = 0x1,
 	BDA_NO_MONEY = 0x2,
 	BDA_OVERFLOW = 0x3,
+	BDA_PENDING = 0xff, // internal only, never sent
 };
 
 enum e_BANKING_WITHDRAW_ACK : uint8_t {
 	BWA_SUCCESS       = 0x0,
 	BWA_NO_MONEY      = 0x1,
 	BWA_UNKNOWN_ERROR = 0x2,
+	BWA_PENDING = 0xff, // internal only, never sent
 };
+
+void clif_bank_deposit(map_session_data& sd, e_BANKING_DEPOSIT_ACK reason);
+void clif_bank_withdraw(map_session_data& sd, e_BANKING_WITHDRAW_ACK reason);
 
 enum RECV_ROULETTE_ITEM_REQ : uint8_t {
 	RECV_ITEM_SUCCESS    = 0x0,

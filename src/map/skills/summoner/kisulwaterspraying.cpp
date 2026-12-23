@@ -25,7 +25,7 @@ void SkillKisulWaterSpraying::castendNoDamageId(block_list *src, block_list *tar
 			heal += pc_checkskill(sd, SH_MYSTICAL_CREATURE_MASTERY) * 50;
 		}
 		heal = heal * (100 + status_get_crt(src)) * status_get_lv(src) / 10000;
-		status_heal(target, heal, 0, 0, 0);
+		status_skill_heal(src, target, heal);
 		clif_skill_nodamage(nullptr, *target, AL_HEAL, heal);
 	}
 	else {

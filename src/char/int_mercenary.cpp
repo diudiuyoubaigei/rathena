@@ -25,10 +25,10 @@ bool mercenary_owner_fromsql(uint32 char_id, struct mmo_charstatus *status)
 		return false;
 	}
 
-	if( SQL_SUCCESS != Sql_NextRow(sql_handle) )
-	{
+	const int32 row = Sql_NextRow(sql_handle);
+	if (row != SQL_SUCCESS) {
 		Sql_FreeResult(sql_handle);
-		return false;
+		return row == SQL_NO_DATA; // no contract is valid, an SQL error is not
 	}
 
 	Sql_GetData(sql_handle,  0, &data, nullptr); status->mer_id = atoi(data);

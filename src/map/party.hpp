@@ -20,6 +20,8 @@ struct party_member_data {
 	map_session_data *sd;
 	uint32 hp; //For HP,x,y refreshing.
 	uint16 x, y;
+	t_tick participation_tick; // Map-server only; zero means no recent contribution.
+	int16 participation_map;
 };
 
 struct party_data {
@@ -92,7 +94,10 @@ int32 party_send_message(map_session_data *sd,const char *mes, size_t len);
 int32 party_recv_message( int32 party_id, uint32 account_id, const char *mes, size_t len );
 int32 party_skill_check(map_session_data *sd, int32 party_id, uint16 skill_id, uint16 skill_lv);
 int32 party_send_xy_clear(struct party_data *p);
-void party_exp_share(struct party_data *p,block_list *src,t_exp base_exp,t_exp job_exp,int32 zeny);
+void party_record_damage(block_list& src, block_list& target);
+void party_record_support(block_list* src, block_list* target);
+void party_clear_participation(map_session_data& sd);
+void party_exp_share(party_data* p, block_list* src, t_exp base_exp, t_exp job_exp, int32 zeny, bool combat_kill = false);
 int32 party_share_loot(struct party_data* p, map_session_data* sd, struct item* item, int32 first_charid);
 int32 party_send_dot_remove(map_session_data *sd);
 int32 party_sub_count(block_list *bl, va_list ap);

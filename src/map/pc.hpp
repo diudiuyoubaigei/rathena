@@ -14,6 +14,8 @@
 #include <common/strlib.hpp>// StringBuf
 #include <common/timer.hpp>
 
+#include "cz_checkpoint.hpp"
+#include "cz_dummy.hpp"
 #include "battleground.hpp"
 #include "buyingstore.hpp" // struct s_buyingstore
 #include "clif.hpp" //e_wip_block
@@ -484,6 +486,15 @@ public:
 	int32 langtype;
 	struct mmo_charstatus status;
 
+	// Checkpoint data belongs to this authenticated session, not a reusable account id.
+	cz_map::State checkpoint;
+	// Only this authenticated session can participate. Never count generic map activity.
+	struct {
+		int32 gid{};
+		int16 map{};
+		t_tick direct{}, support{};
+	} cz_invasion;
+	cz_dummy::Trial dummy_trial;
 	// Item Storages
 	struct s_storage storage, premiumStorage;
 	struct s_storage inventory;
@@ -714,9 +725,11 @@ public:
 	struct s_deal {
 		struct s_item {
 			int16 index, amount;
+			struct item offered; // Exact identity at the time this trade line was accepted.
 		} item[10];
-		int32 zeny, weight;
-		uint8 inventory_space;
+		int32 zeny;
+		uint64 weight;
+		uint16 inventory_space;
 	} deal;
 
 	bool party_creating; // whether the char is requesting party creation
@@ -1153,14 +1166,17 @@ extern JobDatabase job_db;
 #define pc_isidle_hom(sd)     ( (sd)->hd && ( (sd)->chatID || (sd)->state.vending || (sd)->state.buyingstore || DIFF_TICK(last_tick, (sd)->idletime_hom) >= battle_config.hom_idle_no_share ) )
 #define pc_isidle_mer(sd)     ( (sd)->md && ( (sd)->chatID || (sd)->state.vending || (sd)->state.buyingstore || DIFF_TICK(last_tick, (sd)->idletime_mer) >= battle_config.mer_idle_no_share ) )
 #define pc_istrading(sd)      ( (sd)->npc_id || (sd)->state.vending || (sd)->state.buyingstore || (sd)->state.trading )
-static bool pc_cant_act2( map_session_data* sd ){
+static bool pc_cant_act_without_storage( map_session_data* sd ){
 	return sd->state.vending || sd->state.buyingstore || (sd->sc.opt1 && sd->sc.opt1 != OPT1_BURNING)
-		|| sd->state.trading || sd->state.storage_flag || sd->state.prevend || sd->state.refineui_open
+		|| sd->state.trading || sd->state.prevend || sd->state.refineui_open
 		|| sd->state.stylist_open || sd->state.inventory_expansion_confirmation || sd->npc_shopid
 		|| sd->state.barter_open || sd->state.barter_extended_open
 		|| sd->state.laphine_synthesis || sd->state.laphine_upgrade
 		|| sd->state.roulette_open || sd->state.enchantgrade_open
 		|| sd->state.item_reform || sd->state.item_enchant_index;
+}
+static bool pc_cant_act2( map_session_data* sd ){
+	return sd->state.storage_flag || pc_cant_act_without_storage(sd);
 }
 // equals pc_cant_act2 and additionally checks for chat rooms and npcs
 static bool pc_cant_act( map_session_data* sd ){
@@ -1437,7 +1453,24 @@ char pc_randomwarp(map_session_data *sd,clr_type type,bool ignore_mapflag = fals
 bool pc_memo(map_session_data* sd, int32 pos);
 
 char pc_checkadditem( const map_session_data* sd, t_itemid nameid, int32 amount );
-uint8 pc_inventoryblank( const map_session_data* sd );
+uint16 pc_inventoryblank( const map_session_data* sd );
+char pc_checkadditem( const map_session_data* sd, const item& incoming, int32 amount );
+bool pc_same_stack( const item& a, const item& b );
+e_additem_result pc_inventory_destination(const item* items, uint16 capacity, const item& incoming,
+	int32 amount, item_data* data, int16& slot);
+
+// Dry-run an ordered list against one private copy. No scripts, UID allocation or client updates.
+struct pc_inventory_plan {
+	explicit pc_inventory_plan(const map_session_data& sd);
+	e_additem_result add(const item& incoming, int32 amount);
+	bool remove(int16 index, const item& expected, int32 amount);
+	e_additem_result give(t_itemid nameid, int32 quantity, uint8 bound = BOUND_NONE);
+	uint16 new_slots = 0;
+	uint64 weight;
+private:
+	uint32 maximum;
+	std::vector<item> slots;
+};
 int16 pc_search_inventory( const map_session_data* sd, t_itemid nameid);
 char pc_payzeny(map_session_data *sd, int32 zeny, enum e_log_pick_type type, uint32 log_charid = 0);
 enum e_additem_result pc_additem(map_session_data *sd, struct item *item, int32 amount, e_log_pick_type log_type, bool favorite=false);
@@ -1509,7 +1542,11 @@ bool pc_is_maxbaselv( const map_session_data* sd );
 bool pc_is_maxjoblv( const map_session_data* sd );
 int32 pc_checkbaselevelup(map_session_data *sd);
 int32 pc_checkjoblevelup(map_session_data *sd);
-void pc_gainexp(map_session_data *sd, block_list *src, t_exp base_exp, t_exp job_exp, uint8 exp_flag);
+// Only mob/party may opt a verified training kill in. Untagged grants retain their original behavior.
+enum class e_exp_source : uint8 { legacy, regular_kill, shared_kill, mvp_bonus, script, manual };
+void pc_gainexp(map_session_data *sd, block_list *src, t_exp base_exp, t_exp job_exp, uint8 exp_flag, e_exp_source source = e_exp_source::legacy, uint8 participants = 1);
+bool pc_can_train(const map_session_data& sd);
+uint16 pc_training_penalty(map_session_data* sd, mob_data* md, uint16 original);
 void pc_gainexp_disp(map_session_data *sd, t_exp base_exp, t_exp next_base_exp, t_exp job_exp, t_exp next_job_exp, bool lost);
 void pc_lostexp(map_session_data *sd, t_exp base_exp, t_exp job_exp);
 t_exp pc_nextbaseexp( const map_session_data* sd );

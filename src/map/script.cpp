@@ -41,7 +41,9 @@
 #include "chrif.hpp"
 #include "clan.hpp"
 #include "clif.hpp"
+#include "cz_instance.hpp"
 #include "date.hpp" // date type enum, date_get()
+#include "duel.hpp"
 #include "elemental.hpp"
 #include "guild.hpp"
 #include "homunculus.hpp"
@@ -3654,6 +3656,10 @@ struct script_state* script_alloc_state(struct script_code* rootscript, int32 po
 		st->script->local.vars = i64db_alloc(DB_OPT_RELEASE_DATA);
 
 	st->id = next_id++;
+	st->desk_ticket = 0;
+	st->farm_ticket = 0;
+	st->farm_view_valid = 0;
+	std::memset(st->farm_plots, 0, sizeof(st->farm_plots));
 	active_scripts++;
 
 	idb_put(st_db, st->id, st);
@@ -11173,7 +11179,7 @@ BUILDIN_FUNC(getexp){
 	if (job)
 		job = (int64) cap_value(job * bonus, 0, MAX_EXP);
 
-	pc_gainexp(sd, nullptr, base, job, 1);
+	pc_gainexp(sd, nullptr, base, job, 1, e_exp_source::script);
 #ifdef RENEWAL
 	if (base && sd->hd)
 		hom_gainexp(sd->hd, base * battle_config.homunculus_exp_gain / 100); // Homunculus only receive 10% of EXP
@@ -15038,6 +15044,12 @@ BUILDIN_FUNC(getinventorylist)
 		if(sd->inventory.u.items_inventory[i].nameid > 0 && sd->inventory.u.items_inventory[i].amount > 0){
 			pc_setreg(sd,reference_uid(add_str("@inventorylist_id"), j),sd->inventory.u.items_inventory[i].nameid);
 			pc_setreg(sd,reference_uid(add_str("@inventorylist_idx"), j),i);
+			// The mirror compares the exact original as decimal text, like
+			// getequipuniqueid. This is a script-local inventory list, not a packet.
+			if (st->rid == sd->id) {
+				const auto uid = std::to_string(sd->inventory.u.items_inventory[i].unique_id);
+				pc_setregstr(sd,reference_uid(add_str("@inventorylist_uniqueid$"), j),uid.c_str());
+			}
 			pc_setreg(sd,reference_uid(add_str("@inventorylist_amount"), j),sd->inventory.u.items_inventory[i].amount);
 			pc_setreg(sd,reference_uid(add_str("@inventorylist_equip"), j),sd->inventory.u.items_inventory[i].equip);
 			pc_setreg(sd,reference_uid(add_str("@inventorylist_refine"), j),sd->inventory.u.items_inventory[i].refine);
@@ -15065,6 +15077,7 @@ BUILDIN_FUNC(getinventorylist)
 			j++;
 		}
 	}
+	if (st->rid == sd->id) pc_setreg(sd,add_str("@inventorylist_disguised"),sd->disguise != 0);
 	pc_setreg(sd,add_str("@inventorylist_count"),j);
 	return SCRIPT_CMD_SUCCESS;
 }
@@ -21748,6 +21761,213 @@ BUILDIN_FUNC(instance_create)
 	return SCRIPT_CMD_SUCCESS;
 }
 
+// No choice argument: check availability. 1/2: commit original/friends once.
+BUILDIN_FUNC(cz_instance_mode)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+
+	const int32 instance_id = script_getnum(st, 2);
+	if (!script_hasdata(st, 3)) {
+		script_pushint(st, cz_instance::can_select(*sd, instance_id));
+	} else {
+		const int32 choice = script_getnum(st, 3);
+		script_pushint(st, (choice == 1 || choice == 2) && cz_instance::select_friends(*sd, instance_id, choice == 2));
+	}
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// No player, instance or party ID arguments. Only expose the caller's last
+// confirmed stage, never a roster or a live recount of other participants.
+BUILDIN_FUNC(cz_instance_status)
+{
+	const auto* sd = map_id2sd(st->rid);
+	const auto result = sd ? cz_instance::report(*sd) : cz_instance::Report{};
+	if (result.state == cz_instance::Report::Locked) {
+		const auto rates = cz_instance::rates(result.members);
+		setd_sub_num(st, nullptr, ".@cz_stage", 0, result.stage, nullptr);
+		setd_sub_num(st, nullptr, ".@cz_members", 0, result.members, nullptr);
+		setd_sub_num(st, nullptr, ".@cz_hp", 0, rates.hp, nullptr);
+		setd_sub_num(st, nullptr, ".@cz_normal", 0, rates.damage, nullptr);
+	}
+	script_pushint(st, static_cast<int>(result.state));
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// Called only after the two players have confirmed the same preparation ticket.
+// A positive room is accepted only by its original guest. Never follow a
+// replacement invitation or parse a character name as an atcommand.
+BUILDIN_FUNC(cz_arena_duel)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	auto* other = map_charid2sd(script_getnum(st, 2));
+	const int64 room = script_getnum64(st, 3);
+	const auto ready = [](map_session_data* p) {
+		return p && p->state.active && p->prev && session_isActive(p->fd) && !p->checkpoint.frozen() &&
+			!p->state.autotrade && !p->state.vending && !p->state.buyingstore && !p->bg_id && !p->chatID &&
+			!p->state.warping && !pc_isdead(p) && !pc_cant_act2(p) && duel_checktime(p);
+	};
+	if (room < 0 || !ready(sd) || !ready(other) || other == sd || other->npc_id || sd->m != other->m ||
+		sd->status.account_id == other->status.account_id || sd->duel_group || other->duel_invite) {
+		script_pushint(st, 0);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	if (!room) {
+		if (other->duel_group || sd->duel_invite) {
+			script_pushint(st, 0);
+			return SCRIPT_CMD_SUCCESS;
+		}
+		const size_t id = duel_create(sd, 2);
+		const bool sent = id && duel_invite(id, sd, other);
+		if (!sent && id && sd->duel_group == id)
+			duel_leave(id, sd);
+		script_pushint(st, sent ? id : 0);
+	} else {
+		const size_t id = static_cast<size_t>(room);
+		const bool pair = other->duel_group == id && sd->duel_invite == id && duel_exist(id) &&
+			duel_get_duelid(id).max_players_limit == 2 && duel_get_duelid(id).members_count == 1 &&
+			duel_get_duelid(id).invites_count == 1;
+		script_pushint(st, pair && duel_accept(id, sd));
+	}
+	return SCRIPT_CMD_SUCCESS;
+}
+
+BUILDIN_FUNC(cz_boss_credit)
+{
+	// Read-only predicate for the existing item payout. Do not change the RID
+	// of anyone in an NPC dialogue, or infer attendance from a party roster.
+	auto* sd = map_id2sd(script_getnum(st, 2));
+	const int32 gid = script_getnum(st, 3);
+	const t_tick now = gettick();
+	bool earns = false;
+	if (sd && gid > 0 && sd->state.active && !sd->state.autotrade && sd->prev && session_isActive(sd->fd)) {
+		const auto& event = sd->cz_invasion;
+		const t_tick last = std::max(event.direct, event.support);
+		earns = event.gid == gid && event.map == sd->m && last > 0 && last <= now && DIFF_TICK(now, last) <= 3600000;
+	}
+	script_pushint(st, earns);
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// Next*Exp is a non-zero storage ceiling at max level; never quote that as a level.
+BUILDIN_FUNC(cz_exp_routes)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	script_pushint(st, (pc_is_maxbaselv(sd) ? 0 : 1) | (pc_is_maxjoblv(sd) ? 0 : 2) |
+		(pc_is_trait_job(sd->class_) ? 4 : 0));
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// Read only the caller's final combat values. Delay and walking speed are
+// milliseconds, not percentages; no optional target or account argument.
+BUILDIN_FUNC(cz_dummy_status)
+{
+	const auto* sd = map_id2sd(st->rid);
+	const int64 index = script_getnum64(st, 2);
+	if (!sd || !sd->state.active || index < 0 || index >= 8) {
+		script_pushint(st, -1);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	const auto& b = sd->battle_status;
+	const int32 values[] = { b.str, b.agi, b.vit, b.int_, b.dex, b.luk, b.adelay, b.speed };
+	static_assert(ARRAYLENGTH(values) == 8);
+	script_pushint(st, values[index]);
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// Only the physical training desk may replace a run. The GID is the one
+// shown before confirmation, not a fresh lookup of a replacement spawn.
+BUILDIN_FUNC(cz_dummy_trial)
+{
+	auto* sd = map_id2sd(st->rid);
+	auto* desk = map_id2nd(st->oid);
+	const int64 kind = script_getnum64(st, 2), gid = script_getnum64(st, 3);
+	if (!sd || !desk || kind < 1 || kind > 3 || gid <= 0 || gid > INT_MAX ||
+		std::strcmp(desk->exname, "cz_dummy_info") != 0 || sd->npc_id != st->oid ||
+		!sd->state.active || sd->state.autotrade || sd->state.warping || !sd->prev ||
+		!session_isActive(sd->fd) || sd->checkpoint.frozen() || pc_isdead(sd) ||
+		sd->m != desk->m || sd->m != map_mapname2mapid("prontera") ||
+		std::abs(sd->x - desk->x) > 3 || std::abs(sd->y - desk->y) > 3) {
+		script_pushint(st, 0);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	auto* md = map_id2md(static_cast<int32>(gid));
+	cz_dummy::Trial run{static_cast<int>(gid), sd->m, static_cast<int>(kind), gettick()};
+	if (!md || !md->prev || !md->status.hp || !run.target(md->id, md->m, md->mob_id, md->npc_event)) {
+		script_pushint(st, 0);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	pc_deleventtimer(sd, cz_dummy::notice);
+	sd->dummy_trial = run;
+	script_pushint(st, 1);
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// Snapshot for this script scope only. Timer delivery never gates damage or
+// changes the selected target. A late wakeup skips already elapsed deadlines.
+BUILDIN_FUNC(cz_dummy_result)
+{
+	auto* sd = map_id2sd(st->rid);
+	const int64 wake = script_getnum64(st, 2);
+	if (!sd || !sd->state.active || sd->state.autotrade || !session_isActive(sd->fd) || (wake != 0 && wake != 1)) {
+		script_pushint(st, -1);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	auto& run = sd->dummy_trial;
+	const auto now = gettick();
+	const int n = run.closed(now);
+	if (wake) {
+		auto* desk = map_id2nd(st->oid);
+		if (!desk || std::strcmp(desk->exname, "cz_dummy_info") != 0 || !run.notify(now)) {
+			script_pushint(st, -1);
+			return SCRIPT_CMD_SUCCESS;
+		}
+		if (n < 3) {
+			pc_deleventtimer(sd, cz_dummy::notice);
+			pc_addeventtimer(sd, static_cast<int32>(cz_dummy::seconds[n] * 1000 - (now - run.first)), cz_dummy::notice);
+		}
+	}
+	const auto state = run.phase(now);
+	const auto* md = run.gid ? map_id2md(run.gid) : nullptr;
+	const bool live = md && md->prev && md->status.hp && run.target(md->id, md->m, md->mob_id, md->npc_event);
+	setd_sub_num(st, nullptr, ".@trial_kind", 0, run.kind, nullptr);
+	setd_sub_num(st, nullptr, ".@trial_live", 0, live, nullptr);
+	setd_sub_num(st, nullptr, ".@trial_closed", 0, n, nullptr);
+	const auto remaining = state == cz_dummy::Waiting ? cz_dummy::wait_ms - (now - run.armed) :
+		state == cz_dummy::Running ? cz_dummy::seconds[2] * 1000 - (now - run.first) : 0;
+	setd_sub_num(st, nullptr, ".@trial_left", 0, (remaining + 999) / 1000, nullptr);
+	for (int i = 0; i < 3; ++i)
+		setd_sub_num(st, nullptr, ".@trial_damage", i, run.damage[i], nullptr);
+	script_pushint(st, static_cast<int>(state));
+	return SCRIPT_CMD_SUCCESS;
+}
+
+BUILDIN_FUNC(cz_can_train)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+	script_pushint(st, pc_can_train(*sd));
+	return SCRIPT_CMD_SUCCESS;
+}
+
+BUILDIN_FUNC(cz_instance_legacy_members)
+{
+	map_session_data* sd;
+	if (!script_rid2sd(sd))
+		return SCRIPT_CMD_FAILURE;
+
+	const unsigned members = cz_instance::legacy_members(*sd);
+	cz_instance::expire_legacy(*sd, members);
+	script_pushint(st, members);
+	return SCRIPT_CMD_SUCCESS;
+}
+
 /*==========================================
  * Destroys an instance (unofficial)
  * Officially instances are only destroyed by timeout
@@ -24724,12 +24944,12 @@ BUILDIN_FUNC(getexp2) {
 	}
 
 	if (base_exp > 0)
-		pc_gainexp(sd, nullptr, base_exp, 0, 2);
+		pc_gainexp(sd, nullptr, base_exp, 0, 2, e_exp_source::script);
 	else if (base_exp < 0)
 		pc_lostexp(sd, base_exp * -1, 0);
 
 	if (job_exp > 0)
-		pc_gainexp(sd, nullptr, 0, job_exp, 2);
+		pc_gainexp(sd, nullptr, 0, job_exp, 2, e_exp_source::script);
 	else if (job_exp < 0)
 		pc_lostexp(sd, 0, job_exp * -1);
 	return SCRIPT_CMD_SUCCESS;
@@ -28422,6 +28642,16 @@ struct script_function buildin_func[] = {
 
 	// Instancing
 	BUILDIN_DEF(instance_create,"s??"),
+	BUILDIN_DEF(cz_instance_mode,"i?"),
+	BUILDIN_DEF(cz_instance_status,""),
+	BUILDIN_DEF(cz_arena_duel,"ii"),
+	BUILDIN_DEF(cz_boss_credit,"ii"),
+	BUILDIN_DEF(cz_exp_routes,""),
+	BUILDIN_DEF(cz_dummy_status,"i"),
+	BUILDIN_DEF(cz_dummy_trial,"ii"),
+	BUILDIN_DEF(cz_dummy_result,"i"),
+	BUILDIN_DEF(cz_can_train,""),
+	BUILDIN_DEF(cz_instance_legacy_members,""),
 	BUILDIN_DEF(instance_destroy,"?"),
 	BUILDIN_DEF(instance_id,"?"),
 	BUILDIN_DEF(instance_enter,"s????"),

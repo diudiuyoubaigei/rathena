@@ -22,193 +22,93 @@
 //============================================================ 
 
 -	script	Mercenary Manager#main	-1,{
-	setarray .@name$, 	"Spear", 			"Sword", 			"Bow";
-	setarray .@faith$, 	"SPEAR_MERC_GUILD",	"SWORD_MERC_GUILD",	"ARCH_MERC_GUILD";
-	setarray .@item, 	12182,				12172,				12162;
+	setarray .@name$[0], "Spear", "Sword", "Bow";
+	setarray .@label$[0], "枪兵", "剑士", "弓兵";
+	setarray .@guild[0], SPEAR_MERC_GUILD, SWORD_MERC_GUILD, ARCH_MERC_GUILD;
+	setarray .@item[0], 12182, 12172, 12162;
 	.@npc$ = strnpcinfo(2);
 	for (.@size = getarraysize(.@name$); .@type < .@size; .@type++)
-		if( compare( .@npc$,.@name$[.@type] ) ) break;
-	.@faith_merc = mercenary_get_faith(getd(.@faith$[.@type]));
-	mes "[Mercenary Manager]";
-	mes "Welcome to the";
-	mes .@name$[.@type] + " Mercenary Guild.";
-	mes "What can I do for you?";
+		if (compare(.@npc$, .@name$[.@type])) break;
+	if (.@type >= .@size) close;
+	.@cid = getcharid(0);
+	.@g = .@guild[.@type];
+	.@title$ = "[" + .@label$[.@type] + "招募员]";
+	mes .@title$;
+	mes "本公会忠诚：" + mercenary_get_faith(.@g) + "。";
+	mes "领到的是卷轴。使用后召唤一名佣兵，同行 30 分钟。";
 	next;
-	switch(select("Hire Mercenary:Mercenary Info:Nothing:10th Grade Mercenaries")) {
-		case 1:
-			mes "[Mercenary Manager]";
-			mes "You want to hire a";
-			mes .@name$[.@type] + " Mercenary?";
-			mes "Which Grade were you";
-			mes "interested in hiring?";
-			next;
-			for (.@i = 1; .@i <= 9; .@i++)
-				.@menu$ = .@menu$ + callfunc("F_GetNumSuffix",.@i) + " Grade " + .@name$[.@type] + " Mercenary:";
-			.@Grade = select(.@menu$);
-			.@BaseLevel = 5 + (.@Grade * 10);
-			.@BaseLevel = (.@val > 90)? 90 : .@BaseLevel;
-			.@ZenyCost = 7 * .@Grade;
-			setarray .@FaithCost[7], 50,100,300;
-			.@FaithCost = .@FaithCost[.@Grade];
-			mes "[Mercenary Manager]";
-			mes "So you want to hire a " + callfunc("F_GetNumSuffix",.@Grade);
-			mes "Grade " + .@name$[.@type] + " Mercenary?";
-			mes "You need to have attained";
-			mes "Base Level " + .@BaseLevel + " or higher, and";
-			mes "must pay the " + .@ZenyCost + ",000 zeny fee.";
-			next;
-			if(select("Yes:No") == 2) {
-				mes "[Mercenary Manager]";
-				mes "Oh, really? Well, now";
-				mes "might not be a good time";
-				mes "for you to consider hiring";
-				mes "a Mercenary, but please feel";
-				mes "free to come back if your";
-				mes "needs change. Thank you~";
-			}
-			else if(.@FaithCost && .@faith_merc < .@FaithCost) {
-				mes "[Mercenary Manager]";
-				mes "Oh... Your Loyalty rating";
-				mes "with the " + .@name$[.@type] + " Mercenary";
-				mes "Guild isn't high enough to";
-				mes "hire this Mercenary. Please";
-				mes "come back after you earn";
-				mes "" + .@FaithCost + " or more Loyalty with us.";
-			}
-			else if (BaseLevel < .@BaseLevel) {
-				mes "[Mercenary Manager]";
-				mes "I'm sorry, but your Base";
-				mes "Level isn't high enough";
-				mes "to hire this Mercenary.";
-				mes "Please come back to me";
-				mes "once you reach Base Level " + .@BaseLevel + ".";
-			}
-			else if (Zeny < .@ZenyCost * 1000) {
-				mes "[Mercenary Manager]";
-				mes "I'm sorry, but you";
-				mes "don't have enough zeny";
-				mes "to hire this Mercenary.";
-				mes "The hiring fee is " + .@ZenyCost + ",000 zeny.";
-			}
-			else {
-				mes "[Mercenary Manager]";
-				mes "Great! Our Mercenaries";
-				mes "are sincere and devoted";
-				mes "to protecting their clients.";
-				mes "Summoned Mercenaries will";
-				mes "offer their support to you for";
-				mes "30 minutes. Take care now.";
-				Zeny = Zeny - (.@ZenyCost * 1000);
-				getitem .@item[.@type] - 10 + .@Grade, 1;
-			}
-			close;
-		case 2:
-			mes "[Mercenary Manager]";
-			mes "Mercenaries are soldiers";
-			mes "that will fight at your side";
-			mes "on the battlefield, but there";
-			mes "are a few terms and conditions";
-			mes "you must fulfill to hire them.";
-			next;
-			mes "[Mercenary Manager]";
-			mes "You must fulfill a level";
-			mes "requirement and pay a zeny";
-			mes "fee to hire a Mercenary.";
-			mes "Higher grade Mercenaries";
-			mes "will also require that you";
-			mes "build a Loyalty rating with us.";
-			next;
-			mes "[Mercenary Manager]";
-			mes "Mercenary contracts can't be";
-			mes "transferred to other people,";
-			mes "and we only allow a 5 Base Level difference between the Mercenary";
-			mes "and client so you can't hire one much stronger than you.";
-			next;
-			mes "[Mercenary Manager]";
-			mes "Well, you can figure out the";
-			mes "details when you actually form";
-			mes "a contract with one of our";
-			mes "Mercenaries, and receive";
-			mes "the Summon Scroll that will";
-			mes "call a Mercenary to your side.";
-			next;
-			mes "[Mercenary Manager]";
-			mes "You can't give this scroll";
-			mes "to anyone else, and the";
-			mes "Mercenary will only remain";
-			mes "with you for 30 minutes after";
-			mes "you summon him. Don't forget";
-			mes "about the time limit, okay?";
-			close;
-		case 3:
-			mes "[Mercenary Manager]";
-			mes "No? You didn't need any";
-			mes "help? Well, feel free to";
-			mes "ask me if you have any";
-			mes "questions about Mercenaries.";
-			close;
-		case 4:
-			mes "[Mercenary Manager]";
-			mes "10th Grade Mercenaries are";
-			mes "the best we have to offer,";
-			mes "and we use different criteria";
-			mes "for our clients to hire them.";
-			mes "There's no zeny fee, but you";
-			mes "must have 500 Loyalty.";
-			next;
-			mes "[Mercenary Manager]";
-			mes "Once you make a contract";
-			mes "with a 10th Grade Mercenary,";
-			mes "your Loyalty rating will be";
-			mes "decreased by 400. In other";
-			mes "words, you pay 400 Loyalty";
-			mes "to hire a 10th Grade Mercenary.";
-			next;
-			mes "[Mercenary Manager]";
-			mes "You must also be at";
-			mes "Base Level 90 or higher to";
-			mes "hire a 10th Grade Mercenary.";
-			mes "Are you still interested in";
-			mes "forming this contract?";
-			next;
-			if (select("Yes:No") == 2) {
-				mes "[Mercenary Manager]";
-				mes "I understand... It takes";
-				mes "hard work and sacrifice to";
-				mes "even reach the point where";
-				mes "you can hire a 10th Grade";
-				mes "Mercenary. Have you considered";
-				mes "hiring a lower grade Mercenary?";
-			}
-			else if (.@faith_merc < 500) {
-				mes "[Mercenary Manager]";
-				mes "I'm sorry, but your";
-				mes "Loyalty rating is too";
-				mes "low to hire a 10th Grade";
-				mes "Mercenary. You must have";
-				mes "500 or more Loyalty to";
-				mes "form a contract with one.";
-			}
-			else if (BaseLevel < 90) {
-				mes "[Mercenary Manager]";
-				mes "I'm sorry, but you must";
-				mes "be at Base Level 90 or";
-				mes "higher to form a contract";
-				mes "with a 10th Grade Mercenary.";
-			}
-			else {
-				mes "[Mercenary Manager]";
-				mes "Congratulations! It looks";
-				mes "like you're planning in taking";
-				mes "on some very dangerous work";
-				mes "since you're hiring a 10th";
-				mes "Grade Mercenary. I wish you";
-				mes "the best of luck with him.";
-				mercenary_set_faith getd(.@faith$[.@type]),-400;
-				getitem .@item[.@type],1;
-			}
-			close;
+	switch (select("购买合同卷轴（Hire Mercenary）:了解佣兵:离开:十阶忠诚兑换")) {
+	case 1:
+		mes .@title$;
+		mes "选一阶到九阶查看条件和价格。这里只预览，不扣费。";
+		for (.@i = 1; .@i <= 9; .@i++)
+			.@menu$ += (.@i == 1 ? "" : ":") + .@i + " 阶" + .@label$[.@type] + " · " + (7 * .@i) + ",000 金币";
+		.@Grade = select(.@menu$);
+		if (.@Grade < 1 || .@Grade > 9) close;
+		// The old test used the unset .@val; preserve the effective 1-9 thresholds, including 95.
+		.@BaseLevel = 5 + (.@Grade * 10);
+		.@ZenyCost = 7 * .@Grade * 1000;
+		setarray .@requires[7], 50,100,300;
+		.@required = .@requires[.@Grade];
+		break;
+	case 2:
+		mes .@title$;
+		mes "购买合同先看基础等级和金币，每高一阶多 7,000 金币。";
+		mes "七、八、九阶还需本公会忠诚 50、100、300，达标即可，不扣忠诚。";
+		mes "十阶需要基础等级 90、本公会忠诚 500，兑换扣 400 忠诚，不收金币。";
+		mes "卷轴不能转给他人。一次只能有一份生效的合同。";
+		mes "在佣兵面板切换战术，关闭面板会待命。输入 @czmerc 查本人的合同与三公会忠诚。";
+		close;
+	case 4:
+		.@Grade = 10;
+		.@BaseLevel = 90;
+		.@required = 500;
+		.@spend = 400;
+		break;
+	default:
+		close;
 	}
+	.@scroll = .@item[.@type] - 10 + .@Grade;
+	.@offer = gettimetick(2);
+	mes .@title$;
+	mes .@Grade + " 阶" + .@label$[.@type] + "卷轴 #" + .@scroll + " × 1，随身 " + countitem(.@scroll) + " 张。";
+	mes "基础等级 " + BaseLevel + " / " + .@BaseLevel + "。";
+	if (.@required) mes "本公会忠诚 " + mercenary_get_faith(.@g) + " / " + .@required + "。";
+	if (.@spend) mes "^BB3020扣除 400 忠诚^000000，不收金币。";
+	else mes "支付 " + (.@ZenyCost / 1000) + ",000 金币，不扣忠诚。身上 " + Zeny + " 金币。";
+	mes "不会立即召唤。请在 60 秒内确认。";
+	if (select("取消，保留金币与忠诚:" + (.@spend ? "确认兑换，扣 400 忠诚" : "确认购买，付 " + .@ZenyCost + " 金币")) != 2) close;
+	// No yield from this point through delivery. Read the current guild value, not the welcome page.
+	.@elapsed = gettimetick(2) - .@offer;
+	if (.@cid != getcharid(0) || isdead() || .@elapsed < 0 || .@elapsed >= 60 ||
+		getmapxy(.@map$, .@x, .@y, BL_PC) || getmapxy(.@desk$, .@dx, .@dy, BL_NPC, strnpcinfo(3)) ||
+		.@map$ != .@desk$ || distance(.@x, .@y, .@dx, .@dy) > 3) {
+		mes "这次确认已失效。请回到招募员身边重新选择。";
+		close;
+	}
+	.@faith = mercenary_get_faith(.@g);
+	if (BaseLevel < .@BaseLevel) {
+		mes "基础等级还差 " + (.@BaseLevel - BaseLevel) + " 级。";
+		close;
+	}
+	if (.@faith < .@required) {
+		mes "本公会忠诚还差 " + (.@required - .@faith) + "，没有扣费。";
+		close;
+	}
+	if (Zeny < .@ZenyCost) {
+		mes "还差 " + (.@ZenyCost - Zeny) + " 金币。";
+		close;
+	}
+	if (!checkweight(.@scroll, 1)) {
+		mes "卷轴放不下。请检查背包空格、堆叠和负重，未扣金币或忠诚。";
+		close;
+	}
+	if (.@spend) mercenary_set_faith .@g, -.@spend;
+	else Zeny = Zeny - .@ZenyCost;
+	getitem .@scroll, 1;
+	mes .@title$;
+	mes "已领取 " + .@Grade + " 阶" + .@label$[.@type] + "卷轴。使用后才开始计时。";
+	close;
 }
 prontera,41,337,5	duplicate(Mercenary Manager#main)	Mercenary Manager#Spear	8W_SOLDIER
 pay_arche,99,167,4	duplicate(Mercenary Manager#main)	Mercenary Manager#Bow	4_M_JOB_HUNTER

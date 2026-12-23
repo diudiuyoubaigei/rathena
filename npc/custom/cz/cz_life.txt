@@ -3,42 +3,192 @@
 //=============================================================
 
 //------------------------------------------------------------
-// 钓鱼：码头的猫船员，每次抛竿 4 秒；钓鱼等级越高越容易钓到好东西
+// 钓鱼：随手钓沿用原池；拟饵选目标，看漂答对只转移普通渔获权重。
 //------------------------------------------------------------
 -	script	cz_fishing	-1,{
-	.@left = callfunc("F_CzDailyLeft", "cz_fish", 300);
-	mes "[猫船员]";
-	mes "喵～要借鱼竿钓鱼吗？";
-	mes "你的钓鱼等级：^0000FF" + (cz_fish_lv + 1) + "^000000（经验 " + cz_fish_exp + "/" + ((cz_fish_lv + 1) * 100) + "）";
-	mes "今天还能抛竿 " + .@left + " 次。";
-	next;
-	if (select("抛竿:不钓了") == 2)
-		close;
-	if (.@left <= 0) {
-		mes "[猫船员]";
-		mes "今天钓得够多啦，鱼也要休息的喵。";
-		close;
-	}
-	if (checkweight(579, 10) == 0) {
-		mes "[猫船员]";
-		mes "你背包太重了，先整理一下吧。";
-		close;
-	}
-	close2;
-	callfunc "F_CzDailyUse", "cz_fish";
-	progressbar "0000ff", 4;
-	// 物品, 权重（钓鱼等级越高，后面几样的权重越大）
+	setarray .@water$[0], "alberta", "comodo", "amatsu", "ayothaya", "hugel";
+	setarray .@pool$[0], "港湾鱼群", "珊瑚浅滩", "樱岸回流", "红树林汊口", "北湾深堤";
+	setarray .@bait$[0], "本地拟饵", "浮水拟饵", "沉底拟饵";
+	// 按码头逐行排列，列与拟饵对应；首列沿用原本地目标。
+	setarray .@target[0],
+		579, 567, 963,
+		567, 544, 956,
+		544, 579, 1023,
+		956, 567, 963,
+		1023, 544, 956;
+	setarray .@rod$[0], "竹竿", "溪流竿", "海潮竿";
+	setarray .@unlock[0], 1, 3, 8;
+	setarray .@bias[0], 60, 95, 130;
+	.@dock = inarray(.@water$, strnpcinfo(4));
+	if (.@dock < 0) end;
+	.@offset = .@dock * getarraysize(.@bait$);
 	setarray .@item[0], 0, 579, 1023, 544, 567, 956, 963, 6775, 6776, 950, 603;
 	setarray .@w[0], 250, 300, 200, 100, 80, 50, 40, 20 + cz_fish_lv * 2, 20 + cz_fish_lv * 2, 8 + cz_fish_lv, 1 + cz_fish_lv / 5;
+	.@left = callfunc("F_CzDailyLeft", "cz_fish", 300);
+	mes "[猫船员] " + .@pool$[.@dock];
+	mes "钓鱼 Lv." + (cz_fish_lv + 1) + (cz_fish_lv < 49 ? "（经验 " + cz_fish_exp + "/" + ((cz_fish_lv + 1) * 100) + "）" : "（满级）");
+	mes "今日还可抛竿 " + .@left + " 次。五处共享，抛竿扣次，中断不退。";
+	mes "免费借竿、借饵。这里用" + .@bait$[0] + "看准鱼漂，更容易钓到^0000FF" + getitemname(.@target[.@offset]) + "^000000。";
+	mes "烤鱼备料：" + getitemname(579) + " " + countitem(579) + "/3，找普隆德拉老饕 (166,185)。";
+	.@mode = select("随手钓（原鱼池）:选竿看漂（免费选饵）:不钓了:渔获册");
+	if (.@mode == 4) {
+		clear;
+		mes "[猫船员] 渔获册";
+		mes "只记本角色自渔获册上线后钓到并放入背包的种类，不补记旧渔获。";
+		mes "选本地码头，可挑还没钓到的拟饵目标。选竿后确认抛竿才扣次。";
+		// 每个码头一个角色位图，位号沿用鱼池下标，空竿位 0 不记。两表顺序须保持稳定。
+		for (.@i = 0; .@i < getarraysize(.@water$); .@i++) {
+			.@known = 0;
+			for (.@j = 1; .@j < getarraysize(.@item); .@j++)
+				if (cz_fish_book[.@i] & (1 << .@j)) .@known++;
+			.@pages$ += (.@i == .@dock ? "[本地] " : "") + .@pool$[.@i] + " " + .@known + "/" + (getarraysize(.@item) - 1) + ":";
+		}
+		.@page = select(.@pages$ + "不钓了") - 1;
+		if (.@page < 0 || .@page >= getarraysize(.@water$)) close;
+		clear;
+		mes "[渔获册] " + .@pool$[.@page] + "（" + .@water$[.@page] + "）";
+		.@seen = cz_fish_book[.@page];
+		for (.@i = 1; .@i < getarraysize(.@item); .@i++) {
+			if (.@seen & (1 << .@i))
+				.@got$ += (.@got$ == "" ? "" : "、") + getitemname(.@item[.@i]);
+			else
+				.@missing$ += (.@missing$ == "" ? "" : "、") + getitemname(.@item[.@i]);
+		}
+		mes "已获：" + (.@got$ == "" ? "无" : .@got$);
+		mes "仍缺：" + (.@missing$ == "" ? "无" : .@missing$);
+		if (.@page != .@dock) close;
+		for (.@i = 0; .@i < getarraysize(.@bait$); .@i++) {
+			.@slot = inarray(.@item, .@target[.@offset + .@i]);
+			if (.@slot < 1 || .@slot > 6) close;
+			if (.@seen & (1 << .@slot)) continue;
+			// 跳过已获后，菜单行号不再等于原拟饵编号。
+			.@bookCount++;
+			.@bookBait[.@bookCount] = .@i + 1;
+			.@choices$ += getitemname(.@item[.@slot]) + "（" + .@bait$[.@i] + "）:";
+		}
+		if (!.@bookCount) {
+			mes "这里能用拟饵瞄准的渔获都集齐了。其他种类可从原鱼池随机钓到。";
+			close;
+		}
+	}
+	for (;;) {
+		if (.@bookCount) {
+			mes "选一个仍缺的目标，再选竿看漂。答对也不保证钓中，空竿和稀有渔获的机会不变。";
+			.@book = select(.@choices$ + "不钓了");
+			if (.@book < 1 || .@book > .@bookCount) close;
+			.@book = .@bookBait[.@book];
+			if (.@book < 1 || .@book > getarraysize(.@bait$)) close;
+			.@mode = 2;
+		}
+		if (.@mode < 1 || .@mode > 2) close;
+		if (.@left <= 0) {
+			mes "今天钓得够多啦，鱼也要休息的喵。";
+			close;
+		}
+		if (.@mode == 2) {
+			clear;
+			mes "[猫船员] 鱼漂怎么动？";
+			mes "轻点就轻提，横移就放线，沉底就稳拉。";
+			mes "拟饵决定目标，竿越好，手法选对后越容易钓中。选错或随手收竿按原鱼池抽一次。";
+			.@menu$ = "";
+			for (.@i = 0; .@i < getarraysize(.@rod$); .@i++)
+				.@menu$ += .@rod$[.@i] + "（Lv." + .@unlock[.@i] + (cz_fish_lv + 1 < .@unlock[.@i] ? " 未解锁" : " 可借") + "）:";
+			if (.@book) {
+				mes "渔获册：" + getitemname(.@target[.@offset + .@book - 1]) + "（" + .@bait$[.@book - 1] + "）。";
+				.@rod = select(.@menu$ + "不钓了:重选目标") - 1;
+				if (.@rod == getarraysize(.@rod$) + 1) {
+					clear;
+					mes "[渔获册] " + .@pool$[.@dock];
+					continue;
+				}
+			} else .@rod = select(.@menu$ + "不钓了") - 1;
+		}
+		break;
+	}
+	if (.@mode == 2) {
+		if (.@rod < 0 || .@rod >= getarraysize(.@rod$)) close;
+		if (cz_fish_lv + 1 < .@unlock[.@rod]) {
+			mes "等级还不够，未抛竿。";
+			close;
+		}
+		clear;
+		mes "[猫船员] " + .@pool$[.@dock] + " · " + .@rod$[.@rod];
+		if (.@book) {
+			.@bait = .@book - 1;
+			mes "本竿免费借用" + .@bait$[.@bait] + "，目标：" + getitemname(.@target[.@offset + .@bait]) + "。";
+			if (select("抛一竿:不钓了") != 1) close;
+		} else {
+			mes "选好鱼饵就抛竿。拟饵免费借用一竿，不占背包，也不改变空竿和稀有渔获的机会。";
+			.@menu$ = "";
+			for (.@i = 0; .@i < getarraysize(.@bait$); .@i++)
+				.@menu$ += .@bait$[.@i] + "：" + getitemname(.@target[.@offset + .@i]) + ":";
+			.@bait = select(.@menu$ + "不钓了") - 1;
+		}
+		if (.@bait < 0 || .@bait >= getarraysize(.@bait$)) close;
+		.@to = inarray(.@item, .@target[.@offset + .@bait]);
+		.@from = .@to == 1 ? 2 : 1;
+		if (.@to < 1 || .@to > 6 || .@bias[.@rod] <= 0 || .@bias[.@rod] >= .@w[.@from]) {
+			mes "这套钓具暂时不可用，未抛竿。";
+			close;
+		}
+		.@rig$ = .@rod$[.@rod] + "配" + .@bait$[.@bait];
+	}
+	close2;
+	// 对话可能跨过零点，紧挨扣次再查当日余量和负重。
+	if (callfunc("F_CzDailyLeft", "cz_fish", 300) <= 0) end;
+	if (checkweight(579, 10) == 0) {
+		dispbottom "请先腾出能装下 10 条" + getitemname(579) + "的背包空间，未抛竿。";
+		end;
+	}
+	// 每竿至多一件。分别检查每种可能的渔获，不要求同时装下整池物品。
+	for (.@i = 1; .@i < getarraysize(.@item); .@i++) {
+		if (!checkweight(.@item[.@i], 1)) {
+			dispbottom "背包装不下" + getitemname(.@item[.@i]) + "，请检查空格、负重和堆叠，未抛竿。";
+			end;
+		}
+	}
+	callfunc "F_CzDailyUse", "cz_fish";
+	progressbar "0000ff", 4;
+	if (.@mode == 2) {
+		setarray .@signal$[0], "鱼漂轻点了两下", "鱼漂向岸边横移", "鱼漂整个沉底了";
+		.@bite = rand(3);
+		mes "[猫船员] " + .@rig$ + "，目标：" + getitemname(.@item[.@to]);
+		mes "咬钩了！" + .@signal$[.@bite] + "！";
+		.@answer = select("轻提:放线:稳拉:随手收竿:放弃本竿（不退次数）");
+		if (.@answer < 1 || .@answer > 4) close;
+		if (.@answer == .@bite + 1) {
+			.@w[.@from] -= .@bias[.@rod];
+			.@w[.@to] += .@bias[.@rod];
+			dispbottom .@rig$ + "，手法正确！本次偏向" + getitemname(.@item[.@to]) + "。";
+		} else dispbottom .@rig$ + "，本次按原鱼池收竿。";
+	}
 	.@p = callfunc("F_CzPick", .@w);
-	if (.@item[.@p] == 0) {
+	if (.@p < 0 || .@p >= getarraysize(.@item)) {
+		dispbottom "本次取样异常，未发放渔获。";
+		if (.@mode == 2) close;
+		end;
+	}
+	.@catch = .@item[.@p];
+	if (.@catch == 0) {
 		dispbottom "鱼跑掉了……";
 		cz_fish_exp += 1;
 	} else {
+		// 读条、看漂期间背包可能变化；核实入包后才提示获得、记委托和经验。
+		.@before = countitem(.@catch);
+		if (checkweight(.@catch, 1)) getitem .@catch, 1;
+		if (countitem(.@catch) != .@before + 1) {
+			dispbottom "未能放入背包，本竿不计钓获，次数已用。请整理背包。";
+			if (.@mode == 2) close;
+			end;
+		}
+		cz_fish_book[.@dock] |= 1 << .@p;
 		specialeffect2 EF_HIT1;
-		callfunc "F_CzGive", .@item[.@p], 1;
+		dispbottom "获得 " + getitemname(.@catch) + " x1" + (.@mode == 2 && .@p == .@to ? "（钓中目标）" : "");
+		callfunc "F_CzDayLife";
+		if (.@catch == 579)
+			dispbottom "香烤鲜鱼备料：" + countitem(579) + "/3，可备 " + (countitem(579) / 3) + " 份鱼。";
 		cz_fish_exp += (.@p >= 9) ? 30 : ((.@p >= 7) ? 10 : 3);
-		if (.@item[.@p] == 603)
+		if (.@catch == 603)
 			announce strcharinfo(0) + " 在钓鱼时钓上来一个" + getitemname(603) + "！", bc_all, "0x99CCFF";
 	}
 	if (cz_fish_exp >= (cz_fish_lv + 1) * 100 && cz_fish_lv < 49) {
@@ -47,6 +197,7 @@
 		specialeffect2 EF_ANGEL2;
 		dispbottom "钓鱼等级提升到 " + (cz_fish_lv + 1) + " 级！";
 	}
+	if (.@mode == 2) close;
 	end;
 }
 
@@ -57,10 +208,10 @@ ayothaya,250,96,4	duplicate(cz_fishing)	猫船员#fish4	4_CAT_SAILOR4
 hugel,205,107,4	duplicate(cz_fishing)	猫船员#fish5	4_CAT_SAILOR5
 
 //------------------------------------------------------------
-// 农场：每人三块地，买种子种下，过几个小时来收
+// 农场：三块地由角色服生活事务统一扣款、计时、抽取和领奖。
+// 旧 cz_farmN 只允许由一次性迁移流程快照/导入；NPC 不再直接读写旧变量。
 //------------------------------------------------------------
 prontera,164,185,4	script	农场管理员::cz_farm	4_M_DWARF,{
-	// 作物：物品, 种子价格, 成熟小时数, 最少, 最多
 	setarray .@crop[0],
 		515, 100, 1, 6, 10,
 		516, 100, 1, 6, 10,
@@ -72,85 +223,302 @@ prontera,164,185,4	script	农场管理员::cz_farm	4_M_DWARF,{
 		568, 2000, 6, 4, 7,
 		582, 2500, 6, 4, 7;
 	.@ncrop = getarraysize(.@crop) / 5;
-	.@now = gettimetick(2);
+	goto L_CzFarmOpen;
+
+S_CzFarmStatus:
+	// 同一对话内复用角色服的三块地快照，身份变动或刷新失败就停止。
+	if (playerattached() != getarg(0) || !isloggedin(getarg(0), getarg(1))) end;
+	cleararray @cz_plot_crop[0], 0, 4;
+	cleararray @cz_plot_left[0], 0, 4;
+	cleararray @cz_plot_water[0], 0, 4;
+	cleararray @cz_plot_due[0], 0, 4;
+	cleararray @cz_plot_gain[0], 0, 4;
+	.@status = cz_farm_status(0);
+	if (.@status <= 0) {
+		mes "[农场管理员]";
+		if (.@status == -3)
+			mes "旧地块尚未完成安全迁移，农场入口已保护。";
+		else
+			mes "农场事务暂时不可用，未执行任何扣款或状态变更。";
+		close;
+	}
+	return;
+
+L_CzFarmOpen:
+	.@aid = playerattached();
+	if (!.@aid) end;
+	.@cid = getcharid(0);
+	if (!.@cid) end;
+	callsub S_CzFarmStatus, .@aid, .@cid;
 	mes "[农场管理员]";
 	mes "这是你的三块地：";
+	.@ready = 0;
+	.@empty = 0;
 	for (.@i = 1; .@i <= 3; .@i++) {
-		.@c = getd("cz_farm" + .@i);
-		if (!.@c) {
+		if (!@cz_plot_crop[.@i]) {
+			.@empty++;
 			mes .@i + " 号地：空着";
 			continue;
 		}
-		.@k = .@c - 1;
-		.@ready = getd("cz_farm" + .@i + "_t") + .@crop[.@k * 5 + 2] * 3600;
-		mes .@i + " 号地：" + getitemname(.@crop[.@k * 5]) + (getd("cz_farm" + .@i + "_w") ? "（浇过水）" : "") + "，" + (.@now >= .@ready ? "^0000FF可以收了^000000" : "还要 " + callfunc("F_CzDuration", .@ready - .@now));
+		mes .@i + " 号地：" + getitemname(@cz_plot_crop[.@i]) +
+			(@cz_plot_water[.@i] ? "（浇过水）" : "") +
+			(@cz_plot_due[.@i] ? "，有 " + @cz_plot_due[.@i] + " 件待领" :
+				(@cz_plot_left[.@i] <= 0 ? "，可以收了" : "，还要 " + callfunc("F_CzDuration", @cz_plot_left[.@i])));
+		if (@cz_plot_left[.@i] <= 0) .@ready = 1;
 	}
 	next;
-	.@plot = select("1 号地:2 号地:3 号地:走了");
-	if (.@plot == 4)
-		close;
-	.@c = getd("cz_farm" + .@plot);
-	if (!.@c) {
-		.@menu$ = "";
-		for (.@i = 0; .@i < .@ncrop; .@i++)
-			.@menu$ += getitemname(.@crop[.@i * 5]) + "（" + .@crop[.@i * 5 + 1] + " Zeny，" + .@crop[.@i * 5 + 2] + " 小时）:";
+	if (.@ready)
+		.@action = select("逐块操作:批量收获:离开:选种试算");
+	else
+		.@action = select("逐块操作:离开:选种试算");
+	if ((.@ready == 0 && .@action == 2) || (.@ready && .@action == 3)) close;
+	if (.@action == (.@ready ? 4 : 3)) goto L_CzFarmPlan;
+	if (.@ready && .@action == 2) {
+		.@rc = cz_farm_harvest();
 		mes "[农场管理员]";
-		mes "这块地空着，想种点什么？";
-		next;
-		.@k = select(.@menu$ + "不种了") - 1;
-		if (.@k >= .@ncrop)
-			close;
-		if (Zeny < .@crop[.@k * 5 + 1]) {
-			mes "[农场管理员]";
-			mes "种子钱不够啊。";
-			close;
+		if (.@rc == 1) {
+			for (.@i = 1; .@i <= 3; .@i++)
+				if (@cz_plot_gain[.@i]) mes .@i + " 号地收获 " + @cz_plot_gain[.@i] + " 件。";
+			callfunc "F_CzDayLife";
+			mes "大丰收！";
+		} else if (.@rc == 2) {
+			mes "背包空间不足，本次收获没有入包，全部固定收成已保留，整理后可再次领取。";
+		} else if (.@rc == -3) {
+			mes "旧地块尚未完成安全迁移，固定收成没有被覆盖。";
+		} else if (.@rc == -4) {
+			mes "地块状态已经变化，请重新查看后再操作。";
+		} else {
+			mes "批量收获未完成，固定收成没有被重新抽取。";
 		}
-		Zeny -= .@crop[.@k * 5 + 1];
-		setd "cz_farm" + .@plot, .@k + 1;
-		setd "cz_farm" + .@plot + "_t", .@now;
-		setd "cz_farm" + .@plot + "_w", 0;
-		mes "[农场管理员]";
-		mes "种好了！" + .@crop[.@k * 5 + 2] + " 小时后来收。";
-		mes "记得来浇一次水，收成会更好。";
 		close;
 	}
-	.@k = .@c - 1;
-	.@ready = getd("cz_farm" + .@plot + "_t") + .@crop[.@k * 5 + 2] * 3600;
-	if (.@now < .@ready) {
-		mes "[农场管理员]";
-		mes getitemname(.@crop[.@k * 5]) + "还在长，";
-		mes "还要 " + callfunc("F_CzDuration", .@ready - .@now) + "。";
-		next;
-		switch (select((getd("cz_farm" + .@plot + "_w") ? "" : "浇水") + ":铲掉重种:走了")) {
-		case 1:
-			setd "cz_farm" + .@plot + "_w", 1;
-			specialeffect2 EF_HEAL2;
-			mes "[农场管理员]";
-			mes "浇好了，收成会多三成。";
+L_CzFarmPlot:
+	if (.@carry) {
+		// 试算只带入品种。菜单序号不是地号，必须按最新空地逐项映射。
+		.@k = .@seed;
+		if (.@k < 0 || .@k >= .@ncrop || .@row != .@k * 5) goto L_CzFarmStale;
+		.@price = .@crop[.@row + 1];
+		.@hours = .@crop[.@row + 2];
+		if (.@carry != .@crop[.@row] || .@price <= 0 || .@hours <= 0) goto L_CzFarmStale;
+		callsub S_CzFarmStatus, .@aid, .@cid;
+		.@free = 0;
+		.@lots$ = "";
+		for (.@i = 1; .@i <= 3; .@i++) {
+			if (@cz_plot_crop[.@i] || @cz_plot_due[.@i]) continue;
+			.@lots[.@free] = .@i;
+			.@free++;
+			.@lots$ += .@i + " 号地:";
+		}
+		if (!.@free) {
+			mes "现在没有空地，未播种、未扣款。";
 			close;
-		case 2:
-			mes "[农场管理员]";
+		}
+		mes "[农场管理员] 带入" + getitemname(.@carry) + "种子，请选一块空地。";
+		.@pick = select(.@lots$ + "不种了") - 1;
+		if (.@pick < 0 || .@pick >= .@free) close;
+		.@plot = .@lots[.@pick];
+		if (.@plot < 1 || .@plot > 3) close;
+		clear;
+		callsub S_CzFarmStatus, .@aid, .@cid;
+		if (@cz_plot_crop[.@plot] || @cz_plot_due[.@plot]) goto L_CzFarmStale;
+		.@wallet = Zeny;
+		mes "[农场管理员] 只种 " + .@plot + " 号地。";
+		mes getitemname(.@carry) + "种子，" + .@hours + " 小时成熟。";
+		mes "单块种子费 " + .@price + " Zeny，当前余额 " + .@wallet + " Zeny。";
+		if (.@wallet >= .@price)
+			mes "办理后余款 " + (.@wallet - .@price) + " Zeny。";
+		else
+			mes "办理后缺口 " + (.@price - .@wallet) + " Zeny。";
+		if (.@wallet < .@price) {
+			mes "种子钱不够，未播种、未扣款。";
+			close;
+		}
+		if (select("不种了:确认扣费，只种这一块") != 2) close;
+		callsub S_CzFarmStatus, .@aid, .@cid;
+		if (@cz_plot_crop[.@plot] || @cz_plot_due[.@plot] || Zeny != .@wallet || Zeny < .@price ||
+			.@k != .@seed || .@crop[.@k * 5] != .@carry || .@crop[.@k * 5 + 1] != .@price ||
+			.@crop[.@k * 5 + 2] != .@hours) goto L_CzFarmStale;
+	} else {
+		.@plot = select("1 号地:2 号地:3 号地:走了");
+		if (.@plot == 4) close;
+	}
+	if (!@cz_plot_crop[.@plot]) {
+		if (!.@carry) {
+			.@menu$ = "";
+			for (.@i = 0; .@i < .@ncrop; .@i++)
+				.@menu$ += getitemname(.@crop[.@i * 5]) + "（" + .@crop[.@i * 5 + 1] + " Zeny，" + .@crop[.@i * 5 + 2] + " 小时）:";
+			.@k = select(.@menu$ + "不种了") - 1;
+			if (.@k >= .@ncrop) close;
+			.@price = .@crop[.@k * 5 + 1];
+			.@hours = .@crop[.@k * 5 + 2];
+			.@cropid = .@crop[.@k * 5];
+			if (.@cropid <= 0 || .@price <= 0 || .@hours <= 0) goto L_CzFarmStale;
+			clear;
+			callsub S_CzFarmStatus, .@aid, .@cid;
+			if (@cz_plot_crop[.@plot] || @cz_plot_due[.@plot]) goto L_CzFarmStale;
+			.@wallet = Zeny;
+			mes "[农场管理员] 只种 " + .@plot + " 号地。";
+			mes getitemname(.@cropid) + "种子，" + .@hours + " 小时成熟。";
+			mes "单块种子费 " + .@price + " Zeny，当前余额 " + .@wallet + " Zeny。";
+			if (.@wallet >= .@price)
+				mes "办理后余款 " + (.@wallet - .@price) + " Zeny。";
+			else
+				mes "办理后缺口 " + (.@price - .@wallet) + " Zeny。";
+			if (.@wallet < .@price) {
+				mes "种子钱不够，未播种、未扣款。";
+				close;
+			}
+			if (select("不种了:确认扣费，只种这一块") != 2) close;
+			callsub S_CzFarmStatus, .@aid, .@cid;
+			if (@cz_plot_crop[.@plot] || @cz_plot_due[.@plot] || Zeny != .@wallet || Zeny < .@price ||
+				.@k < 0 || .@k >= .@ncrop || .@crop[.@k * 5] != .@cropid ||
+				.@crop[.@k * 5 + 1] != .@price || .@crop[.@k * 5 + 2] != .@hours) goto L_CzFarmStale;
+		}
+		.@rc = cz_farm_start(.@plot, .@k + 1);
+		mes "[农场管理员]";
+		switch (.@rc) {
+		case 1:
+			mes "种好了！" + .@crop[.@k * 5 + 2] + " 小时后来收，记得来浇一次水。";
+			break;
+		case -2:
+			mes "种子钱不够，事务没有扣款。";
+			break;
+		case -3:
+			mes "这块旧地块尚未完成安全迁移，不能覆盖原状态。";
+			break;
+		case -4:
+			mes "地块状态已经变化，请重新查看后再操作。";
+			break;
+		default:
+			mes "播种未完成，事务没有部分写入。";
+		}
+		close;
+	}
+	if (@cz_plot_left[.@plot] > 0) {
+		mes "[农场管理员]";
+		mes "作物还在生长，还要 " + callfunc("F_CzDuration", @cz_plot_left[.@plot]) + "。";
+		.@crow = -1;
+		for (.@ci = 0; .@ci < .@ncrop && .@crow < 0; .@ci++)
+			if (.@crop[.@ci * 5] == @cz_plot_crop[.@plot])
+				.@crow = .@ci * 5;
+		mes "浇水状态：" + (@cz_plot_water[.@plot] ? "已浇水，不能再浇。" : "未浇水。");
+		.@clow = 0;
+		.@chigh = 0;
+		if (.@crow >= 0) {
+			.@clow = .@crop[.@crow + 3];
+			.@chigh = .@crop[.@crow + 4];
+		}
+		if (.@clow > 0 && .@chigh >= .@clow) {
+			.@wlo = .@clow * 13 / 10;
+			.@whi = .@chigh * 13 / 10;
+			if (@cz_plot_water[.@plot]) {
+				mes "当前预计成熟收成 " + .@wlo + "～" + .@whi + " 件（已按每块基础收成 *13/10 向下取整，实际数量以收获时为准）。";
+			} else {
+				mes "当前预计成熟收成 " + .@clow + "～" + .@chigh + " 件（未计浇水，实际数量以收获时为准）。";
+				mes "成熟前浇一次水，每块预计变成 " + .@wlo + "～" + .@whi + " 件（每块基础收成 *13/10 向下取整）。";
+			}
+		} else {
+			mes "暂缺该作物资料，无法给出收成区间。";
+		}
+		next;
+		.@care = 0;
+		if (@cz_plot_water[.@plot]) {
+			if (select("铲掉:返回") != 1) goto L_CzFarmPlot;
+			.@care = 2;
+		} else {
+			.@care = select("浇水:铲掉:返回");
+			if (.@care == 3) goto L_CzFarmPlot;
+		}
+		if (.@care == 2) {
 			mes "真的要铲掉吗？种子钱不退哦。";
 			next;
-			if (select("铲掉:算了") == 1)
-				setd "cz_farm" + .@plot, 0;
-			close;
-		case 3:
-			close;
+			if (select("确认铲除:保留作物") != 1) close;
 		}
-	}
-	.@n = rand(.@crop[.@k * 5 + 3], .@crop[.@k * 5 + 4]);
-	if (getd("cz_farm" + .@plot + "_w"))
-		.@n = .@n * 13 / 10;
-	if (checkweight(.@crop[.@k * 5], .@n) == 0) {
-		mes "[农场管理员]";
-		mes "你拿不动了，先整理一下背包吧。";
+		if (.@care) {
+			.@rc = cz_farm_care(.@plot, .@care == 1 ? 1 : 2);
+			mes "[农场管理员]";
+			if (.@rc == 1)
+				mes .@care == 1 ? "浇好了，固定收成会增加。" : "已铲除，这块地可以重新种植。";
+			else if (.@rc == -3)
+				mes "旧地块尚未完成安全迁移，地块没有被覆盖。";
+			else if (.@rc == -4)
+				mes "地块状态已经变化，请重新查看后再操作。";
+			else
+				mes "操作未完成，地块状态没有被覆盖。";
+		}
 		close;
 	}
-	setd "cz_farm" + .@plot, 0;
+	.@rc = cz_farm_claim(.@plot);
 	mes "[农场管理员]";
-	mes "大丰收！";
-	callfunc "F_CzGive", .@crop[.@k * 5], .@n;
+	if (.@rc == 1) {
+		callfunc "F_CzDayLife";
+		mes "大丰收！已领取 " + @cz_plot_gain[.@plot] + " 件。";
+	} else if (.@rc == 2)
+		mes "背包空间不足，固定收成已保留，整理后再来领取。";
+	else if (.@rc == -3)
+		mes "旧地块尚未完成安全迁移，固定收成没有丢失。";
+	else if (.@rc == -4)
+		mes "地块状态已经变化，请重新查看后再操作。";
+	else
+		mes "收获未完成，固定收成没有丢失或重新抽取。";
+	close;
+
+L_CzFarmStale:
+	mes "地块、种子或余额已变动，已取消播种，未扣款。";
+	close;
+
+L_CzFarmPlan:
+	// 按 .@crop 原顺序标注老饕每份所需的本品；试算只用开场时的空地数。
+	setarray .@dish$[0], "胡萝卜浓汤 x6", "无", "无", "苹果酒 x8", "无",
+		"葡萄酒 x6", "水果拼盘 x4", "柠檬蜂蜜茶 x3", "水果拼盘 x2";
+	.@sizes$ = "";
+	for (.@i = 1; .@i <= .@empty; .@i++)
+		.@sizes$ += "试算 " + .@i + " 块:";
+	.@more$ = "换种查看:返回逐块操作:离开";
+L_CzFarmTable:
+	mes "[选种试算] 不扣钱，不播种。";
+	mes "作物 / 背包 / 老饕每份用量";
+	.@seeds$ = "";
+	for (.@i = 0; .@i < .@ncrop; .@i++) {
+		.@id = .@crop[.@i * 5];
+		mes getitemname(.@id) + " / " + countitem(.@id) + " / " + .@dish$[.@i];
+		.@seeds$ += getitemname(.@id) + ":";
+	}
+	mes "背包数不含租赁，可用食材以老饕核对为准。";
+	if (!.@empty) mes "没有空地，仍可选种查表。";
+	.@seed = select(.@seeds$ + "返回逐块操作:离开") - 1;
+	if (.@seed < 0 || .@seed > .@ncrop) close;
+	clear;
+	if (.@seed == .@ncrop) goto L_CzFarmPlot;
+	.@row = .@seed * 5;
+	mes "[选种试算] " + getitemname(.@crop[.@row]) + "，空地 " + .@empty + " 块。";
+	mes "每块种子费 " + .@crop[.@row + 1] + " Zeny，播种后 " + .@crop[.@row + 2] + " 小时成熟。";
+	mes "每块随机收成 " + .@crop[.@row + 3] + "～" + .@crop[.@row + 4] + " 件（未计浇水）。";
+	.@wetLow = .@crop[.@row + 3] * 13 / 10;
+	.@wetHigh = .@crop[.@row + 4] * 13 / 10;
+	mes "成熟前浇一次水，每块预计收成 " + .@wetLow + "～" + .@wetHigh + " 件。";
+	if (.@empty) .@n = select(.@sizes$ + .@more$);
+	if (.@n >= 1 && .@n <= .@empty) {
+		.@total = .@crop[.@row + 1] * .@n;
+		mes .@n + " 块种子费合计 " + .@total + " Zeny。";
+		mes "现有 " + Zeny + " Zeny，金币缺口 " + max(0, .@total - Zeny) + " Zeny。";
+		mes "随机收成合计 " + (.@crop[.@row + 3] * .@n) + "～" + (.@crop[.@row + 4] * .@n) + " 件，未计浇水。";
+		mes "每块都浇一次水，预计合计 " + (.@wetLow * .@n) + "～" + (.@wetHigh * .@n) + " 件（逐块向下取整）。";
+		mes "试算仅供参考。可带入所选作物只种一块，或返回逐块操作，另选空地和种子确认。";
+		.@nav = select(.@more$ + ":带入" + getitemname(.@crop[.@row]) + "，选一块空地");
+		if (.@nav == 4) {
+			.@carry = .@crop[.@row];
+			if (.@carry <= 0) close;
+			clear;
+			goto L_CzFarmPlot;
+		}
+	} else if (!.@empty) {
+		.@nav = select(.@more$);
+	} else
+		.@nav = .@n - .@empty;
+	clear;
+	if (.@nav == 1) goto L_CzFarmTable;
+	if (.@nav == 2) goto L_CzFarmPlot;
 	close;
 }
 
@@ -181,26 +549,223 @@ function	script	F_CzDuration	{
 function	script	F_CzGather	{
 	.@ore = getarg(0);
 	.@var$ = .@ore ? "cz_mine" : "cz_herb";
-	.@left = callfunc("F_CzDailyLeft", .@var$, 150);
-	if (.@left <= 0) {
-		dispbottom "今天已经采集够多了，明天再来吧。";
-		return;
-	}
-	if (checkweight(1002, 5) == 0) {
-		dispbottom "背包太重，采不动了。";
-		return;
-	}
-	callfunc "F_CzDailyUse", .@var$;
-	progressbar "00ff00", 3;
 	if (.@ore) {
 		setarray .@item[0], 1002, 1003, 998, 1010, 1011, 757, 756, 7053;
 		setarray .@w[0], 350, 250, 150, 100, 60, 25, 15, 10;
+		setarray .@focus[0], 1002, 1003, 998;
 	} else {
 		setarray .@item[0], 507, 508, 509, 510, 511, 705, 711, 706;
 		setarray .@w[0], 300, 200, 120, 80, 200, 80, 60, 2;
+		setarray .@focus[0], 507, 508, 511;
 	}
+	// 每个工种每天一个推荐点。仅完成且入包后计熟练，不借用旧每日计数。
+	setarray .@steps[0], 0, 10, 50;
+	setarray .@power[0], 0, 35, 70;
+	.@cid = getcharid(0);
+	.@site$ = strnpcinfo(3);
+	if (getmapxy(.@start$, .@px, .@py, BL_PC) || .@start$ != strnpcinfo(4)) return;
+	for (.@i = 0; .@i < getarraysize(.@w); .@i++)
+		.@total += .@w[.@i];
+	.@more$ = "只看线索，离开:按用途找材料（免费）";
+	// 查表只能回到这里重建菜单。目标位按本池下标记，与实际可选项共用判定。
+	for (;;) {
+		.@left = callfunc("F_CzDailyLeft", .@var$, 150);
+		.@skill = getd(.@var$ + "_mastery");
+		.@rank = .@skill >= .@steps[2] ? 2 : (.@skill >= .@steps[1] ? 1 : 0);
+		.@day = gettime(DT_DAYOFYEAR);
+		.@hot$ = (.@ore ? "o" : "h") + (.@day % (.@ore ? 14 : 20) + 1);
+		.@here = strnpcinfo(2) == .@hot$;
+		.@today = .@day % getarraysize(.@focus);
+		mes "[" + strnpcinfo(1) + "] 今日剩 " + .@left + " 次";
+		if (.@rank < 2)
+			.@next$ = "，再采到 " + (.@steps[.@rank + 1] - .@skill) + (.@rank ? " 件可加强偏向。" : " 件可在任意点选材。");
+		else .@next$ = "，选材偏向已满。";
+		mes "熟练 " + .@skill + "/" + .@steps[2] + .@next$;
+		if (getmapxy(.@map$, .@x, .@y, BL_NPC, strnpcinfo(1) + "#" + .@hot$) == 0)
+			mes "今日线索：" + .@map$ + " (" + .@x + "," + .@y + ")，" + getitemname(.@focus[.@today]) + "。";
+		if (.@here) mes "^0000FF就在这里！^000000今日材料不限熟练，另有额外偏向。";
+		.@n = 0;
+		.@targets = 0;
+		.@menu$ = "普通采集:";
+		for (.@i = 0; .@i < getarraysize(.@focus); .@i++) {
+			.@hot = .@here && .@today == .@i;
+			if (!.@rank && !.@hot) continue;
+			.@to = inarray(.@item, .@focus[.@i]);
+			if (.@to < 0 || .@to >= getarraysize(.@w)) continue;
+			// 菜单和实际抽取共用同一份偏移；仅显示时四舍五入到 0.1%。
+			.@n++;
+			.@choice[.@n] = .@to;
+			.@targets |= 1 << .@to;
+			.@shift[.@n] = .@power[.@rank] + (.@hot ? 55 : 0);
+			.@base = (.@w[.@to] * 1000 + .@total / 2) / .@total;
+			.@rate = ((.@w[.@to] + .@shift[.@n]) * 1000 + .@total / 2) / .@total;
+			.@menu$ += (.@hot ? "今日：" : "偏向：") + getitemname(.@focus[.@i]) + sprintf(" %d.%d%%→%d.%d%%:", .@base / 10, .@base % 10, .@rate / 10, .@rate % 10);
+		}
+		if (.@left <= 0) {
+			mes "今日次数已用完，仍可免费查材料。";
+			if (select(.@more$) != 2) close;
+		}
+		else {
+			mes "每次 3 秒，随机采一件。开始才扣次，中断不退。";
+			if (.@n) mes "目标概率（普通→选材），只调整普通材料的比例。";
+			.@pick = select(.@menu$ + .@more$) - 1;
+			if (.@pick != .@n + 2) break;
+		}
+		clear;
+		callfunc "F_CzGatherRoutes", .@item, .@focus, .@targets, .@left, .@day, .@focus[.@today], .@steps[1];
+		clear;
+	}
+	if (.@pick < 0 || .@pick > .@n) close;
+	if (.@pick) {
+		.@to = .@choice[.@pick];
+		.@from = .@to == 0 ? 1 : 0;
+		.@w[.@from] -= .@shift[.@pick];
+		.@w[.@to] += .@shift[.@pick];
+	}
+	close2;
+	// 不缩短原互动距离；换人、换点、移位或熟练变化后不能沿用旧菜单。
+	if (.@cid != getcharid(0) || .@site$ != strnpcinfo(3) || .@start$ != strnpcinfo(4) || isdead() ||
+	    getmapxy(.@pos$, .@x, .@y, BL_PC) || .@pos$ != .@start$ || .@x != .@px || .@y != .@py ||
+	    .@skill != getd(.@var$ + "_mastery")) {
+		dispbottom "位置或熟练已变化，请重新点选采集点。未扣次数。";
+		return;
+	}
+	if (.@day != gettime(DT_DAYOFYEAR) || callfunc("F_CzDailyLeft", .@var$, 150) <= 0) {
+		dispbottom "线索或次数已变化，重新查看后再采。";
+		return;
+	}
+	// 最终只抽一件。每种候选分别预检，不要求同时装下整池。
+	for (.@i = 0; .@i < getarraysize(.@item); .@i++) {
+		if (!checkweight(.@item[.@i], 1)) {
+			dispbottom "背包装不下" + getitemname(.@item[.@i]) + "，请检查空格、负重和堆叠，未扣次数。";
+			return;
+		}
+	}
+	callfunc "F_CzDailyUse", .@var$;
+	progressbar "00ff00", 3;
 	.@p = callfunc("F_CzPick", .@w);
-	callfunc "F_CzGive", .@item[.@p], 1;
+	if (.@p < 0 || .@p >= getarraysize(.@item)) {
+		dispbottom "采集结果异常，未发放材料，次数已用。";
+		return;
+	}
+	.@loot = .@item[.@p];
+	.@before = countitem(.@loot);
+	if (checkweight(.@loot, 1)) getitem .@loot, 1;
+	if (countitem(.@loot) != .@before + 1) {
+		dispbottom getitemname(.@loot) + "未能放入背包，不计熟练和委托。次数已用，不补发。";
+		return;
+	}
+	dispbottom "获得 " + getitemname(.@loot) + " x1" + (.@pick && .@p == .@to ? "（采中目标）" : "");
+	if (.@skill < .@steps[2]) {
+		.@skill++;
+		setd .@var$ + "_mastery", .@skill;
+		dispbottom (.@ore ? "采矿" : "采药") + "熟练 " + .@skill + "/" + .@steps[2] + (.@skill == .@steps[1] ? "，已解锁自由选材！" : "");
+	}
+	callfunc "F_CzDayLife";
+	return;
+}
+
+// 只读：本池、可选材种类、本点已解锁位、剩余次数、日序、今日材料、解锁熟练。
+function	script	F_CzGatherRoutes	{
+	.@size = getarraysize(getarg(0));
+	for (.@i = 0; .@i < .@size; .@i++) {
+		.@id[.@i] = getelementofarray(getarg(0), .@i);
+		.@out = callsub(L_CzGatherRecipe, .@id[.@i], 0);
+		.@list$ += (.@out ? getitemname(.@out) : "未收录") + " ← " + getitemname(.@id[.@i]) + ":";
+	}
+	while (1) {
+		mes "[按用途找材料] " + strnpcinfo(1);
+		mes "成品 ← 本点材料。点一项查一份用料，不扣次数，不会开始采集。";
+		mes "每种材料举一例，技能、工具、费用和成功率以实际制作为准。";
+		mes "要查选材概率和地点可看生活手册，返回采集菜单后另选才开始。";
+		.@k = select(.@list$ + "返回采集菜单:离开") - 1;
+		if (.@k < 0 || .@k > .@size) close;
+		if (.@k == .@size || getarg(4) != gettime(DT_DAYOFYEAR)) return;
+		.@mat = .@id[.@k];
+		.@tries = 1;
+		while (1) {
+			clear;
+			mes "[" + getitemname(.@mat) + "] 随身 " + countitem(.@mat) + " 件";
+			if (getarg(3) <= 0) mes "今日次数已用完，以下只显示选材条件。";
+			if (getarg(2) & (1 << .@k))
+				mes "本点已解锁此材料偏向，只提高概率，不保证采中。";
+			else if (inarray(getarg(1), .@mat) < 0)
+				mes "此材料只能随机采到，不能选作偏向。";
+			else if (.@mat == getarg(5))
+				mes "本点暂不可偏向。可去今日线索点，或练到熟练 " + getarg(6) + "。";
+			else
+				mes "本点暂不可偏向。熟练 " + getarg(6) + " 后可自由选材。";
+			callsub L_CzGatherRecipe, .@mat, .@tries;
+			.@nav = select("换材料查看:返回采集菜单（另选才开始）:离开:按份备料:重查随身");
+			if (.@nav != 4 && .@nav != 5) break;
+			if (.@nav == 4) {
+				clear;
+				mes "[按份备料] 先选范围，再选尝试次数。选 0 保留原次数，不扣材料。";
+				.@band = select("0（取消）:1～10:11～20:21～30:31～40:41～50:51～60:61～70:71～80:81～90:91～99") - 1;
+				if (.@band < 0 || .@band > 10) close;
+				if (.@band) {
+					.@base = (.@band - 1) * 10;
+					.@span = .@band == 10 ? 9 : 10;
+					.@options$ = "0（取消）";
+					for (.@i = 1; .@i <= .@span; .@i++)
+						.@options$ += ":" + (.@base + .@i) + " 次";
+					.@offset = select(.@options$) - 1;
+					if (.@offset < 0 || .@offset > .@span) close;
+					if (.@offset) .@tries = .@base + .@offset;
+				}
+			}
+			if (getarg(4) != gettime(DT_DAYOFYEAR)) return;
+		}
+		if (.@nav == 2) return;
+		if (.@nav != 1) close;
+		clear;
+	}
+
+L_CzGatherRecipe:
+	// 首列为成品，后面每两列为材料和数量。制作表中数量 0 为须携带、不消耗。
+	.@id = getarg(0);
+	switch (.@id) {
+	// re/produce_db.txt：制药、入门制作、料理、冶炼。
+	case 507: setarray .@parts[0], 501, 7144,0, 507,1, 1093,1; break;
+	case 508: setarray .@parts[0], 503, 7144,0, 508,1, 1093,1; break;
+	case 509: setarray .@parts[0], 504, 7144,0, 509,1, 1093,1; break;
+	case 510: setarray .@parts[0], 505, 7144,0, 510,1, 911,1, 1093,1; break;
+	case 511: setarray .@parts[0], 12846, 11058,0, 512,1, 511,1; break;
+	case 705: setarray .@parts[0], 706, 11058,0, 705,200, 938,200; break;
+	case 711: setarray .@parts[0], 12089, 7480,0, 517,10, 526,5, 711,20, 7454,4, 508,5, 509,10, 507,5; break;
+	case 706: setarray .@parts[0], 12100, 7481,0, 1022,10, 706,2, 1033,10, 7100,10, 610,4, 7454,1, 7452,1, 709,2; break;
+	case 1002: setarray .@parts[0], 998, 1002,1; break;
+	case 998:
+	case 1003: setarray .@parts[0], 999, 998,5, 1003,1; break;
+	case 1010: setarray .@parts[0], 13040, 11058,0, 935,10, 955,10, 1010,1; break;
+	// barter_refine_1、Func_Socket 与 obb_quest 的交物阶段，非本站制作。
+	case 756: setarray .@parts[0], 984, 756,5; break;
+	case 757: setarray .@parts[0], 985, 757,5; break;
+	case 1011: setarray .@parts[0], 1906, 1905,1, 1011,10; break;
+	case 7053: setarray .@parts[0], 603, 7054,10, 965,15, 964,10, 7053,50; break;
+	default:
+		if (getarg(1)) mes "本页未收录该材料的用量。";
+		return 0;
+	}
+	if (!getarg(1)) return .@parts[0];
+	if (.@parts[1] == 7144) mes "炼金术士制药，施放技能另需" + getitemname(7134) + "，不是药师代制。";
+	if (.@parts[1] == 11058) mes "入门合成：基础等级低于 20 时使用" + getitemname(12849) + "。手册和工具可到 iz_ac01 (68,49) 查看。";
+	if (.@id == 711 || .@id == 706) mes "料理书处方，另需料理工具，非老饕菜单。";
+	if (.@id == 1002 || .@id == 998 || .@id == 1003) mes "铁匠冶炼，另需" + getitemname(612) + "，可能失败。";
+	if (.@id == 756 || .@id == 757) mes "矿石兑换：prt_in (63,69)。";
+	if (.@id == 1011) mes "武器打孔：prt_in (33,70)，2 孔→3 孔，一次另收 300000 金币，失败会损毁装备。";
+	if (.@id == 7053) mes "任务交物奖励：comodo (68,195)，须到达对应剧情阶段，非普通兑换。";
+	if (.@id == 1011 || .@id == 7053) mes "仅按单次用量折算，不表示可批量打孔或重复交任务。";
+	mes "只核对表内材料，技能、工具和费用另计，不保证产出。";
+	mes getitemname(.@parts[0]) + (getarg(1) == 1 ? " 一份用料" : " 尝试 " + getarg(1) + " 次的用料") + "（随身 / 需要，不含租赁）";
+	for (.@j = 1; .@j < getarraysize(.@parts); .@j += 2) {
+		.@part = .@parts[.@j];
+		.@qty = .@parts[.@j + 1];
+		.@need = max(1, .@qty * getarg(1));
+		.@have = countitem(.@part);
+		mes (.@part == .@id ? "[本材] " : "") + getitemname(.@part) + " " + .@have + "/" + .@need +
+		    (.@have < .@need ? "，缺 " + (.@need - .@have) : "，已足") + (.@qty ? "" : "（携带不耗）");
+	}
 	return;
 }
 
@@ -244,52 +809,260 @@ ein_dun01,176,17,0	duplicate(cz_ore)	矿脉#o14	1614
 // 料理与酿酒：用农场蔬果、钓到的鱼做菜，吃了 30 分钟加能力（和官方料理效果互相覆盖）
 //------------------------------------------------------------
 prontera,166,185,4	script	老饕::cz_cook	4_COOK,{
-	mes "[老饕]";
-	mes "好食材做好菜，好果子酿好酒！";
-	mes "材料带来，我当场做给你吃。";
-	mes "吃了 30 分钟内能力会提升。";
-	next;
-	// 名字, 效果说明, 状态, 数值, 材料1, 数量1, 材料2, 数量2, Zeny
+	// 收藏、品尝记录按原配方下标存位，不影响旧的六份资产合同。
 	setarray .@name$[0], "葡萄酒", "苹果酒", "胡萝卜浓汤", "香烤鲜鱼", "水果拼盘", "柠檬蜂蜜茶";
 	setarray .@desc$[0], "STR +3", "AGI +3", "VIT +3", "DEX +3", "INT +3", "LUK +3";
 	setarray .@sc[0], SC_STRFOOD, SC_AGIFOOD, SC_VITFOOD, SC_DEXFOOD, SC_INTFOOD, SC_LUKFOOD;
+	setarray .@cash[0], SC_FOOD_STR_CASH, SC_FOOD_AGI_CASH, SC_FOOD_VIT_CASH, SC_FOOD_DEX_CASH, SC_FOOD_INT_CASH, SC_FOOD_LUK_CASH;
 	setarray .@m1[0], 514, 512, 515, 579, 578, 568;
 	setarray .@n1[0], 6, 8, 6, 3, 4, 3;
 	setarray .@m2[0], 0, 0, 517, 0, 582, 518;
 	setarray .@n2[0], 0, 0, 2, 0, 2, 1;
 	setarray .@cost[0], 1000, 800, 800, 800, 1000, 1000;
+	.@count = getarraysize(.@name$);
+L_CzDishes:
+	mes "[老饕] " + (.@only ? "我的收藏" : "今日菜单");
+	mes "选菜查缺料、试算份数或收藏。自选套餐可逐道点餐，每种最多一份。";
+	mes "当场吃，不发成品。同类效果达到 +3 或更强时不能再吃。";
 	.@menu$ = "";
-	for (.@i = 0; .@i < getarraysize(.@name$); .@i++)
-		.@menu$ += .@name$[.@i] + "（" + .@desc$[.@i] + "）:";
-	.@k = select(.@menu$ + "不吃了") - 1;
-	if (.@k >= getarraysize(.@name$))
+	.@size = 0;
+	for (.@i = 0; .@i < .@count; .@i++) {
+		.@star = cz_cook_fav & (1 << .@i);
+		if (.@only && !.@star) continue;
+		.@order[.@size] = .@i;
+		.@size++;
+		.@menu$ += (.@star ? "[藏] " : "") + .@name$[.@i] + " " + .@desc$[.@i] + ((cz_cook_taste & (1 << .@i)) ? " 已尝" : "") + ":";
+	}
+	if (!.@size) mes "还没有收藏。去全部菜单选一道菜，点加入收藏。";
+	.@pick = select(.@menu$ + (.@only ? "全部菜单" : "我的收藏") + ":自选套餐:不吃了:现在能点什么") - 1;
+	if (.@pick == .@size + 3) {
+		clear;
+		goto L_CzReady;
+	}
+	if (.@pick < 0 || .@pick > .@size + 1) close;
+	clear;
+	if (.@pick == .@size) {
+		.@only = !.@only;
+		goto L_CzDishes;
+	}
+	.@combo = (.@pick == .@size + 1);
+L_CzChoose:
+	.@tray = 0;
+	.@done = 0;
+	if (!.@combo) {
+		.@k = .@order[.@pick];
+		.@bit = 1 << .@k;
+		.@tray = .@bit;
+		.@parts = 1;
+	}
+L_CzPrep:
+	// 每种菜独占一种效果，六份配方也没有共用材料。只快照本桌，试算数量不参与结算。
+	.@wallet = Zeny;
+	if (.@tray) getinventorylist;
+	for (.@i = 0; .@i < .@count; .@i++) {
+		if (!(.@tray & (1 << .@i))) continue;
+		.@have1[.@i] = callsub(L_CzStock, .@m1[.@i]);
+		if (.@m2[.@i]) .@have2[.@i] = callsub(L_CzStock, .@m2[.@i]);
+		.@food[.@i] = getstatus(.@sc[.@i], 1);
+		.@boost[.@i] = getstatus(.@cash[.@i], 1);
+	}
+	if (.@combo) goto L_CzTray;
+	.@a = .@have1[.@k];
+	.@max = min(.@a / .@n1[.@k], Zeny / .@cost[.@k]);
+	.@need = .@n1[.@k] * .@parts;
+	mes "[老饕] " + .@name$[.@k] + " · " + .@desc$[.@k];
+	mes .@parts + " 份备料试算（可用 / 所需）";
+	mes getitemname(.@m1[.@k]) + " " + .@a + "/" + .@need + (.@a < .@need ? "，缺 " + (.@need - .@a) : "，已足");
+	if (.@m2[.@k]) {
+		.@b = .@have2[.@k];
+		.@need = .@n2[.@k] * .@parts;
+		.@max = min(.@max, .@b / .@n2[.@k]);
+		mes getitemname(.@m2[.@k]) + " " + .@b + "/" + .@need + (.@b < .@need ? "，缺 " + (.@need - .@b) : "，已足");
+	}
+	.@fee = .@cost[.@k] * .@parts;
+	mes "手工费 " + .@fee + " Zeny" + (Zeny < .@fee ? "，缺 " + (.@fee - Zeny) : "，已足");
+	mes "材料和钱够 " + .@max + " 份。多份仅供试算，同道菜一次只吃一份。";
+	mes .@m1[.@k] == 579 ? "想钓鱼就去艾尔贝塔 (236,108)，看漂收竿。" : "蔬果可去西边的农场种，其他材料在生活手册查来源。";
+	.@action = select((.@parts > 1 ? "回到一份" : (.@max ? "查看一份并确认" : "查看补料线索")) + ":试算份数（不扣费）:" + ((cz_cook_fav & .@bit) ? "取消收藏" : "加入收藏") + ":换一道菜:离开");
+	if (.@action < 1 || .@action >= 5) close;
+	clear;
+	if (.@action == 4) goto L_CzDishes;
+	if (.@action == 3) {
+		cz_cook_fav = cz_cook_fav ^ .@bit;
+		goto L_CzPrep;
+	}
+	if (.@action == 2) {
+		mes "[老饕] 试算 1～99 份，不扣材料或钱。输入 0 取消。";
+		if (input(.@qty, 0, 99) != 0) close;
+		if (.@qty > 0) .@parts = .@qty;
+		clear;
+		goto L_CzPrep;
+	}
+	if (.@parts > 1) {
+		.@parts = 1;
+		goto L_CzPrep;
+	}
+	if (!.@max) {
+		mes "[老饕] " + (.@m1[.@k] == 579 ? "料理助手也卖鱼，普隆德拉 (156,212)。" : "农场管理员在普隆德拉 (164,185)。");
+		if (.@m2[.@k] == 517) mes "肉商在普隆德拉 (64,125)。";
+		if (.@m2[.@k] == 518) mes "蜂蜜可去 prt_fild05 找蜂兵。";
 		close;
-	mes "[老饕]";
-	mes .@name$[.@k] + "要用：";
-	mes "· " + getitemname(.@m1[.@k]) + " x" + .@n1[.@k];
-	if (.@m2[.@k])
-		mes "· " + getitemname(.@m2[.@k]) + " x" + .@n2[.@k];
-	mes "· 手工费 " + .@cost[.@k] + " Zeny";
-	next;
-	if (select("做吧:算了") == 2)
-		close;
-	.@enough = (countitem(.@m1[.@k]) >= .@n1[.@k] && Zeny >= .@cost[.@k]);
-	if (.@m2[.@k]) {	// 脚本里的 && 不短路，countitem(0) 会报错，所以分开判断
-		if (countitem(.@m2[.@k]) < .@n2[.@k])
-			.@enough = 0;
+	}
+	goto L_CzNextDish;
+
+L_CzReady:
+	.@wallet = Zeny;
+	mes "[老饕] 现在能点什么 · 持有 " + .@wallet + " Zeny";
+	mes "全部菜品按单点一份估算，仅供参考。选菜只看详情，以确认时的复核为准。";
+	mes "只计单堆普通食材，含保护品、特殊品或有多堆的食材按零计。";
+	getinventorylist;
+	.@menu$ = "";
+	.@size = 0;
+	for (.@i = 0; .@i < .@count; .@i++) {
+		.@why$ = "";
+		.@a = callsub(L_CzStock, .@m1[.@i]);
+		if (.@a < .@n1[.@i]) .@why$ += " 缺" + getitemname(.@m1[.@i]) + " x" + (.@n1[.@i] - .@a);
+		if (.@m2[.@i]) {
+			.@b = callsub(L_CzStock, .@m2[.@i]);
+			if (.@b < .@n2[.@i]) .@why$ += " 缺" + getitemname(.@m2[.@i]) + " x" + (.@n2[.@i] - .@b);
+		}
+		if (.@wallet < .@cost[.@i]) .@why$ += " 缺" + (.@cost[.@i] - .@wallet) + " Zeny";
+		if (getstatus(.@sc[.@i], 1) >= 3 || getstatus(.@cash[.@i], 1) >= 3) .@why$ += " 同类效果已达 +3 或更强";
+		mes .@name$[.@i] + " " + .@desc$[.@i] + " " + .@cost[.@i] + " Zeny" + (.@why$ == "" ? " 可点" : " 暂不可点：" + .@why$);
+		if (.@why$ != "") continue;
+		.@order[.@size] = .@i;
+		.@size++;
+		.@menu$ += .@name$[.@i] + " " + .@desc$[.@i] + ":";
+	}
+	if (!.@size) mes "现在没有能点的菜。";
+	.@pick = select(.@menu$ + "重查:返回菜单") - 1;
+	if (.@pick < 0 || .@pick > .@size + 1) close;
+	clear;
+	if (.@pick == .@size) goto L_CzReady;
+	if (.@pick == .@size + 1) goto L_CzDishes;
+	// 只带回菜号，原单点详情重新核对，不沿用本页的库存和余额。
+	.@combo = 0;
+	goto L_CzChoose;
+
+L_CzTray:
+	mes "[老饕] 自选套餐";
+	mes "点菜名选入或移除，每种一份。备齐后按菜单顺序逐道确认，随时可停。";
+	.@menu$ = "";
+	.@goal = 0;
+	.@ready = 0;
+	.@blocked = 0;
+	.@fee = 0;
+	for (.@i = 0; .@i < .@count; .@i++) {
+		.@take = .@tray & (1 << .@i);
+		.@menu$ += (.@take ? "[选] " : "") + .@name$[.@i] + " " + .@desc$[.@i] + ":";
+		if (!.@take) continue;
+		.@goal++;
+		.@fee += .@cost[.@i];
+		.@why$ = "";
+		if (.@have1[.@i] < .@n1[.@i]) .@why$ += " 缺" + getitemname(.@m1[.@i]) + " x" + (.@n1[.@i] - .@have1[.@i]);
+		if (.@m2[.@i] && .@have2[.@i] < .@n2[.@i]) .@why$ += " 缺" + getitemname(.@m2[.@i]) + " x" + (.@n2[.@i] - .@have2[.@i]);
+		if (.@why$ == "") .@ready++;
+		if (.@food[.@i] >= 3 || .@boost[.@i] >= 3) {
+			.@blocked = 1;
+			.@why$ += " 同类已生效";
+		}
+		mes .@name$[.@i] + " " + .@cost[.@i] + " Zeny" + (.@why$ == "" ? " 料齐" : .@why$);
+	}
+	mes "已选 " + .@goal + " 道，材料够 " + .@ready + " 道。";
+	mes "共 " + .@fee + " Zeny" + (.@wallet < .@fee ? "，缺 " + (.@fee - .@wallet) : "，已足");
+	.@start = .@goal && .@ready == .@goal && !.@blocked && .@wallet >= .@fee;
+	if (.@goal && !.@start) mes "可移除缺料、钱不够或效果冲突的菜再开始。";
+	.@pick = select(.@menu$ + "返回菜单" + (.@start ? ":查看第一道" : "")) - 1;
+	if (.@pick < 0 || .@pick > .@count + 1) close;
+	clear;
+	if (.@pick == .@count) goto L_CzDishes;
+	if (.@pick < .@count) {
+		.@tray = .@tray ^ (1 << .@pick);
+		goto L_CzPrep;
+	}
+	if (!.@start) close;
+
+L_CzNextDish:
+	.@k = 0;
+	while (.@k < .@count && !(.@tray & (1 << .@k))) .@k++;
+	if (.@k >= .@count) close;
+	.@bit = 1 << .@k;
+	if (.@combo) mes "套餐第 " + (.@done + 1) + "/" + .@goal + " 道，仅扣本份。";
+	mes "[老饕] 确认当场吃一份" + .@name$[.@k] + "？";
+	mes .@desc$[.@k] + "，持续 30 分钟，可能覆盖同类效果，不发成品。";
+	mes getitemname(.@m1[.@k]) + " x" + .@n1[.@k];
+	if (.@m2[.@k]) mes getitemname(.@m2[.@k]) + " x" + .@n2[.@k];
+	mes "手工费 " + .@cost[.@k] + " Zeny。";
+	if (select("先不做:确认扣料和手工费，吃一份") != 2) close;
+	// 单点和套餐都只结算刚确认的一份。复核至扣费之间不让出对话，变动即停。
+	getinventorylist;
+	.@a = callsub(L_CzStock, .@m1[.@k]);
+	.@enough = (.@a >= .@n1[.@k] && .@a == .@have1[.@k] && Zeny >= .@cost[.@k] && Zeny == .@wallet);
+	if (.@m2[.@k]) {
+		.@b = callsub(L_CzStock, .@m2[.@k]);
+		if (.@b < .@n2[.@k] || .@b != .@have2[.@k]) .@enough = 0;
 	}
 	if (!.@enough) {
-		mes "[老饕]";
-		mes "材料或者钱不够呀。";
+		mes "材料或钱不足或已变动。已停止，本份未扣料或手工费。";
+		close;
+	}
+	if (getstatus(.@sc[.@k], 1) > 3 || getstatus(.@cash[.@k], 1) > 3) {
+		mes "已有更强的同类料理效果，未扣料或手工费。";
+		close;
+	}
+	if (getstatus(.@sc[.@k], 1) == 3 || getstatus(.@cash[.@k], 1) == 3) {
+		mes "同类料理仍在生效，请稍后再吃。未扣料或手工费。";
+		close;
+	}
+	if (getstatus(.@sc[.@k], 1) != .@food[.@k] || getstatus(.@cash[.@k], 1) != .@boost[.@k]) {
+		mes "料理状态已变动。已停止，本份未扣料或手工费。";
+		close;
+	}
+	sc_start .@sc[.@k], 1800000, 3;
+	if (getstatus(.@sc[.@k], 1) != 3) {
+		mes "料理效果未生效，未扣料或手工费。";
 		close;
 	}
 	delitem .@m1[.@k], .@n1[.@k];
-	if (.@m2[.@k])
+	if (countitem(.@m1[.@k]) != .@a - .@n1[.@k]) goto L_CzCookError;
+	if (.@m2[.@k]) {
 		delitem .@m2[.@k], .@n2[.@k];
+		if (countitem(.@m2[.@k]) != .@b - .@n2[.@k]) goto L_CzCookError;
+	}
 	Zeny -= .@cost[.@k];
-	sc_start .@sc[.@k], 1800000, 3;
+	.@wallet -= .@cost[.@k];
+	if (Zeny != .@wallet) goto L_CzCookError;
+	cz_cook_taste = cz_cook_taste | .@bit;
+	callfunc "F_CzDayLife";
 	specialeffect2 EF_HEAL2;
+	clear;
 	mes "[老饕]";
 	mes "趁热吃！" + .@name$[.@k] + "，" + .@desc$[.@k] + "，持续 30 分钟。";
+	if (!.@combo) close;
+	.@tray = .@tray & ~.@bit;
+	.@done++;
+	mes "本份已扣 " + .@cost[.@k] + " Zeny。已吃 " + .@done + "/" + .@goal + " 道，剩 " + (.@goal - .@done) + " 道。";
+	if (!.@tray || .@done >= .@goal) close;
+	if (select("停止上菜:继续下一道") != 2) close;
+	clear;
+	goto L_CzNextDish;
+
+L_CzCookError:
+	mes "本份结算异常，已停止。请先核对效果、背包和钱，不要重复制作。";
 	close;
+
+L_CzStock:
+	// delitem 按编号选堆，不能排除收藏或租赁。只接受核对过的单堆普通食材。
+	// 清单只刷新 count 行；先限行号，不能取上次清单尾部。子过程只读本次清单和参数。
+	.@id = getarg(0);
+	.@row = inarray(@inventorylist_id, .@id);
+	if (.@row < 0 || .@row >= @inventorylist_count) return 0;
+	.@n = countitem(.@id);
+	if (@inventorylist_amount[.@row] != .@n || rentalcountitem(.@id) || @inventorylist_favorite[.@row] ||
+	    @inventorylist_bound[.@row] || @inventorylist_equip[.@row] || @inventorylist_uniqueid$[.@row] != "0" ||
+	    countitem4(.@id, 1, 0, 0, 0, 0, 0, 0, 0, .@zero, .@zero, .@zero) != .@n) {
+		mes getitemname(.@id) + " 含保护品、特殊品或有多堆，请先分开存放。";
+		return 0;
+	}
+	return .@n;
 }

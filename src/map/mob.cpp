@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -26,6 +27,8 @@
 #include "achievement.hpp"
 #include "battle.hpp"
 #include "clif.hpp"
+#include "cz_instance.hpp"
+#include "cz_training_mob.hpp"
 #include "elemental.hpp"
 #include "guild.hpp"
 #include "homunculus.hpp"
@@ -1170,6 +1173,7 @@ int32 mob_spawn (mob_data *md)
 
 	memset(&md->state, 0, sizeof(md->state));
 	status_calc_mob(md, SCO_FIRST);
+	cz_instance::on_spawn(*md);
 	md->attacked_id = 0;
 	md->norm_attacked_id = 0;
 	md->target_id = 0;
@@ -2927,6 +2931,49 @@ map_session_data* mob_data::get_mvp_player(map_session_data* first_sd) {
 	return mvp_sd;
 }
 
+// Damage callbacks run before mob_dead(), including the last hit. Test spawn
+// provenance here, not the transient death state. Award eligibility is stricter.
+bool mob_is_training_target(const mob_data& md) {
+	if (!md.db || !md.spawn || md.state.npc_killmonster || md.state.rebirth ||
+		md.spawn->id != md.mob_id || md.spawn->m != md.m || md.db->id != static_cast<uint32>(md.mob_id) ||
+		md.master_id || md.special_state.ai != AI_NONE || md.special_state.clone || mob_is_clone(md.mob_id) ||
+		md.guardian_data || md.bg_id || md.deletetimer != INVALID_TIMER || md.npc_event[0] || md.idle_event[0])
+		return false;
+
+	// An event script can also declare a permanent "monster" with an ordinary mob ID.
+	const std::string_view path(md.spawn->filepath);
+	if ((path.find("npc/re/mobs/fields/") != 0 && path.find("npc/re/mobs/dungeons/") != 0 &&
+		path != "npc/re/mobs/verus.txt") || path.find("npc/re/mobs/dungeons/gld_") == 0 ||
+		path == "npc/re/mobs/dungeons/teg_dun.txt")
+		return false;
+
+	const auto& db = *md.db;
+	if (md.spawn->state.boss || md.state.boss || md.status.class_ != CLASS_NORMAL || db.status.class_ != CLASS_NORMAL ||
+		((md.status.mode | db.status.mode) & (MD_MVP | MD_FIXEDITEMDROP | MD_STATUSIMMUNE | MD_SKILLIMMUNE)) ||
+		status_has_mode(&db.status, MD_IGNOREMELEE | MD_IGNOREMAGIC | MD_IGNORERANGED | MD_IGNOREMISC) ||
+		db.mexp || !db.mvpitem.empty() || (!db.base_exp && !db.job_exp) || util::vector_exists(db.race2, RC2_TREASURE))
+		return false;
+
+	const map_data* data = map_getmapdata(md.m);
+	return data && data->cell && !data->instance_id && !data->zone && !mapdata_flag_vs2(data) &&
+		!data->getMapFlag(MF_TOWN) && !data->getMapFlag(MF_NOBASEEXP) && !data->getMapFlag(MF_NOJOBEXP) &&
+		!data->getMapFlag(MF_NOMOBLOOT) && !data->getMapFlag(MF_NORENEWALEXPPENALTY) &&
+		!data->getMapFlag(MF_NORENEWALDROPPENALTY);
+}
+
+#ifdef RENEWAL_DROP
+static bool mob_is_training_drop(const item_data& item) {
+	if (!item.flag.available || item.flag.group || item.flag.guid || item.flag.trade_restriction.drop ||
+		item.flag.trade_restriction.trade || item.flag.trade_restriction.sell)
+		return false;
+
+	if (item.type == IT_CARD)
+		return item.subtype == CARD_NORMAL && item.equip && cz_training_mob::listed(cz_training_mob::cards, item.nameid);
+	return item.type == IT_ETC && !item.script && !item.equip_script && !item.unequip_script &&
+		cz_training_mob::listed(cz_training_mob::materials, item.nameid);
+}
+#endif
+
 /*==========================================
  * Signals death of mob.
  * type&1 -> no drops, type&2 -> no exp
@@ -3069,6 +3116,9 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 
 	// Determine MVP (need to do it here so that it's not influenced by first attacker bonus below)
 	map_session_data* mvp_sd = md->get_mvp_player(first_sd);
+	// A script/command may kill a previously damaged monster with a stale damage log.
+	const bool training_kill = src && src->m == md->m && md->state.skillstate == MSS_DEAD &&
+		md->status.hp == 0 && mob_is_training_target(*md);
 
 	if(battle_config.exp_calc_type == 2 && count > 1) {	//Apply first-attacker 200% exp share bonus
 		s_dmglog& entry = md->dmglog[0];
@@ -3209,7 +3259,9 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 				if(base_exp || job_exp) {
 					if( entry.flag != MDLF_PET || battle_config.pet_attack_exp_to_master ) {
 #ifdef RENEWAL_EXP
-						int32 rate = pc_level_penalty_mod( tmpsd[i], PENALTY_EXP, nullptr, md );
+						uint16 rate = pc_level_penalty_mod( tmpsd[i], PENALTY_EXP, nullptr, md );
+						if (training_kill)
+							rate = pc_training_penalty(tmpsd[i], md, rate);
 						if (rate != 100) {
 							if (base_exp)
 								base_exp = (t_exp)cap_value(apply_rate(base_exp, rate), 1, MAX_EXP);
@@ -3217,7 +3269,8 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 								job_exp = (t_exp)cap_value(apply_rate(job_exp, rate), 1, MAX_EXP);
 						}
 #endif
-						pc_gainexp(tmpsd[i], md, base_exp, job_exp, 0);
+						pc_gainexp(tmpsd[i], md, base_exp, job_exp, 0,
+							training_kill ? e_exp_source::regular_kill : e_exp_source::legacy);
 					}
 				}
 				if(zeny) // zeny from mobs [Valaris]
@@ -3226,7 +3279,7 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 		}
 
 		for( i = 0; i < pnum; i++ ) //Party share.
-			party_exp_share(pt[i].p, md, pt[i].base_exp,pt[i].job_exp,pt[i].zeny);
+			party_exp_share(pt[i].p, md, pt[i].base_exp, pt[i].job_exp, pt[i].zeny, training_kill);
 
 	} //End EXP giving.
 
@@ -3257,7 +3310,11 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 		int32 drop_rate, drop_modifier = 100;
 
 #ifdef RENEWAL_DROP
-		drop_modifier = pc_level_penalty_mod( first_sd != nullptr ? first_sd : second_sd != nullptr ? second_sd : third_sd, PENALTY_DROP, nullptr, md );
+		map_session_data* drop_sd = first_sd != nullptr ? first_sd : second_sd != nullptr ? second_sd : third_sd;
+		drop_modifier = pc_level_penalty_mod(drop_sd, PENALTY_DROP, nullptr, md);
+		// Only relax a real down-level farming penalty, never an uphill penalty, zero or bonus.
+		const bool farming = training_kill && drop_sd && drop_sd->status.base_level > md->level &&
+			drop_modifier > 0 && drop_modifier < 100;
 #endif
 
 		std::shared_ptr<s_item_drop_list> dlist = std::make_shared<s_item_drop_list>();
@@ -3329,7 +3386,12 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 			if (it == nullptr)
 				continue;
 
-			drop_rate = mob_getdroprate(src, md->db, entry->rate, drop_modifier, md);
+			int32 item_modifier = drop_modifier;
+#ifdef RENEWAL_DROP
+			if (farming && mob_is_training_drop(*it))
+				item_modifier = 100;
+#endif
+			drop_rate = mob_getdroprate(src, md->db, entry->rate, item_modifier, md);
 
 			// attempt to drop the item
 			if (rnd() % 10000 >= drop_rate)
@@ -3462,7 +3524,7 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 			log_mvp_exp = cap_value( log_mvp_exp, 1, MAX_EXP );
 
 			clif_mvp_exp( *mvp_sd, log_mvp_exp );
-			pc_gainexp( mvp_sd, md, log_mvp_exp, 0, 0 );
+			pc_gainexp( mvp_sd, md, log_mvp_exp, 0, 0, e_exp_source::mvp_bonus );
 		}
 
 		if( !(map_getmapflag(m, MF_NOMVPLOOT) || type&1) ) {

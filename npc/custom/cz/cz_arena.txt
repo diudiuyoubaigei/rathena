@@ -1,0 +1,357 @@
+//===== cz 服务器 =============================================
+//= 朋友小战场：只组织双人备战，不改地图规则，不代玩家接受、退出或结算。
+//= .cid 偶数位为发起人，下一位为受邀人；场次号防止旧菜单操作新邀请。
+//= .left 为 0 等准备，正数为倒计时，-1 仅限受邀者手动应邀。
+//= 原生双人房号与角色双重核验。只允许受邀者亲自确认，不自动退房。
+//=============================================================
+prontera,174,185,4	script	朋友小战场::cz_arena	4_M_JOB_KNIGHT1,{
+L_Menu:
+	.@me = getcharid(0);
+	.@i = inarray(.cid, .@me);
+	mes "[朋友小战场]";
+	if (.@i >= 0) {
+		.@s = .@i - .@i % 2;
+		.@ticket = .ticket[.@s];
+		if (.left[.@s] < 0) {
+			.@room = .room[.@s];
+			.@until = .until[.@s];
+			.@host = .cid[.@s];
+			.@invitee = .cid[.@s + 1];
+			.@stale$ = "应邀已过期或信息已变。请用 @czarena 检查原生房间和邀请，不会自动退房或拒绝。";
+			.@ms = callsub(L_InviteMs, .@s, .@i, .@ticket, .@room, .@until, .@host, .@invitee);
+			if (.@ms <= 0) { mes .@stale$; close; }
+			mes .name$[.@s] + " 邀请 " + .name$[.@s + 1];
+			mes "应邀剩余 " + ((.@ms + 999) / 1000) + " 秒。请核对名字，切磋会真实倒地。";
+			if (.@i != .@s + 1) {
+				mes "你是发起人。请关闭对话，留在附近等对方本人确认。";
+				mes "无人应战不会自动退房。@czarena 查询，@czarena leave 退房。";
+				close;
+			}
+			mes "你是受邀人。核对蓝字后选确认并及时关闭对话，或关闭对话后输入 @czarena accept。";
+			mes "@czarena 查询，@czarena reject 拒绝邀请。";
+			.@pick = select("再想想:确认与这位朋友切磋");
+			if (callsub(L_InviteMs, .@s, .@i, .@ticket, .@room, .@until, .@host, .@invitee) <= 0) { mes .@stale$; close; }
+			if (.@pick != 2) close;
+			// close2 也会等待玩家操作，恢复时不能跟随已换场的席位。
+			close2;
+			if (callsub(L_InviteMs, .@s, .@i, .@ticket, .@room, .@until, .@host, .@invitee) <= 0) {
+				dispbottom "[朋友小战场] " + .@stale$;
+				end;
+			}
+			callsub L_Accept, .@s;
+			end;
+		}
+		.@guest = .@i != .@s && !.left[.@s];
+		mes .name$[.@s] + "  对  " + .name$[.@s + 1];
+		if (.left[.@s])
+			mes "正在倒计时，还可以取消。";
+		else if (.@guest) {
+			mes "对方已准备。你同意后倒数 3 秒，再由对方发起原生双人邀请。";
+			mes "看见蓝字后再点我确认，或输入 @czarena accept 才开战。会真实倒地，佣兵可能离队。";
+		} else
+			mes "你已准备，等朋友来这里确认。";
+		mes "剩余约 " + max(0, (.until[.@s] - gettimetick(0) + 999) / 1000) + " 秒。";
+		.@pick = select((.@guest ? "同意备战，开始倒计时" : "继续等待"), "拒绝或取消备战");
+		if (.ticket[.@s] != .@ticket || .cid[.@i] != .@me || .left[.@s] < 0) {
+			mes "这次备战已结束，请查看聊天栏。";
+			close;
+		}
+		if (.@pick == 2) {
+			callsub L_Clear, .@s, "一方取消了备战。";
+			end;
+		}
+		if (!.@guest || .left[.@s]) end;
+		if (gettimetick(0) >= .until[.@s] || !callsub(L_PairOK, .@s)) {
+			callsub L_Clear, .@s, "邀请过期或有人不在场，备战取消。";
+			end;
+		}
+		.left[.@s] = 3;
+		.until[.@s] = gettimetick(0) + 3000;
+		callsub L_Tell, .@s, "双方已准备！3 秒后尝试发出正式邀请，@czarena cancel 可取消。";
+		end;
+	}
+	mes "和朋友一对一切磋，不收费，不发奖。";
+	mes "先退出旧决斗、处理旧邀请。原生决斗退出后有 " + getbattleflag("duel_time_interval") + " 分钟冷却。";
+	mes "真实伤害和倒地，佣兵可能离队。";
+	switch (select("约朋友备战:查询原生决斗:拒绝当前原生邀请:投降或退出原生决斗:规则和指令:离开:一对一出发核对")) {
+	case 1:
+		mes "两人请站在我身边 3 格内，输入朋友完整角色名，注意大小写。";
+		if (input(.@who$, 1, 23)) close;
+		getareaunits BL_PC, "prontera", 171,182,177,188, .@near$;
+		if (inarray(.@near$, .@who$) < 0 || .@who$ == strcharinfo(0)) {
+			mes "附近没有找到这位朋友，不能邀请自己。";
+			close;
+		}
+		.@other = getcharid(0, .@who$);
+		.@aid = getcharid(3, .@who$);
+		mes "对手：" + .@who$;
+		mes "你将进入准备状态。朋友 30 秒内也准备后，倒数 3 秒自动替你发送原生邀请。";
+		mes "请关掉对话留在附近，@czarena cancel 可撤销备战。";
+		if (select("确认准备并邀请:算了") != 1) close;
+		if (inarray(.cid, .@me) >= 0 || inarray(.cid, .@other) >= 0 || @cz_ar_next > gettimetick(0)) {
+			mes "有人正在备战，或你刚发过邀请。请稍后再试。";
+			close;
+		}
+		if (.@aid == getcharid(3) || !callsub(L_Here, getcharid(3), .@me, strcharinfo(0)) ||
+			!callsub(L_Here, .@aid, .@other, .@who$) || !callsub(L_Safe)) {
+			mes "请确认两人都在附近、存活、未摆摊或进聊天室，不在战场及决斗冷却中，且主城规则正常。";
+			close;
+		}
+		.@s = callsub(L_FreeSeat);
+		if (.@s >= 16) {
+			mes "八组备战席都有人了，请稍候。";
+			close;
+		}
+		@cz_ar_next = gettimetick(0) + 15000;
+		if (!getarraysize(.cid)) initnpctimer;
+		setarray .cid[.@s], .@me, .@other;
+		setarray .aid[.@s], getcharid(3), .@aid;
+		setarray .name$[.@s], strcharinfo(0), .@who$;
+		.serial++;
+		.ticket[.@s] = .serial;
+		.until[.@s] = gettimetick(0) + 30000;
+		dispbottom "[朋友小战场] " + strcharinfo(0) + " 约你 1 对 1。30 秒内点主城 (174,185) 的朋友小战场准备，或 @czarena cancel 拒绝。", 0x66CCFF, .@other;
+		dispbottom "[朋友小战场] 已约 " + .@who$ + "，等对方确认。@czarena cancel 可撤销。";
+		end;
+	case 2:
+		callsub L_Info;
+		end;
+	case 3:
+		if (select("不操作:拒绝此刻收到的原生邀请") == 2)
+			atcommand "@reject";
+		end;
+	case 4:
+		if (select("不操作:退出本人当前决斗，可能进入冷却") == 2)
+			atcommand "@leave";
+		end;
+	case 5:
+		mes "核对系统蓝字，20 秒内再点我或输入 @czarena accept。确认后立即可以互攻；房间或对手变化时不会代你应邀。";
+		mes "@czarena 查询；加 cancel 取消备战，加 reject 拒绝原生邀请，加 leave 投降或退房。";
+		mes "备战中断线、倒地、走远或超时即取消。正式邀请和决斗由系统接管，应邀窗口关闭不会自动退房、拒绝或判胜负。";
+		mes "朋友拒绝、离场、掉线或倒地后，你仍可能在房内。请双方各自退出，没人应战也要退房。";
+		close;
+	case 6: close;
+	case 7:
+		clear;
+		callsub L_Readiness;
+		if (select("返回原菜单:离开") != 1) close;
+		clear;
+		goto L_Menu;
+	}
+	close;
+
+// 只核对 NPC 打开时的邀请，不清席或续时。原生房间及邀请仍由 L_Accept 最终核验。
+L_InviteMs:
+	.@s = getarg(0);
+	.@i = getarg(1);
+	if (.left[.@s] != -1 || .ticket[.@s] <= 0 || .ticket[.@s] != getarg(2) ||
+		.room[.@s] <= 0 || .room[.@s] != getarg(3) || .until[.@s] != getarg(4) ||
+		.cid[.@s] != getarg(5) || .cid[.@s + 1] != getarg(6)) return 0;
+	if (.cid[.@i] != getcharid(0) || .aid[.@i] != playerattached() ||
+		.cid[.@s] == .cid[.@s + 1] || .aid[.@s] == .aid[.@s + 1]) return 0;
+	if (!callsub(L_PairOK, .@s)) return 0;
+	return .until[.@s] - gettimetick(0);
+
+// 这里只读本人和公共备战席；原生房间及旧邀请仍由本人另查。
+L_Readiness:
+	mes "[一对一出发核对]";
+	mes "只查本人，不发邀请。双方无需组队。";
+	.@me = getcharid(0);
+	if (inarray(.cid, .@me) >= 0) {
+		mes "你已有约战，请返回原菜单查看进度。";
+		return;
+	}
+	mes "本人：暂无备战。";
+	.@here = callsub(L_Here, getcharid(3), .@me, strcharinfo(0), 1);
+	.@wait = @cz_ar_next - gettimetick(0);
+	if (.@wait > 0) mes "刚发过邀请，请再等 " + ((.@wait + 999) / 1000) + " 秒。";
+	else mes "发邀间隔：无需等待。";
+	.@safe = callsub(L_Safe);
+	mes .@safe ? "主城规则：正常。" : "主城规则不符，暂不能约战。";
+	.@slot = callsub(L_FreeSeat);
+	mes .@slot < 16 ? "备战席：有空位。" : "八组备战席已满，请稍后再来。";
+	mes "关对话后用 @czarena 查原生房间和邀请，有旧约请先处理。";
+	if (.@here && .@wait <= 0 && .@safe && .@slot < 16)
+		mes "本人初检通过。请双方用不同账号站到我身边 3 格内，返回选“约朋友备战”，输入朋友完整角色名再确认。";
+	else mes "请按上方提示处理后再核对。";
+	return;
+
+L_FreeSeat:
+	for (.@s = 0; .@s < 16 && .cid[.@s]; .@s += 2) {}
+	return .@s;
+
+OnInit:
+	bindatcmd "czarena", strnpcinfo(3) + "::OnArena", 0, 100;
+	end;
+
+OnArena:
+	// 仅处理本人即时输入；不接受代执行、排队后丢失参数的确认或动态指令。
+	if (charat(.@atcmd_command$, 0) != "@") end;
+	.@i = inarray(.cid, getcharid(0));
+	.@op$ = .@atcmd_parameters$[0];
+	if (.@i >= 0) .@s = .@i - .@i % 2;
+	if (!.@atcmd_numparameters) {
+		if (.@i >= 0 && .left[.@s] >= 0) {
+			dispbottom "[朋友小战场] " + .name$[.@s] + " 对 " + .name$[.@s + 1] + (.left[.@s] ? " 倒计时中" : " 等待受邀人点 NPC 准备") + "，@czarena cancel 可取消。";
+		} else
+			callsub L_Info;
+	} else if (.@atcmd_numparameters != 1) {
+		dispbottom "[朋友小战场] @czarena 可加一个参数：cancel、accept、reject 或 leave。";
+	} else if (.@op$ == "cancel") {
+		if (.@i >= 0 && .left[.@s] >= 0)
+			callsub L_Clear, .@s, "一方取消了备战。";
+		else
+			dispbottom "[朋友小战场] 没有备战。原生邀请用 @czarena reject，退房用 @czarena leave。";
+	} else if (.@op$ == "accept") {
+		if (.@i < 0 || .@i != .@s + 1 || .left[.@s] != -1) {
+			dispbottom "[朋友小战场] 你现在没有可以确认的备战邀请。";
+			end;
+		}
+		callsub L_Accept, .@s;
+	} else if (.@op$ == "reject" || .@op$ == "leave") {
+		if (.@i >= 0) callsub L_Clear, .@s, "一方退出了本次约战。";
+		if (.@op$ == "reject")
+			atcommand "@reject";
+		else
+			atcommand "@leave";
+	} else
+		dispbottom "[朋友小战场] @czarena 查询，cancel 取消备战，accept 接受本次双人约战，reject 拒绝，leave 退房。";
+	end;
+
+L_Accept:
+	.@s = getarg(0);
+	if (.left[.@s] != -1 || .cid[.@s + 1] != getcharid(0) || .room[.@s] <= 0) return;
+	if (gettimetick(0) >= .until[.@s] || !callsub(L_PairOK, .@s)) {
+		callsub L_Clear, .@s, "应邀窗口已关闭。";
+		return;
+	}
+	if (!cz_arena_duel(.cid[.@s], .room[.@s])) {
+		dispbottom "[朋友小战场] 房间、邀请或状态不符。未接受任何邀请，请核对对手并退出其他对话。";
+		return;
+	}
+	callsub L_Clear, .@s, "双方确认完毕，切磋开始！";
+	return;
+
+L_Info:
+	// 原生 @duel 空参数会建不限人数房。0 在已有房时显示名单，空闲时只报人数无效。
+	dispbottom "[朋友小战场] 若提示人数无效，表示当前未入房。待处理邀请、冷却或房间名单见系统回执。";
+	atcommand "@duel 0";
+	return;
+
+L_Safe:
+	return getmapflag("prontera", MF_NOPENALTY) && !getmapflag("prontera", MF_PVP) &&
+		!getmapflag("prontera", MF_GVG) && !getmapflag("prontera", MF_GVG_TE) && !getmapflag("prontera", MF_BATTLEGROUND);
+
+L_Here:
+	.@aid = getarg(0);
+	.@cid = getarg(1);
+	.@name$ = getarg(2);
+	if (.@aid <= 0 || .@cid <= 0 || !isloggedin(.@aid, .@cid)) return 0;
+	if (strcharinfo(0, .@cid) != .@name$) return 0;
+	// 第四个参数仅由本人核对页传入，邀请和时钟仍只取布尔值。
+	.@show = getarg(3, 0);
+	.@dead = isdead(.@aid);
+	.@away = getmapxy(.@map$, .@x, .@y, BL_PC, .@aid);
+	if (.@map$ != "prontera" || .@x < 171 || .@x > 177 || .@y < 182 || .@y > 188) .@away = 1;
+	if (!.@show && (.@dead || .@away)) return 0;
+	.@bg = getcharid(4, .@name$);
+	.@stall = checkvending(.@name$);
+	.@chat = checkchatting(.@name$);
+	.@busy = .@dead || .@bg || .@stall || .@chat;
+	if (!.@show && .@busy) return 0;
+	// 与 duel_checktime 一致，只读原生冷却；最终决定仍由引擎作出。
+	.@elapsed = gettime(DT_DAYOFMONTH) * 1440 + gettime(DT_HOUR) * 60 + gettime(DT_MINUTE) - getvar(PC_LAST_DUEL_TIME, .@cid);
+	.@interval = getbattleflag("duel_time_interval");
+	.@cooled = .@elapsed < 0 || .@elapsed >= .@interval;
+	if (.@show) {
+		mes .@away ? "站位：请到主城 (174,185) 周围 3 格内。" : "站位：已在我身边 3 格内。";
+		if (!.@busy) mes "状态：存活，未入战场、摆摊或进聊天室。";
+		if (.@dead) mes "已倒地，请先复活。";
+		if (.@bg) mes "已在战场，请等战场结束。";
+		if (.@stall) mes "正在摆摊或收购，请先收摊。";
+		if (.@chat) mes "已在聊天室，请先离开聊天室。";
+		if (.@cooled) mes "决斗冷却：无需等待。";
+		else mes "决斗冷却：还需约 " + (.@interval - .@elapsed) + " 分钟。";
+	}
+	return !.@away && !.@busy && .@cooled;
+
+L_PairOK:
+	.@s = getarg(0);
+	return callsub(L_Safe) && callsub(L_Here, .aid[.@s], .cid[.@s], .name$[.@s]) &&
+		callsub(L_Here, .aid[.@s + 1], .cid[.@s + 1], .name$[.@s + 1]);
+
+OnPCLogoutEvent:
+OnPCDieEvent:
+	.@i = inarray(.cid, getcharid(0));
+	if (.@i >= 0)
+		callsub L_Clear, .@i - .@i % 2, "有人离线或倒地，约战流程结束。";
+	end;
+
+OnTimer1000:
+	.@now = gettimetick(0);
+	for (.@s = 0; .@s < getarraysize(.cid); .@s += 2) {
+		if (!.cid[.@s]) continue;
+		if (!callsub(L_PairOK, .@s)) {
+			callsub L_Clear, .@s, "有人离场、状态或地图规则改变，约战流程结束。";
+			continue;
+		}
+		.@ms = .until[.@s] - .@now;
+		if (.left[.@s] < 0) {
+			if (.@ms <= 0) callsub L_Clear, .@s, "20 秒应邀窗口已关闭。";
+			continue;
+		}
+		if (!.left[.@s]) {
+			if (.@ms <= 0) callsub L_Clear, .@s, "30 秒内没有确认，备战取消。";
+			continue;
+		}
+		if (.@ms > 0) {
+			.@left = (.@ms + 999) / 1000;
+			if (.@left < .left[.@s]) {
+				.left[.@s] = .@left;
+				callsub L_Tell, .@s, .@left + " 秒，@czarena cancel 仍可取消。";
+			}
+			continue;
+		}
+		// 不补发延迟过久的邀请；绝不挤掉发起人正在进行的 NPC 对话。
+		if (.@ms < -2000 || .left[.@s] != 1) {
+			callsub L_Clear, .@s, "倒计时中断，备战取消。";
+			continue;
+		}
+		if (!attachrid(.aid[.@s], false)) {
+			callsub L_Clear, .@s, "发起人正忙，备战取消。";
+			continue;
+		}
+		.room[.@s] = cz_arena_duel(.cid[.@s + 1], 0);
+		detachrid;
+		if (!.room[.@s]) {
+			callsub L_Clear, .@s, "有人忙碌、已有决斗或有未处理的邀请，没有发出约战。";
+			continue;
+		}
+		.left[.@s] = -1;
+		.until[.@s] = gettimetick(0) + 20000;
+		dispbottom "[朋友小战场] 请看系统回执。没有应战或结束时，@czarena leave 退出本人的原生房间。", 0x66CCFF, .cid[.@s];
+		dispbottom "[朋友小战场] 仅当收到来自 " + .name$[.@s] + " 的蓝字邀请，才在 20 秒内再点小战场确认，或输入 @czarena accept。拒绝用 @czarena reject，退房用 @czarena leave。", 0x66CCFF, .cid[.@s + 1];
+	}
+	if (getarraysize(.cid)) initnpctimer;
+	end;
+
+L_Tell:
+	.@s = getarg(0);
+	for (.@i = .@s; .@i <= .@s + 1; .@i++)
+		if (isloggedin(.aid[.@i], .cid[.@i]))
+			dispbottom "[朋友小战场] " + getarg(1), 0x66CCFF, .cid[.@i];
+	return;
+
+L_Clear:
+	.@s = getarg(0);
+	.@msg$ = getarg(1);
+	if (.left[.@s] < 0)
+		.@msg$ += " 原生决斗不自动结束。@czarena 查询，@czarena reject 拒绝，@czarena leave 投降或退房。";
+	callsub L_Tell, .@s, .@msg$;
+	cleararray .cid[.@s], 0, 2;
+	cleararray .aid[.@s], 0, 2;
+	cleararray .name$[.@s], "", 2;
+	.room[.@s] = .ticket[.@s] = .until[.@s] = .left[.@s] = 0;
+	if (!getarraysize(.cid)) stopnpctimer;
+	return;
+}

@@ -9,3 +9,17 @@
  **/
 
 //BUILDIN_DEF(example,""),
+
+	BUILDIN_DEF(cz_home_page,"ii"),
+	BUILDIN_DEF(cz_home_friends,""),
+	BUILDIN_DEF(cz_home_do,"iiii"),
+	BUILDIN_DEF(cz_market_page,"iii"),
+	BUILDIN_DEF(cz_market_quote,"iiiiiii"),
+	BUILDIN_DEF(cz_market_confirm,""),
+	BUILDIN_DEF(cz_market_payout,"iii"),
+	BUILDIN_DEF(cz_market_material,"iiii"),
+	BUILDIN_DEF(cz_farm_status,"i"),
+	BUILDIN_DEF(cz_farm_start,"ii"),
+	BUILDIN_DEF(cz_farm_care,"ii"),
+	BUILDIN_DEF(cz_farm_claim,"i"),
+	BUILDIN_DEF(cz_farm_harvest,""),

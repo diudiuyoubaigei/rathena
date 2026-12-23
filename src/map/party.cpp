@@ -332,6 +332,10 @@ int32 party_recv_info(struct party* sp, uint32 char_id)
 		party_member_withdraw(sp->party_id, sd->status.account_id, sd->status.char_id, sd->status.name, PARTY_MEMBER_WITHDRAW_LEAVE);
 	}
 
+	// A full sync can reorder slots. Preserve only a continuing online session, not the slot.
+	party_member_data previous[MAX_PARTY];
+	memcpy(previous, p->data, sizeof(previous));
+	const bool sharing = p->party.exp && sp->exp;
 	memcpy(&p->party, sp, sizeof(struct party));
 	memset(&p->state, 0, sizeof(p->state));
 	memset(&p->data, 0, sizeof(p->data));
@@ -340,7 +344,17 @@ int32 party_recv_info(struct party* sp, uint32 char_id)
 		member = &p->party.member[member_id];
 		if ( member->char_id == 0 )
 			continue;// empty
-		p->data[member_id].sd = party_sd_check(sp->party_id, member->account_id, member->char_id);
+		sd = party_sd_check(sp->party_id, member->account_id, member->char_id);
+		p->data[member_id].sd = sd;
+		if (sharing && sd && member->online && !pc_isdead(sd)) {
+			for (const auto& old : previous) {
+				if (old.sd == sd && old.participation_map == sd->m) {
+					p->data[member_id].participation_tick = old.participation_tick;
+					p->data[member_id].participation_map = old.participation_map;
+					break;
+				}
+			}
+		}
 	}
 
 	party_check_state(p);
@@ -632,6 +646,7 @@ void party_member_joined( map_session_data& sd ){
 	ARR_FIND( 0, MAX_PARTY, i, p->party.member[i].account_id == sd.status.account_id && p->party.member[i].char_id == sd.status.char_id );
 
 	if (i < MAX_PARTY) {
+		p->data[i].participation_tick = 0;
 		p->data[i].sd = &sd;
 	} else
 		sd.status.party_id = 0; //He does not belongs to the party really?
@@ -926,8 +941,11 @@ int32 party_optionchanged(int32 party_id,uint32 account_id,int32 exp,int32 item,
 		return 0;
 
 	//Flag&1: Exp change denied. Flag&2: Item change denied.
-	if(!(flag&0x01) && p->party.exp != exp)
+	if(!(flag&0x01) && p->party.exp != exp) {
 		p->party.exp = exp;
+		for (auto& data : p->data)
+			data.participation_tick = 0;
+	}
 	if(!(flag&0x10) && p->party.item != item) {
 		p->party.item = item;
 	}
@@ -1031,7 +1049,10 @@ int32 party_recv_movemap( int32 party_id, uint32 account_id, uint32 char_id, int
 	m->online = online;
 	m->lv = lv;
 	//Check if they still exist on this map server
-	p->data[i].sd = party_sd_check(party_id, account_id, char_id);
+	map_session_data* sd = party_sd_check(party_id, account_id, char_id);
+	if (!online || !sd || sd != p->data[i].sd || sd->m != p->data[i].participation_map)
+		p->data[i].participation_tick = 0;
+	p->data[i].sd = sd;
 
 	clif_party_info( *p );
 
@@ -1227,6 +1248,103 @@ int32 party_send_xy_clear(struct party_data *p)
 	return 0;
 }
 
+// Only real, live sessions can contribute. Never resolve a mercenary/pet to its owner.
+static bool party_live_member(const party_data& p, int32 i, const map_session_data& sd)
+{
+	return i >= 0 && i < MAX_PARTY && p.data[i].sd == &sd && p.party.member[i].online &&
+		p.party.party_id == sd.status.party_id && p.party.member[i].account_id == sd.status.account_id &&
+		p.party.member[i].char_id == sd.status.char_id && sd.state.active && !sd.state.autotrade &&
+		session_isActive(sd.fd) && sd.prev != nullptr && sd.battle_status.hp > 0 && !pc_isdead(&sd);
+}
+
+void party_clear_participation(map_session_data& sd)
+{
+	party_data* p = party_search(sd.status.party_id);
+	if (!p)
+		return;
+	int32 i = party_getmemberid(p, &sd);
+	if (i >= 0 && p->data[i].sd == &sd)
+		p->data[i].participation_tick = 0;
+}
+
+static void party_record_participation(map_session_data& sd, const map_session_data* ally)
+{
+	party_data* p = party_search(sd.status.party_id);
+	if (!p || !p->party.exp)
+		return;
+	int32 i = party_getmemberid(p, &sd);
+	if (!party_live_member(*p, i, sd) || (ally && !party_live_member(*p, party_getmemberid(p, ally), *ally)))
+		return;
+	p->data[i].participation_map = sd.m;
+	p->data[i].participation_tick = gettick();
+}
+
+// Only the scripted boss itself is a witness. Its summons and other monsters
+// on that field do not make a spectator eligible. Support never propagates.
+static void cz_invasion_hit(block_list* player, block_list* boss, t_tick now) {
+	auto* sd = BL_CAST(BL_PC, player);
+	auto* md = BL_CAST(BL_MOB, boss);
+	if (!sd || !md || sd->m != md->m || !sd->state.active || sd->state.autotrade ||
+		!session_isActive(sd->fd) || strcmp(md->npc_event, "cz_worldboss::OnBossDead") != 0)
+		return;
+	sd->cz_invasion = {md->id, md->m, now, 0};
+}
+
+// Called after HP loss, but before mob_dead can distribute the killing blow.
+void party_record_damage(block_list& src, block_list& target)
+{
+	if (src.m != target.m)
+		return;
+	// Independent of party sharing and the configurable logout delay. Include pets,
+	// ground skills and mercenaries through the controlling player, never as teammates.
+	if (&src != &target) {
+		const auto now = gettick();
+		auto* source_owner = battle_get_master(&src);
+		auto* target_owner = battle_get_master(&target);
+		if (target.type == BL_MOB) cz_invasion_hit(source_owner, &target, now);
+		if (src.type == BL_MOB && target.type == BL_PC) cz_invasion_hit(&target, &src, now);
+		if (auto* actor = BL_CAST(BL_PC,source_owner)) actor->checkpoint.combat_tick = now;
+		if (auto* victim = BL_CAST(BL_PC,target_owner)) victim->checkpoint.combat_tick = now;
+	}
+	if (src.type == BL_PC && target.type == BL_MOB) {
+		auto& sd = static_cast<map_session_data&>(src);
+		if (sd.status.party_id && mob_is_training_target(static_cast<mob_data&>(target)))
+			party_record_participation(sd, nullptr);
+	} else if (src.type == BL_MOB && target.type == BL_PC) {
+		auto& sd = static_cast<map_session_data&>(target);
+		if (sd.status.party_id && mob_is_training_target(static_cast<mob_data&>(src)))
+			party_record_participation(sd, nullptr);
+	}
+}
+
+void party_record_support(block_list* src, block_list* target)
+{
+	auto* sd = BL_CAST(BL_PC, src);
+	auto* ally = BL_CAST(BL_PC, target);
+	if (!sd || !ally || sd == ally || sd->m != ally->m) return;
+	const auto now = gettick();
+	// status.cpp calls this only for an effective heal or an applied allied buff.
+	const auto& witness = ally->cz_invasion;
+	if (witness.gid && witness.map == sd->m && witness.direct > 0 && now >= witness.direct &&
+		DIFF_TICK(now, witness.direct) <= 30000 && !pc_isdead(sd) && sd->state.active && !sd->state.autotrade &&
+		session_isActive(sd->fd) && map_id2md(witness.gid) != nullptr) {
+		if (sd->cz_invasion.gid != witness.gid) sd->cz_invasion = {witness.gid, sd->m, 0, now};
+		else sd->cz_invasion.support = now;
+	}
+	if (ally->checkpoint.combat_tick && DIFF_TICK(now,ally->checkpoint.combat_tick) < 10000)
+		sd->checkpoint.combat_tick = now;
+	if (sd->status.party_id && sd->status.party_id == ally->status.party_id)
+		party_record_participation(*sd, ally);
+}
+
+static bool party_recent_participant(const party_data& p, int32 i, const map_session_data& sd, t_tick now)
+{
+	constexpr t_tick window = 30 * 1000; // Milliseconds; the boundary is inclusive.
+	const auto& data = p.data[i];
+	return data.participation_tick > 0 && data.participation_map == sd.m && now >= data.participation_tick &&
+		DIFF_TICK(now, data.participation_tick) <= window && party_live_member(p, i, sd);
+}
+
 /** Party EXP and Zeny sharing
  * @param p Party data
  * @param src EXP source (for renewal level penalty)
@@ -1235,23 +1353,35 @@ int32 party_send_xy_clear(struct party_data *p)
  * @param zeny Zeny gained from killed mob
  * @author Valaris
  **/
-void party_exp_share(struct party_data* p, block_list* src, t_exp base_exp, t_exp job_exp, int32 zeny)
+void party_exp_share(struct party_data* p, block_list* src, t_exp base_exp, t_exp job_exp, int32 zeny, bool combat_kill)
 {
 	map_session_data* sd[MAX_PARTY];
 	uint32 i, c;
-#ifdef RENEWAL_EXP
-	TBL_MOB *md = BL_CAST(BL_MOB, src);
+	nullpo_retv(p);
+	nullpo_retv(src);
+	TBL_MOB* md = BL_CAST(BL_MOB, src);
 
+#ifdef RENEWAL_EXP
 	if (!md)
 		return;
 #endif
-
-	nullpo_retv(p);
+	// Only mob_dead can attest to a combat death. Never infer one from a prior hit.
+	const bool training = combat_kill && p->party.exp && md;
+	const t_tick now = training ? gettick() : 0;
+	bool active[MAX_PARTY] = {};
+	uint8 participants = 0;
 
 	// count the number of players eligible for exp sharing
 	for (i = c = 0; i < MAX_PARTY; i++) {
 		if( (sd[c] = p->data[i].sd) == nullptr || sd[c]->m != src->m || pc_isdead(sd[c]) || (battle_config.idle_no_share && pc_isidle_party(sd[c])) )
 			continue;
+		// Snapshot before any recipient can level up or change the party through a script.
+		if (training && party_recent_participant(*p, i, *sd[c], now)) {
+			active[c] = true;
+			// Cap the multiplier, not the roster: the fifth healer is not a spectator.
+			if (participants < 4)
+				++participants;
+		}
 		c++;
 	}
 	if (c < 1)
@@ -1273,10 +1403,12 @@ void party_exp_share(struct party_data* p, block_list* src, t_exp base_exp, t_ex
 	}
 
 	for (i = 0; i < c; i++) {
-#ifdef RENEWAL_EXP
 		t_exp base_gained = base_exp, job_gained = job_exp;
-		if (base_exp || job_exp) {
-			int32 rate = pc_level_penalty_mod( sd[i], PENALTY_EXP, nullptr, md );
+#ifdef RENEWAL_EXP
+		if (md && (base_exp || job_exp)) {
+			uint16 rate = pc_level_penalty_mod( sd[i], PENALTY_EXP, nullptr, md );
+			if (active[i])
+				rate = pc_training_penalty(sd[i], md, rate);
 			if (rate != 100) {
 				if (base_exp)
 					base_gained = (t_exp)cap_value(apply_rate(base_exp, rate), 1, MAX_EXP);
@@ -1284,10 +1416,11 @@ void party_exp_share(struct party_data* p, block_list* src, t_exp base_exp, t_ex
 					job_gained = (t_exp)cap_value(apply_rate(job_exp, rate), 1, MAX_EXP);
 			}
 		}
-		pc_gainexp(sd[i], src, base_gained, job_gained, 0);
-#else
-		pc_gainexp(sd[i], src, base_exp, job_exp, 0);
 #endif
+		if (active[i])
+			pc_gainexp(sd[i], src, base_gained, job_gained, 0, e_exp_source::shared_kill, participants);
+		else
+			pc_gainexp(sd[i], src, base_gained, job_gained, 0);
 
 		if (zeny) // zeny from mobs [Valaris]
 			pc_getzeny(sd[i],zeny,LOG_TYPE_PICKDROP_MONSTER);
@@ -1364,8 +1497,11 @@ int32 party_share_loot(struct party_data* p, map_session_data* sd, struct item* 
 
 int32 party_send_dot_remove(map_session_data *sd)
 {
-	if (sd->status.party_id)
+	if (sd->status.party_id) {
+		if (sd->state.changemap)
+			party_clear_participation(*sd);
 		clif_party_xy_remove(sd);
+	}
 
 	return 0;
 }
