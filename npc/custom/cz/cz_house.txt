@@ -1,0 +1,431 @@
+//===== cz 服务器 =============================================
+//= 我的小屋：每个账号一间能走进去的木屋，摆 40 件家具，朋友可来串门。
+//= 房屋和家具记在账号变量里，跟金币同一次存档。
+//= #cz_hs[0..39] 每件一个数：种类*1000000 + x*10000 + y*10 + 朝向，x 为 0 表示收着没摆。
+//= $cz_hs_<账号>[] 是给客人看的副本，主人不在线也能串门。
+//=============================================================
+prt_evt_in	mapflag	town
+prt_evt_in	mapflag	nobranch
+prt_evt_in	mapflag	nosave	prontera,158,187
+
+-	script	cz_house_data	-1,{
+	end;
+OnInit:
+	setarray .name$[1], "宝箱", "祝福水晶", "小火堆", "留言板", "报时娃娃", "点歌猫", "荣誉石像", "红花", "蓝花", "黄花", "木箱", "雪人", "波利", "疯兔", "圣诞波利", "懒猫", "圣诞猫", "大旗", "女神像", "铁箱";
+	setarray .look[1], 4_TREASURE_BOX, 4_SYSTEM_BOX, 4_BONFIRE, 4_BOARD3, 4_F_CLOCKDOLL, 4_CAT, 4_GARGOYLE_STATUE, 4_RED_FLOWER, 4_BLUE_FLOWER, 4_YELL_FLOWER, 4_WOODBOX, 4_M_SNOWMAN, 1002, 1063, 1062, 4_CAT_REST, 4_XMAS_CAT1, GUILD_FLAG, 4_F_08_STATUE, 4_STEELBOX;
+	setarray .cost[1], 50000, 30000, 20000, 20000, 30000, 50000, 50000, 3000, 3000, 3000, 3000, 10000, 10000, 10000, 15000, 15000, 20000, 10000, 30000, 5000;
+	setarray .mat[1], 998, 705, 1003, 1019, 998, 0, 1002, 711, 711, 711, 1019, 0, 512, 515, 0, 579, 0, 0, 1002, 998;
+	setarray .need[1], 10, 20, 20, 20, 5, 0, 20, 5, 5, 5, 5, 0, 20, 20, 0, 5, 0, 0, 10, 3;
+	.kinds = getarraysize(.name$) - 1;
+	bindatcmd "czhome", strnpcinfo(3) + "::OnHome", 0, 100;
+	end;
+OnHome:
+	// 在自己屋里时交给屋里的猫管家处理，它才看得到这间屋子
+	.@id = getd("$@cz_hs_i" + getcharid(3));
+	if (.@id && instance_live_info(ILI_OWNER, .@id) == getcharid(3)) {
+		if (strcharinfo(3) == instance_mapname("prt_evt_in", .@id)) {
+			doevent instance_npcname("cz_hs_keeper", .@id) + "::OnHome";
+			end;
+		}
+	}
+	callfunc "F_CzHouse";
+	end;
+}
+
+// 进某个账号的小屋。没有开着的就现开一间，按副本把家具摆好。
+function	script	F_CzHouseGo	{
+	.@aid = getarg(0);
+	.@id = getd("$@cz_hs_i" + .@aid);
+	if (!.@id || instance_live_info(ILI_OWNER, .@id) != .@aid) {
+		.@id = instance_create("CZ Home", IM_NONE, .@aid);
+		if (.@id <= 0) return 0;
+		setd "$@cz_hs_i" + .@aid, .@id;
+		setinstancevar 'owner, .@aid, .@id;
+		donpcevent instance_npcname("cz_hs_keeper", .@id) + "::OnFurnish";
+	}
+	return instance_enter("CZ Home", 31, 39, getcharid(0), .@id) == IE_OK;
+}
+
+// 把第 i 件按数字摆出来或收起来（只在小屋里的脚本调用）
+function	script	F_CzHousePut	{
+	.@i = getarg(0);
+	.@p = getarg(1);
+	'h[.@i] = .@p;
+	.@npc$ = instance_npcname("cz_hs_" + .@i);
+	hideonnpc .@npc$;
+	.@x = .@p / 10000 % 100;
+	if (!.@x) return;
+	.@k = .@p / 1000000;
+	setnpcdisplay .@npc$, getvariableofnpc(getd(".name$[" + .@k + "]"), "cz_house_data") + "#" + .@i, getvariableofnpc(getd(".look[" + .@k + "]"), "cz_house_data");
+	movenpc .@npc$, .@x, .@p / 10 % 1000, .@p % 10;
+	hideoffnpc .@npc$;
+	return;
+}
+
+// 主人改了第 i 件：账号变量、给客人看的副本、眼前的屋子一起改
+function	script	F_CzHouseSet	{
+	.@i = getarg(0);
+	#cz_hs[.@i] = getarg(1);
+	setd "$cz_hs_" + getcharid(3) + "[" + .@i + "]", getarg(1);
+	if (instance_id()) {
+		if ('owner == getcharid(3)) callfunc "F_CzHousePut", .@i, getarg(1);
+	}
+	return;
+}
+
+function	script	F_CzHouse	{
+	.@me = getcharid(3);
+	.@map$ = strcharinfo(3);
+	.@here = 0;
+	if (instance_id()) .@here = 'owner == .@me && .@map$ == instance_mapname("prt_evt_in");
+	if (!.@here && !getmapflag(.@map$, mf_town)) {
+		mes "[小屋] 请回到城里再用。";
+		close;
+	}
+L_Main:
+	if (.@again) clear;
+	.@again = 1;
+	mes .@here ? "[猫管家] 主人好，喵。" : "[小屋]";
+	if (!#cz_hs_own) {
+		mes "每个账号能有一间自己的木屋：走进去、摆家具、请朋友来玩。";
+		mes "价钱：100,000 金币，或 " + getitemname(998) + " 20 个加 " + getitemname(1003) + " 10 个。";
+		switch (select("用金币买下:用材料换:去别人家串门:离开")) {
+		case 1:
+			if (Zeny < 100000) {
+				mes "金币不够，还差 " + callfunc("F_InsertComma", 100000 - Zeny) + "。";
+				next;
+				goto L_Main;
+			}
+			Zeny -= 100000;
+			break;
+		case 2:
+			if (countitem(998) < 20 || countitem(1003) < 10) {
+				mes "材料不够。你有" + getitemname(998) + " " + countitem(998) + " 个、" + getitemname(1003) + " " + countitem(1003) + " 个。";
+				next;
+				goto L_Main;
+			}
+			delitem 998, 20;
+			delitem 1003, 10;
+			break;
+		case 3: goto L_Visit;
+		default: close;
+		}
+		#cz_hs_own = 1;
+		callfunc "F_CzHouseSet", 0, 3 * 1000000 + 37 * 10000 + 41 * 10 + 4;
+		callfunc "F_CzHouseSet", 1, 8 * 1000000 + 31 * 10000 + 42 * 10 + 4;
+		$cz_hs_list[getarraysize($cz_hs_list)] = .@me;
+		mes "木屋是你的了！先送一个小火堆和一朵红花。";
+		next;
+	}
+	setd "$cz_hs_nm_" + .@me + "$", strcharinfo(0);
+	setd "$cz_hs_lv_" + .@me + "$", BaseLevel + " 级 " + jobname(Class);
+	.@open = getd("$cz_hs_open_" + .@me);
+	if (!.@here) {
+		mes "家具买好后，走到想放的地方就能摆下。";
+		switch (select("回我的小屋:去别人家串门:买家具:离开")) {
+		case 1:
+			if (!callfunc("F_CzHouseGo", .@me)) dispbottom "小屋暂时进不去，请稍后再试。";
+			end;
+		case 2: goto L_Visit;
+		case 3: goto L_Shop;
+		}
+		close;
+	}
+	mes "大门：" + (.@open ? "开着，谁都能来串门。" : "关着，只有你能进。");
+	mes "想摆家具，先走到要放的地方，再叫我（点我或输入 @czhome）。";
+	if (@cz_hs_edit) mes "布置模式开着：点家具可以挪动、转向、收起。";
+	switch (select("在我脚下摆家具:买家具:" + (.@open ? "关上大门" : "打开大门") + ":请客人都回去:出门回城:没事:" + (@cz_hs_edit ? "结束布置" : "布置模式（挪动、收起家具）"))) {
+	case 1: goto L_Place;
+	case 2: goto L_Shop;
+	case 3:
+		setd "$cz_hs_open_" + .@me, !.@open;
+		goto L_Main;
+	case 4:
+		getmapunits BL_PC, .@map$, .@who[0];
+		for (.@i = 0; .@i < getarraysize(.@who); .@i++)
+			if (.@who[.@i] != .@me) unitwarp .@who[.@i], "prontera", 158, 187;
+		mes "客人都送回城里了。";
+		next;
+		goto L_Main;
+	case 5:
+		warp "prontera", 158, 187;
+		end;
+	case 7:
+		@cz_hs_edit = !@cz_hs_edit;
+		mes @cz_hs_edit ? "好，现在点哪件家具就能动哪件。摆好后记得找我结束布置。" : "布置好了，点家具就是直接用。";
+	}
+	close;
+
+L_Place:
+	clear;
+	getmapxy .@m$, .@x, .@y, BL_PC;
+	if (.@m$ != .@map$) close;
+	if (.@x <= 30 && .@y <= 38) {
+		mes "这里挨着大门，会挡路。往屋里走几步吧。";
+		next;
+		goto L_Main;
+	}
+	for (.@i = 0; .@i < 40; .@i++) {
+		if (#cz_hs[.@i] / 10 % 100000 != .@x * 1000 + .@y) continue;
+		mes "这里已经摆了东西，换个地方站。";
+		next;
+		goto L_Main;
+	}
+	.@menu$ = "";
+	.@n = 0;
+	for (.@i = 0; .@i < 40; .@i++) {
+		.@k = #cz_hs[.@i] / 1000000;
+		if (!.@k || #cz_hs[.@i] / 10000 % 100) continue;
+		if (.@seen & (1 << .@k)) continue;
+		.@seen |= 1 << .@k;
+		.@slot[.@n] = .@i;
+		.@n++;
+		.@menu$ += getvariableofnpc(getd(".name$[" + .@k + "]"), "cz_house_data") + ":";
+	}
+	mes .@n ? "选一件，就放在你脚下。" : "没有收着的家具。先买一件，或把摆好的收起来。";
+	.@pick = select(.@menu$ + "返回") - 1;
+	if (.@pick >= .@n) goto L_Main;
+	.@i = .@slot[.@pick];
+	if (!#cz_hs[.@i] || #cz_hs[.@i] / 10000 % 100) goto L_Main;
+	callfunc "F_CzHouseSet", .@i, #cz_hs[.@i] / 1000000 * 1000000 + .@x * 10000 + .@y * 10 + 4;
+	mes "摆好了。点一下就能用；想挪动，找我开布置模式。";
+	close;
+
+L_Shop:
+	clear;
+	.@n = 0;
+	for (.@i = 0; .@i < 40; .@i++) .@n += #cz_hs[.@i] > 0;
+	mes "[家具店] 已有 " + .@n + "/40 件。";
+	copyarray .@name$[0], getvariableofnpc(.name$[0], "cz_house_data"), 20;
+	copyarray .@cost[0], getvariableofnpc(.cost[0], "cz_house_data"), 20;
+	copyarray .@mat[0], getvariableofnpc(.mat[0], "cz_house_data"), 20;
+	copyarray .@need[0], getvariableofnpc(.need[0], "cz_house_data"), 20;
+	.@menu$ = "";
+	for (.@k = 1; .@k < getarraysize(.@name$); .@k++) .@menu$ += .@name$[.@k] + ":";
+	mes "宝箱开自己的仓库，小火堆回满生命魔力，水晶给祝福，留言板收朋友留言，其他点一点就知道。";
+	.@k = select(.@menu$ + "返回");
+	if (.@k >= getarraysize(.@name$)) goto L_Main;
+	clear;
+	mes "[" + .@name$[.@k] + "]";
+	mes "价钱：" + callfunc("F_InsertComma", .@cost[.@k]) + " 金币。";
+	.@have = 0;
+	if (.@mat[.@k]) {
+		.@have = countitem(.@mat[.@k]);
+		mes "也能用 " + getitemname(.@mat[.@k]) + " " + .@need[.@k] + " 个换，你有 " + .@have + " 个。";
+	}
+	.@how = select("用金币买:" + (.@mat[.@k] ? "用材料换" : "") + ":返回");
+	if (.@how > 2) goto L_Shop;
+	for (.@i = 0; .@i < 40 && #cz_hs[.@i]; .@i++);
+	if (.@i >= 40) {
+		mes "已经有 40 件了，摆不下更多。";
+		next;
+		goto L_Main;
+	}
+	if (.@how == 1) .@short$ = Zeny < .@cost[.@k] ? "金币不够。" : "";
+	else .@short$ = countitem(.@mat[.@k]) < .@need[.@k] ? "材料不够。" : "";
+	if (.@short$ != "") {
+		mes .@short$;
+		next;
+		goto L_Shop;
+	}
+	if (.@how == 1) Zeny -= .@cost[.@k];
+	else delitem .@mat[.@k], .@need[.@k];
+	callfunc "F_CzHouseSet", .@i, .@k * 1000000;
+	mes "买好了，先收在屋里。" + (.@here ? "走到想放的地方再叫我。" : "回小屋后走到想放的地方，输入 @czhome 就能摆。");
+	next;
+	goto L_Shop;
+
+L_Visit:
+	clear;
+	.@n = 0;
+	.@menu$ = "";
+	for (.@i = getarraysize($cz_hs_list) - 1; .@i >= 0 && .@n < 12; .@i--) {
+		.@aid = $cz_hs_list[.@i];
+		if (.@aid == .@me || !getd("$cz_hs_open_" + .@aid)) continue;
+		.@host[.@n] = .@aid;
+		.@n++;
+		.@menu$ += getd("$cz_hs_nm_" + .@aid + "$") + "的小屋:";
+	}
+	mes .@n ? "开着门的小屋：" : "现在没有人开着门。让朋友在自己小屋里选「打开大门」。";
+	.@pick = select(.@menu$ + "返回") - 1;
+	if (.@pick >= .@n) goto L_Main;
+	if (!getd("$cz_hs_open_" + .@host[.@pick])) {
+		mes "主人刚刚把门关上了。";
+		next;
+		goto L_Main;
+	}
+	if (!callfunc("F_CzHouseGo", .@host[.@pick])) dispbottom "小屋暂时进不去，请稍后再试。";
+	end;
+}
+
+prontera,158,189,4	script	家园接待员::cz_home_desk	4_F_JOB_HUNTER,{
+	callfunc "F_CzHouse";
+	end;
+}
+
+prt_evt_in,29,37,0	script	大门::cz_hs_door	45,1,1,{
+OnTouch:
+	warp "prontera", 158, 187;
+	end;
+}
+
+prt_evt_in,33,43,4	script	猫管家::cz_hs_keeper	4_CAT_ADMIRAL,{
+	if ('owner == getcharid(3)) callfunc "F_CzHouse";
+	else {
+		mes "[猫管家] 欢迎来到" + getd("$cz_hs_nm_" + 'owner + "$") + "的小屋，喵。";
+		mes "东西都可以点一点。宝箱开的是你自己的仓库。";
+		if (select("我再看看:出门回城") == 2) {
+			warp "prontera", 158, 187;
+			end;
+		}
+		close;
+	}
+	end;
+OnHome:
+	callfunc "F_CzHouse";
+	end;
+OnFurnish:
+	for (.@i = 0; .@i < 40; .@i++)
+		callfunc "F_CzHousePut", .@i, getd("$cz_hs_" + 'owner + "[" + .@i + "]");
+	end;
+}
+
+// 点家具
+prt_evt_in,36,42,4	script	家具#0::cz_hs_0	4_WOODBOX,{
+	.@i = atoi(strnpcinfo(2));
+	.@p = 'h[.@i];
+	.@k = .@p / 1000000;
+	.@name$ = strnpcinfo(1);
+	if (!.@k || !(.@p / 10000 % 100)) end;
+	if (@cz_hs_edit) {
+		if ('owner == getcharid(3)) {
+			mes "[" + .@name$ + "]";
+			switch (select("挪到别处:转个方向:收起来:离开")) {
+			case 1:
+				callfunc "F_CzHouseSet", .@i, .@k * 1000000;
+				mes "先收起来了。走到新地方，输入 @czhome 选「在我脚下摆家具」。";
+				break;
+			case 2:
+				callfunc "F_CzHouseSet", .@i, .@p / 10 * 10 + (.@p % 10 + 2) % 8;
+				mes "转好了。箱子、花这类没有正反面，看不出变化。";
+				break;
+			case 3:
+				callfunc "F_CzHouseSet", .@i, .@k * 1000000;
+				mes "收好了，随时能再摆出来。";
+			}
+			close;
+		}
+	}
+	switch (.@k) {
+	case 1:
+		openstorage;
+		end;
+	case 2:
+		specialeffect2 EF_BLESSING;
+		mes "[祝福水晶] 光落在你身上：祝福和加速 4 分钟。";
+		sc_start SC_BLESSING, 240000, 10;
+		sc_start SC_INCREASEAGI, 240000, 10;
+		close;
+	case 3:
+		specialeffect2 EF_HEAL2;
+		percentheal 100, 100;
+		mes "[小火堆] 木柴噼啪响，手心暖了。生命和魔力都回满了。";
+		close;
+	case 4: goto L_Mail;
+	case 5:
+		mes "[报时娃娃] 现在是 " + gettimestr("%H:%M", 9) + "。世界首领每天 20:30 出现，周末 15:00 还有一场。";
+		close;
+	case 6:
+		mes "[点歌猫] 想听第几首？1 到 150，屋里的人一起听。输入 0 不听。";
+		if (input(.@n, 0, 150) != 0 || !.@n) close;
+		playBGMall (.@n < 10 ? "0" : "") + .@n, strcharinfo(3);
+		mes "喵，放给大家听了。";
+		close;
+	case 7:
+		mes "[荣誉石像] 这间屋子的主人：" + getd("$cz_hs_nm_" + 'owner + "$");
+		mes getd("$cz_hs_lv_" + 'owner + "$");
+		close;
+	case 12:
+		emotion ET_SMILE;
+		npctalk "……（雪人好像笑了一下）", strnpcinfo(3), bc_self;
+		end;
+	case 13: case 14: case 15: case 16: case 17:
+		emotion ET_THROB;
+		npctalk .@k >= 16 ? "呼噜……呼噜……" : "蹭了蹭你。", strnpcinfo(3), bc_self;
+		end;
+	default:
+		setarray .@say$[8], "闻起来香香的。", "蓝得像傍晚的海。", "向着太阳长呢。", "里面塞着旧衣服和几颗糖。";
+		setarray .@say$[18], "风一吹就呼啦啦响。", "雕得真细，衣角像要飘起来。", "沉甸甸的，锁着呢。";
+		mes "[" + .@name$ + "] " + .@say$[.@k];
+		close;
+	}
+	end;
+
+L_Mail:
+	.@box$ = "$cz_hs_m_" + 'owner + "$";
+	mes "[留言板]";
+	.@n = getarraysize(getd(.@box$));
+	if (!.@n) mes "还没有留言。";
+	for (.@j = max(0, .@n - 8); .@j < .@n; .@j++) mes getd(.@box$ + "[" + .@j + "]");
+	switch (select("写一条:" + ('owner == getcharid(3) && .@n ? "全部清空" : "") + ":离开")) {
+	case 1:
+		mes "写点什么？最多 30 个字。";
+		if (input(.@t$, 1, 60) != 0) close;
+		.@t$ = strcharinfo(0) + "（" + gettimestr("%m-%d", 9) + "）：" + replacestr(.@t$, "^", "");
+		.@n = getarraysize(getd(.@box$));
+		if (.@n >= 20) {
+			deletearray getd(.@box$ + "[0]"), 1;
+			.@n--;
+		}
+		setd .@box$ + "[" + .@n + "]", .@t$;
+		mes "写好了。";
+		close;
+	case 2:
+		deletearray getd(.@box$ + "[0]");
+		mes "清空了。";
+	}
+	close;
+OnInit:
+OnInstanceInit:
+	hideonnpc strnpcinfo(3);
+	end;
+}
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#1::cz_hs_1	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#2::cz_hs_2	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#3::cz_hs_3	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#4::cz_hs_4	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#5::cz_hs_5	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#6::cz_hs_6	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#7::cz_hs_7	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#8::cz_hs_8	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#9::cz_hs_9	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#10::cz_hs_10	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#11::cz_hs_11	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#12::cz_hs_12	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#13::cz_hs_13	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#14::cz_hs_14	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#15::cz_hs_15	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#16::cz_hs_16	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#17::cz_hs_17	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#18::cz_hs_18	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#19::cz_hs_19	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#20::cz_hs_20	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#21::cz_hs_21	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#22::cz_hs_22	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#23::cz_hs_23	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#24::cz_hs_24	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#25::cz_hs_25	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#26::cz_hs_26	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#27::cz_hs_27	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#28::cz_hs_28	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#29::cz_hs_29	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#30::cz_hs_30	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#31::cz_hs_31	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#32::cz_hs_32	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#33::cz_hs_33	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#34::cz_hs_34	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#35::cz_hs_35	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#36::cz_hs_36	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#37::cz_hs_37	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#38::cz_hs_38	4_WOODBOX
+prt_evt_in,36,42,4	duplicate(cz_hs_0)	家具#39::cz_hs_39	4_WOODBOX

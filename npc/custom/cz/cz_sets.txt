@@ -99,7 +99,8 @@ L_UseBuild:
 	.@mado = checkmadogear();
 	callsub S_Read;
 	.@ok = callsub(S_Put, .@key$);
-	.@back = .@ok || callsub(S_Put, "@cz_now");
+	.@back = 1;
+	if (!.@ok) .@back = callsub(S_Put, "@cz_now");
 	if (.@cart && getskilllv("MC_PUSHCART")) setcart 1;
 	if (.@falcon && getskilllv("HT_FALCON")) setfalcon;
 	if (.@ride && getskilllv("KN_RIDING")) setriding;
@@ -209,7 +210,7 @@ L_Looks:
 	mes "先穿上喜欢的头饰或披肩登记一次，以后不穿也能一直显示它的样子。只改外观，不改属性。登记过的款式同账号角色都能用。";
 	.@menu$ = "";
 	for (.@i = 0; .@i < 4; .@i++)
-		.@menu$ += .@slot$[.@i] + "：" + (cz_lk[.@i] ? getitemname(cz_lk[.@i]) : "跟随装备") + ":";
+		.@menu$ += .@slot$[.@i] + "：" + (cz_lk[.@i] ? callfunc("F_CzItemName", cz_lk[.@i]) : "跟随装备") + ":";
 	.@k = select(.@menu$ + "返回") - 1;
 	clear;
 	if (.@k > 3) goto L_Main;
@@ -219,9 +220,10 @@ L_LookList:
 	.@size = getarraysize(getd(.@list$));
 	.@worn = getequipid(.@cost[.@k]);
 	if (.@worn <= 0) .@worn = getequipid(.@gear[.@k]);
-	if (.@worn <= 0 || !getiteminfo(.@worn, ITEMINFO_VIEW) || inarray(getd(.@list$), .@worn) >= 0) .@worn = 0;
+	if (.@worn <= 0) .@worn = 0;
+	else if (!getiteminfo(.@worn, ITEMINFO_VIEW) || inarray(getd(.@list$), .@worn) >= 0) .@worn = 0;
 	mes "[" + .@slot$[.@k] + "外观] 已登记 " + .@size + " 款。";
-	.@menu$ = "跟随装备:" + (.@worn && .@size < 120 ? "登记并使用身上的" + getitemname(.@worn) : "") + ":" + (.@from + 8 < .@size ? "下一页" : "") + ":" + (.@from ? "上一页" : "") + ":返回";
+	.@menu$ = "跟随装备:" + (.@worn && .@size < 120 ? "登记并使用身上的" + callfunc("F_CzItemName", .@worn) : "") + ":" + (.@from + 8 < .@size ? "下一页" : "") + ":" + (.@from ? "上一页" : "") + ":返回";
 	for (.@i = .@from; .@i < .@size && .@i < .@from + 8; .@i++)
 		.@menu$ += ":" + getitemname(getd(.@list$ + "[" + .@i + "]"));
 	.@pick = select(.@menu$);
@@ -244,8 +246,13 @@ L_LookList:
 		if (.@id <= 0) goto L_LookList;
 	}
 	cz_lk[.@k] = .@id;
-	cz_look .@look[.@k], .@id ? getiteminfo(.@id, ITEMINFO_VIEW) : 0;
-	mes .@id ? .@slot$[.@k] + "固定显示" + getitemname(.@id) + "。" : .@slot$[.@k] + "改回显示实际装备。";
+	if (.@id) {
+		cz_look .@look[.@k], getiteminfo(.@id, ITEMINFO_VIEW);
+		mes .@slot$[.@k] + "固定显示" + getitemname(.@id) + "。";
+	} else {
+		cz_look .@look[.@k], 0;
+		mes .@slot$[.@k] + "改回显示实际装备。";
+	}
 	next;
 	goto L_Looks;
 

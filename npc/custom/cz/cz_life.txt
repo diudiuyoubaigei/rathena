@@ -1074,7 +1074,7 @@ L_CzDrinks:
 	.@menu$ = "";
 	for (.@i = 0; .@i < 3; .@i++) {
 		mes getitemname(.@out[.@i]) + "：" + .@taste$[.@i];
-		mes "  " + getitemname(.@d1[.@i]) + " x" + .@p1[.@i] + (.@d2[.@i] ? "、" + getitemname(.@d2[.@i]) + " x" + .@p2[.@i] : "") + "，" + .@fees[.@i] + " 金币";
+		mes "  " + getitemname(.@d1[.@i]) + " x" + .@p1[.@i] + (.@d2[.@i] ? "、" + callfunc("F_CzItemName", .@d2[.@i]) + " x" + .@p2[.@i] : "") + "，" + .@fees[.@i] + " 金币";
 		.@menu$ += getitemname(.@out[.@i]) + ":";
 	}
 	.@i = select(.@menu$ + "返回菜单") - 1;
@@ -1092,12 +1092,13 @@ L_CzPack:
 	// 一次最多 20 份。先查齐材料、金币、格数和负重，之后不再等玩家输入，一口气结算。
 	getinventorylist;
 	.@a = callsub(L_CzStock, .@need1);
-	.@b = .@need2 ? callsub(L_CzStock, .@need2) : 0;
+	.@b = 0;
+	if (.@need2) .@b = callsub(L_CzStock, .@need2);
 	.@max = min(20, .@a / .@per1, Zeny / .@price);
 	if (.@need2) .@max = min(.@max, .@b / .@per2);
 	mes "[老饕] 打包 " + getitemname(.@out);
-	mes "每份：" + getitemname(.@need1) + " x" + .@per1 + (.@need2 ? "、" + getitemname(.@need2) + " x" + .@per2 : "") + "，" + .@price + " 金币。";
-	mes "现有：" + getitemname(.@need1) + " " + .@a + (.@need2 ? "、" + getitemname(.@need2) + " " + .@b : "") + "，" + Zeny + " 金币。";
+	mes "每份：" + getitemname(.@need1) + " x" + .@per1 + (.@need2 ? "、" + callfunc("F_CzItemName", .@need2) + " x" + .@per2 : "") + "，" + .@price + " 金币。";
+	mes "现有：" + getitemname(.@need1) + " " + .@a + (.@need2 ? "、" + callfunc("F_CzItemName", .@need2) + " " + .@b : "") + "，" + Zeny + " 金币。";
 	if (.@max < 1) {
 		mes "材料或金币还不够做一份。";
 		if (select("返回菜单:离开") != 1) close;
