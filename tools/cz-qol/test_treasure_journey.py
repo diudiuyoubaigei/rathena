@@ -163,7 +163,7 @@ class TreasureJourney(unittest.TestCase):
                             r'cz_tre_(?:bits|last)\b')
         self.assertRegex(AWARDS, r'\.@cash = Zeny;\s*Zeny \+= \.@z;\s*'
                          r'if \(Zeny != \.@cash \+ \.@z\) \{\s*dispbottom [^;]+;\s*end;\s*\}\s*'
-                         r'dispbottom "挖到了一袋钱：" \+ \.@z \+ " Zeny！";\s*\} else \{\s*'
+                         r'dispbottom "挖到了一袋钱：" \+ \.@z \+ " 金币！";\s*\} else \{\s*'
                          r'\.@before = countitem\(\.@item\[\.@p\]\);\s*'
                          r'\.@qty = \(\.@p <= 3 \? rand\(5, 15\) : 1\);\s*'
                          r'getitem \.@item\[\.@p\], \.@qty;\s*'

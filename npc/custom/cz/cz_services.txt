@@ -11,7 +11,7 @@ prontera,162,189,4	script	一站式服务员::cz_service	4_F_NURSE,{
 	next;
 	setarray .@price[0], 40, 5000;
 L_Menu:
-	.@service = select("治疗（免费）:祝福和加速（免费）:鉴定全部物品（每件 40 Zeny）:修理全部装备（每件 5,000 Zeny）:打开仓库:在这里记录重生点:解除异常状态:打开银行:传送和上次地点(指路):不用了:出发前清点");
+	.@service = select("治疗（免费）:祝福和加速（免费）:鉴定全部（每件 40 金币）:修理全部（每件 5,000 金币）:打开仓库:在这里记录重生点:解除异常状态:打开银行:传送和上次地点(指路):不用了:出发前清点");
 L_Service:
 	switch (.@service) {
 	case 1:
@@ -48,14 +48,14 @@ L_Service:
 		}
 		.@cost = .@count * .@unit;
 		mes "待" + .@action$ + "：" + .@count + " 件";
-		mes "单价：" + callfunc("F_InsertComma", .@unit) + " Zeny / 件";
-		mes "合计：^0000FF" + callfunc("F_InsertComma", .@cost) + " Zeny^000000";
+		mes "单价：" + callfunc("F_InsertComma", .@unit) + " 金币 / 件";
+		mes "合计：^0000FF" + callfunc("F_InsertComma", .@cost) + " 金币^000000";
 		.@wallet = Zeny;
-		mes "持有：" + callfunc("F_InsertComma", .@wallet) + " Zeny";
+		mes "持有：" + callfunc("F_InsertComma", .@wallet) + " 金币";
 		if (.@wallet < .@cost)
-			mes "还差：" + callfunc("F_InsertComma", .@cost - .@wallet) + " Zeny";
+			mes "还差：" + callfunc("F_InsertComma", .@cost - .@wallet) + " 金币";
 		else
-			mes "办理后剩余：" + callfunc("F_InsertComma", .@wallet - .@cost) + " Zeny";
+			mes "办理后剩余：" + callfunc("F_InsertComma", .@wallet - .@cost) + " 金币";
 		next;
 		if (select("取消（不扣费）:确认全部" + .@action$) != 2)
 			close;
@@ -70,7 +70,7 @@ L_Service:
 			close;
 		}
 		if (Zeny < .@cost) {
-			mes "Zeny 不足，没有扣费。";
+			mes "金币不足，没有扣费。";
 			close;
 		}
 		Zeny -= .@cost;
@@ -78,7 +78,7 @@ L_Service:
 			repairall;
 		else
 			identifyall;
-		mes "已" + .@action$ + " " + .@count + " 件，收取 " + callfunc("F_InsertComma", .@cost) + " Zeny。";
+		mes "已" + .@action$ + " " + .@count + " 件，收取 " + callfunc("F_InsertComma", .@cost) + " 金币。";
 		close;
 	case 5:
 		if (basicskillcheck() && getskilllv("NV_BASIC") < 6) {
@@ -190,14 +190,14 @@ L_Checklist:
 	.@fixFee = .@broken * .@price[1];
 	.@total = .@idFee + .@fixFee;
 	.@wallet = Zeny;
-	mes "待鉴定：" + .@unid + " 件 × " + callfunc("F_InsertComma", .@price[0]) + " = " + callfunc("F_InsertComma", .@idFee) + " Zeny";
-	mes "待修理：" + .@broken + " 件 × " + callfunc("F_InsertComma", .@price[1]) + " = " + callfunc("F_InsertComma", .@fixFee) + " Zeny";
-	mes "两项合计：" + callfunc("F_InsertComma", .@total) + " Zeny";
-	mes "随身：" + callfunc("F_InsertComma", .@wallet) + " Zeny";
+	mes "待鉴定：" + .@unid + " 件 × " + callfunc("F_InsertComma", .@price[0]) + " = " + callfunc("F_InsertComma", .@idFee) + " 金币";
+	mes "待修理：" + .@broken + " 件 × " + callfunc("F_InsertComma", .@price[1]) + " = " + callfunc("F_InsertComma", .@fixFee) + " 金币";
+	mes "两项合计：" + callfunc("F_InsertComma", .@total) + " 金币";
+	mes "随身：" + callfunc("F_InsertComma", .@wallet) + " 金币";
 	if (.@wallet < .@total)
-		mes "两项还差：" + callfunc("F_InsertComma", .@total - .@wallet) + " Zeny";
+		mes "两项还差：" + callfunc("F_InsertComma", .@total - .@wallet) + " 金币";
 	else
-		mes "预计剩余：" + callfunc("F_InsertComma", .@wallet - .@total) + " Zeny";
+		mes "预计剩余：" + callfunc("F_InsertComma", .@wallet - .@total) + " 金币";
 	.@menu$ = "返回服务菜单:离开";
 	if (.@total) {
 		mes "清点不扣费。同一件可有两项，每次只选一项重新报价。";
@@ -461,7 +461,7 @@ L_Mode:
 	}
 	// 只存已核实的显示文字。标题、实付、五槽一次覆盖，空槽也清除上次的对应行。
 	.@record$[0] = .@title$;
-	.@record$[1] = "实付：" + callfunc("F_InsertComma", .@fee) + " Zeny 和 " + getitemname(.@stone) + " #" + .@stone + " 1 个。";
+	.@record$[1] = "实付：" + callfunc("F_InsertComma", .@fee) + " 金币和 " + getitemname(.@stone) + " #" + .@stone + " 1 个。";
 	for (.@i = 0; .@i < 5; .@i++) {
 		if (!.@oid[.@i] && !.@newid[.@i]) continue;
 		.@record$[2 + .@i] = .@line$[.@i] + " → " + callsub(L_Line, .@i, .@newid[.@i], .@newval[.@i], 0);
@@ -493,7 +493,7 @@ L_Changed:
 	mes "无法核实原件或属性已有变化。请确认装备已鉴定、完好、未过期且能正常穿戴。没有扣费。";
 	goto L_NoRecord;
 L_Interrupted:
-	mes "洗练中断，未收取 Zeny。属性可能已部分改变，请检查原件并联系管理员。";
+	mes "洗练中断，未收取 金币。属性可能已部分改变，请检查原件并联系管理员。";
 L_NoRecord:
 	mes "本次未更新对照。若有旧记录，那是此前成功的洗练。";
 	close;
@@ -502,7 +502,7 @@ L_Preview:
 	clear;
 	mes "[保留属性试算] " + .@title$;
 	mes "只试算，不扣费、不提交，也不改变装备。";
-	mes "每保留一条加 " + callfunc("F_InsertComma", .@fee) + " Zeny，矿石仍为 1 个。";
+	mes "每保留一条加 " + callfunc("F_InsertComma", .@fee) + " 金币，矿石仍为 1 个。";
 	mes "以下是假设的潜力档位，不代表这件装备的实际潜力。请选择能容纳原属性的档位。";
 	setarray .@budgets[0], 0, 100, 170, 220, 260, 300;
 	.@min = max(1, .@last);
@@ -593,12 +593,12 @@ L_Price:
 	// Zeny 封顶 MAX_ZENY、费用最多 500000，差值不溢出；countitem 不计租赁。
 	.@gap = max(0, .@fee - .@wallet);
 	.@oregap = max(0, 1 - .@amount);
-	mes (.@preview ? "假设计费：" : "总价：") + callfunc("F_InsertComma", .@fee) + " Zeny 和 " + getitemname(.@stone) + " 1 个。";
-	mes "持有：" + callfunc("F_InsertComma", .@wallet) + " Zeny，矿石 " + .@amount + " 个。";
+	mes (.@preview ? "假设计费：" : "总价：") + callfunc("F_InsertComma", .@fee) + " 金币和 " + getitemname(.@stone) + " 1 个。";
+	mes "持有：" + callfunc("F_InsertComma", .@wallet) + " 金币，矿石 " + .@amount + " 个。";
 	if (.@gap)
-		.@after$ = "金币缺口 " + callfunc("F_InsertComma", .@gap) + " Zeny";
+		.@after$ = "金币缺口 " + callfunc("F_InsertComma", .@gap) + " 金币";
 	else
-		.@after$ = "金币余款 " + callfunc("F_InsertComma", .@wallet - .@fee) + " Zeny";
+		.@after$ = "金币余款 " + callfunc("F_InsertComma", .@wallet - .@fee) + " 金币";
 	if (.@oregap)
 		.@after$ += "，矿石缺口 " + .@oregap + " 个。";
 	else

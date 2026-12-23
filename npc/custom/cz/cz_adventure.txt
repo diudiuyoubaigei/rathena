@@ -121,7 +121,7 @@ L_Plan:
 		.@z = cz_petexp_hours * rand(1000, 3000);
 		.@cash = Zeny;
 		Zeny += .@z;
-		if (Zeny == .@cash + .@z) dispbottom "获得 " + .@z + " Zeny";
+		if (Zeny == .@cash + .@z) dispbottom "获得 " + .@z + " 金币";
 		if (.@miss || Zeny != .@cash + .@z) {
 			mes "远征已结算，但未能核实全部物品和金币，请联系管理员核对。";
 			mes "本次没有新清单，不重复发放。若有旧清单，那是此前核实的领取。";
@@ -481,7 +481,7 @@ OnDig:
 			dispbottom "[寻宝] 金币未能核实到账，本次未记录足迹。藏宝图已消耗，请联系管理员核对。";
 			end;
 		}
-		dispbottom "挖到了一袋钱：" + .@z + " Zeny！";
+		dispbottom "挖到了一袋钱：" + .@z + " 金币！";
 	} else {
 		.@before = countitem(.@item[.@p]);
 		.@qty = (.@p <= 3 ? rand(5, 15) : 1);

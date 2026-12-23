@@ -392,7 +392,7 @@ L_Ride:
 	}
 	mes "职业坐骑：" + .mount$[.@kind] + "。";
 	if (.@fee)
-		mes "每次上骑收取 " + .@fee + " Zeny。下骑不退款，再租需重新交费。";
+		mes "每次上骑收取 " + .@fee + " 金币。下骑不退款，再租需重新交费。";
 	else
 		mes "按原职业驿站规则，不收租金。";
 	if (select((.@down ? "确认下骑" : "确认上骑") + ":取消") != 1)
@@ -405,7 +405,7 @@ L_Ride:
 		close;
 	}
 	if (!.@down && Zeny < .@fee) {
-		mes "Zeny 不足，无法租骑。";
+		mes "金币不足，无法租骑。";
 		close;
 	}
 	if (.@kind == 3)

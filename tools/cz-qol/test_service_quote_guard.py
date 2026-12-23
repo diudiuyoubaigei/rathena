@@ -199,11 +199,11 @@ class ServiceQuoteGuard(unittest.TestCase):
 
     def test_quote_display_cancel_priority_and_confirm_recheck(self):
         for token in ('"待" + .@action$ + "：" + .@count + " 件"',
-                      '"单价：" + callfunc("F_InsertComma", .@unit) + " Zeny / 件"',
-                      '"合计：^0000FF" + callfunc("F_InsertComma", .@cost) + " Zeny^000000"',
-                      '.@wallet = Zeny;', '"持有：" + callfunc("F_InsertComma", .@wallet) + " Zeny"',
-                      'if (.@wallet < .@cost)', '"还差：" + callfunc("F_InsertComma", .@cost - .@wallet) + " Zeny"',
-                      '"办理后剩余：" + callfunc("F_InsertComma", .@wallet - .@cost) + " Zeny"',
+                      '"单价：" + callfunc("F_InsertComma", .@unit) + " 金币 / 件"',
+                      '"合计：^0000FF" + callfunc("F_InsertComma", .@cost) + " 金币^000000"',
+                      '.@wallet = Zeny;', '"持有：" + callfunc("F_InsertComma", .@wallet) + " 金币"',
+                      'if (.@wallet < .@cost)', '"还差：" + callfunc("F_InsertComma", .@cost - .@wallet) + " 金币"',
+                      '"办理后剩余：" + callfunc("F_InsertComma", .@wallet - .@cost) + " 金币"',
                       '.@cost = .@count * .@unit;', '.@unit = .@price[.@repair];'):
             self.assertIn(token, QUOTE)
         for token in ('if (select("取消（不扣费）:确认全部" + .@action$) != 2)',
@@ -220,7 +220,7 @@ class ServiceQuoteGuard(unittest.TestCase):
             pos = QUOTE.index(token, pos) + len(token)
         before_debit = QUOTE.split('Zeny -= .@cost;', 1)[0]
         for message in ('暂时无法核对背包，请重新查看报价。没有扣费。', '角色或服务有变，请重新查看报价。没有扣费。',
-                        '名单或件数有变，请重新查看报价。没有扣费。', 'Zeny 不足，没有扣费。'):
+                        '名单或件数有变，请重新查看报价。没有扣费。', '金币不足，没有扣费。'):
             pos = before_debit.index(message)
             self.assertIn('close;', before_debit[pos:pos + 120])
         self.assertEqual(NPC.count('Zeny -='), 1)
@@ -268,15 +268,15 @@ class ServiceQuoteGuard(unittest.TestCase):
             cost = n * unit
             remaining = wallet - cost
             label = '还差' if remaining < 0 else '办理后剩余'
-            text = f'{label}：{abs(remaining):,} Zeny'
+            text = f'{label}：{abs(remaining):,} 金币'
             for enc in ('utf-8', 'gbk'):
                 self.assertLess(len(text.encode(enc)), 255)
             if n == 600 and unit == 5000 and wallet == 0:
-                self.assertEqual(text, '还差：3,000,000 Zeny')
+                self.assertEqual(text, '还差：3,000,000 金币')
             if n == 600 and unit == 5000 and wallet == 2000000000:
-                self.assertEqual(text, '办理后剩余：1,997,000,000 Zeny')
+                self.assertEqual(text, '办理后剩余：1,997,000,000 金币')
         for text in ('取消（不扣费）:确认全部鉴定', '取消（不扣费）:确认全部修理',
-                     '待修理：600 件', '单价：5,000 Zeny / 件', '合计：3,000,000 Zeny',
+                     '待修理：600 件', '单价：5,000 金币 / 件', '合计：3,000,000 金币',
                      '持有：2,000,000,000 Zeny'):
             for enc in ('utf-8', 'gbk'):
                 self.assertLess(len(text.encode(enc)), 255)
@@ -349,8 +349,8 @@ class ServiceQuoteGuard(unittest.TestCase):
         self.assertEqual(RAW.encode('gbk').decode('gbk'), RAW)
         self.assertEqual(NPC.encode('gbk').decode('gbk'), NPC)
         menu = re.search(r'\.@service = select\("([^"]+)"\);', MAIN)[1]
-        self.assertEqual(menu, '治疗（免费）:祝福和加速（免费）:鉴定全部物品（每件 40 Zeny）:'
-                               '修理全部装备（每件 5,000 Zeny）:打开仓库:在这里记录重生点:解除异常状态:'
+        self.assertEqual(menu, '治疗（免费）:祝福和加速（免费）:鉴定全部（每件 40 金币）:'
+                               '修理全部（每件 5,000 金币）:打开仓库:在这里记录重生点:解除异常状态:'
                                '打开银行:传送和上次地点(指路):不用了:出发前清点')
         for text in (menu, '取消（不扣费）:确认全部鉴定', '取消（不扣费）:确认全部修理',
                      '返回服务菜单:离开', '返回清单:上一页:下一页:跳到指定页',

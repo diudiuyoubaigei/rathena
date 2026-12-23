@@ -83,11 +83,11 @@ class FarmPlantConfirm(unittest.TestCase):
             '.@wallet = Zeny;',
             'mes "[农场管理员] 只种 " + .@plot + " 号地。";',
             'mes getitemname(.@cropid) + "种子，" + .@hours + " 小时成熟。";',
-            'mes "单块种子费 " + .@price + " Zeny，当前余额 " + .@wallet + " Zeny。";',
+            'mes "单块种子费 " + .@price + " 金币，当前余额 " + .@wallet + " 金币。";',
             'if (.@wallet >= .@price)',
-            'mes "办理后余款 " + (.@wallet - .@price) + " Zeny。";',
+            'mes "办理后余款 " + (.@wallet - .@price) + " 金币。";',
             'else',
-            'mes "办理后缺口 " + (.@price - .@wallet) + " Zeny。";',
+            'mes "办理后缺口 " + (.@price - .@wallet) + " 金币。";',
             'if (.@wallet < .@price) {',
             'mes "种子钱不够，未播种、未扣款。";',
             'close;',
@@ -160,7 +160,7 @@ class FarmPlantConfirm(unittest.TestCase):
         self.assertIn('for (.@i = 0; .@i < .@ncrop; .@i++)', MANUAL_PLANT)
         self.assertIn('.@k = select(.@menu$ + "不种了") - 1;', MANUAL_PLANT)
         self.assertIn('if (.@k >= .@ncrop) close;', MANUAL_PLANT)
-        self.assertIn('.@menu$ += getitemname(.@crop[.@i * 5]) + "（" + .@crop[.@i * 5 + 1] + " Zeny，" + .@crop[.@i * 5 + 2] + " 小时）:";', MANUAL_PLANT)
+        self.assertIn('.@menu$ += getitemname(.@crop[.@i * 5]) + "（" + .@crop[.@i * 5 + 1] + " 金币，" + .@crop[.@i * 5 + 2] + " 小时）:";', MANUAL_PLANT)
         self.assertIn('if (!@cz_plot_crop[.@plot]) {', MANUAL)
         self.assertIn('if (!.@carry) {', MANUAL_PLANT)
         self.assertIn('if (.@cropid <= 0 || .@price <= 0 || .@hours <= 0) goto L_CzFarmStale;', MANUAL_PLANT)

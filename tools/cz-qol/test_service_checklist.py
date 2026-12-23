@@ -26,8 +26,8 @@ class ServiceChecklist(unittest.TestCase):
     def test_indices_and_menu_bytes(self):
         self.assertIn('prontera,162,189,4\tscript\t一站式服务员::cz_service', SOURCE)
         menu = re.search(r'\.@service = select\("([^"]+)"\);', MAIN)[1]
-        self.assertEqual(menu, '治疗（免费）:祝福和加速（免费）:鉴定全部物品（每件 40 Zeny）:'
-                         '修理全部装备（每件 5,000 Zeny）:打开仓库:在这里记录重生点:解除异常状态:'
+        self.assertEqual(menu, '治疗（免费）:祝福和加速（免费）:鉴定全部（每件 40 金币）:'
+                         '修理全部（每件 5,000 金币）:打开仓库:在这里记录重生点:解除异常状态:'
                          '打开银行:传送和上次地点(指路):不用了:出发前清点')
         self.assertEqual(list(map(int, re.findall(r'case (\d+):', MAIN))), list(range(1, 12)))
         self.assertRegex(MAIN, r'case 10:\s*close;\s*case 11:\s*goto L_Checklist;')

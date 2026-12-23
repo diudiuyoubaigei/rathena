@@ -287,7 +287,7 @@ L_Win:
 	callfunc "F_CzDailyUse", "cz_game";
 	.@z = rand(2000, 5000);
 	Zeny += .@z;
-	mes "奖励 " + .@z + " Zeny！";
+	mes "奖励 " + .@z + " 金币！";
 	if (rand(100) < 3) {
 		getitem 603, 1;
 		mes "还有一个" + getitemname(603) + "！";

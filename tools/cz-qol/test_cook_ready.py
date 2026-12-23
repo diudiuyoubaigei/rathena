@@ -38,7 +38,7 @@ class CookReady(unittest.TestCase):
             self.assertIn(guard + f'.@{var} = callsub(L_CzStock, .@m{n}[.@i]); '
                           f'if (.@{var} < .@n{n}[.@i]) .@why$ += " 缺" + getitemname(.@m{n}[.@i]) '
                           f'+ " x" + (.@n{n}[.@i] - .@{var});', READY)
-        self.assertIn('if (.@wallet < .@cost[.@i]) .@why$ += " 缺" + (.@cost[.@i] - .@wallet) + " Zeny";', READY)
+        self.assertIn('if (.@wallet < .@cost[.@i]) .@why$ += " 缺" + (.@cost[.@i] - .@wallet) + " 金币";', READY)
         self.assertIn('if (getstatus(.@sc[.@i], 1) >= 3 || getstatus(.@cash[.@i], 1) >= 3) .@why$ +=', READY)
         self.assertIn('(.@why$ == "" ? " 可点" : " 暂不可点：" + .@why$);', READY)
         self.assertNotIn('else', READY)

@@ -126,7 +126,7 @@ L_Rank:
 		mes "暂时找不到这位招募员，请稍后再来。";
 		close;
 	}
-	mes "到达" + .@label$ + "公会后点 Mercenary Manager，";
+	mes "到达" + .@label$ + "公会后点佣兵管理人，";
 	if (.@grade == 10)
 		mes "选「十阶忠诚兑换」（扣 400 忠诚）。";
 	else

@@ -32,13 +32,13 @@ def quote(fee, stone, wallet, amount, preview):
     gap = max(0, fee - wallet)
     oregap = max(0, 1 - amount)
     lines = [
-        ('假设计费：' if preview else '总价：') + f'{fee:,} Zeny 和 洗练石 #{stone} 1 个。',
-        f'持有：{wallet:,} Zeny，矿石 {amount} 个。',
+        ('假设计费：' if preview else '总价：') + f'{fee:,} 金币和 洗练石 #{stone} 1 个。',
+        f'持有：{wallet:,} 金币，矿石 {amount} 个。',
     ]
     if gap:
-        after = f'金币缺口 {gap:,} Zeny'
+        after = f'金币缺口 {gap:,} 金币'
     else:
-        after = f'金币余款 {wallet - fee:,} Zeny'
+        after = f'金币余款 {wallet - fee:,} 金币'
     if oregap:
         after += f'，矿石缺口 {oregap} 个。'
     else:
@@ -65,10 +65,10 @@ class RerollPriceGap(unittest.TestCase):
             '.@wallet = Zeny;', '.@amount = countitem(.@stone);',
             '.@gap = max(0, .@fee - .@wallet);', '.@oregap = max(0, 1 - .@amount);',
             'mes (.@preview ? "假设计费：" : "总价：") + callfunc("F_InsertComma", .@fee) + '
-            '" Zeny 和 " + getitemname(.@stone) + " 1 个。";',
-            'mes "持有：" + callfunc("F_InsertComma", .@wallet) + " Zeny，矿石 " + .@amount + " 个。";',
-            'if (.@gap)', '.@after$ = "金币缺口 " + callfunc("F_InsertComma", .@gap) + " Zeny";',
-            '.@after$ = "金币余款 " + callfunc("F_InsertComma", .@wallet - .@fee) + " Zeny";',
+            '" 金币和 " + getitemname(.@stone) + " 1 个。";',
+            'mes "持有：" + callfunc("F_InsertComma", .@wallet) + " 金币，矿石 " + .@amount + " 个。";',
+            'if (.@gap)', '.@after$ = "金币缺口 " + callfunc("F_InsertComma", .@gap) + " 金币";',
+            '.@after$ = "金币余款 " + callfunc("F_InsertComma", .@wallet - .@fee) + " 金币";',
             'if (.@oregap)', '.@after$ += "，矿石缺口 " + .@oregap + " 个。";',
             '.@after$ += "，矿石剩余 " + (.@amount - 1) + " 个。";',
             'mes (.@preview ? "按当前保留方案若办理：" : "普通洗练办理后：") + .@after$;',
@@ -107,14 +107,14 @@ class RerollPriceGap(unittest.TestCase):
         normal_lines, normal_rc = quote(200000, 984, 100000, 1, preview=False)
         preview_lines, preview_rc = quote(200000, 984, 100000, 1, preview=True)
         self.assertEqual((normal_rc, preview_rc), (0, 0))
-        self.assertEqual(normal_lines[0], '总价：200,000 Zeny 和 洗练石 #984 1 个。')
+        self.assertEqual(normal_lines[0], '总价：200,000 金币和 洗练石 #984 1 个。')
         self.assertEqual(normal_lines[2],
-                         '普通洗练办理后：金币缺口 100,000 Zeny，矿石剩余 0 个。')
+                         '普通洗练办理后：金币缺口 100,000 金币，矿石剩余 0 个。')
         self.assertIn('余额或矿石不足，不能普通洗练，未扣费。', normal_lines)
         self.assertEqual(len(normal_lines), 4)
-        self.assertEqual(preview_lines[0], '假设计费：200,000 Zeny 和 洗练石 #984 1 个。')
+        self.assertEqual(preview_lines[0], '假设计费：200,000 金币和 洗练石 #984 1 个。')
         self.assertEqual(preview_lines[2],
-                         '按当前保留方案若办理：金币缺口 100,000 Zeny，矿石剩余 0 个。')
+                         '按当前保留方案若办理：金币缺口 100,000 金币，矿石剩余 0 个。')
         self.assertEqual(len(preview_lines), 3)
         for line in preview_lines:
             self.assertNotIn('总价：', line)
@@ -124,29 +124,29 @@ class RerollPriceGap(unittest.TestCase):
 
     def test_sufficient_balance_and_ore_show_remainders(self):
         cases = [
-            (100000, 984, 150000, 2, False, '金币余款 50,000 Zeny，矿石剩余 1 个。'),
-            (100000, 985, 250000, 5, False, '金币余款 150,000 Zeny，矿石剩余 4 个。'),
-            (300000, 984, 400000, 3, True, '金币余款 100,000 Zeny，矿石剩余 2 个。'),
-            (500000, 985, 500001, 2, True, '金币余款 1 Zeny，矿石剩余 1 个。'),
+            (100000, 984, 150000, 2, False, '金币余款 50,000 金币，矿石剩余 1 个。'),
+            (100000, 985, 250000, 5, False, '金币余款 150,000 金币，矿石剩余 4 个。'),
+            (300000, 984, 400000, 3, True, '金币余款 100,000 金币，矿石剩余 2 个。'),
+            (500000, 985, 500001, 2, True, '金币余款 1 金币，矿石剩余 1 个。'),
         ]
         for fee, stone, wallet, amount, preview, after in cases:
             lines, rc = quote(fee, stone, wallet, amount, preview)
             self.assertEqual(rc, 1)
             self.assertEqual(len(lines), 3)
             self.assertEqual(lines[0], ('假设计费：' if preview else '总价：') +
-                             f'{fee:,} Zeny 和 洗练石 #{stone} 1 个。')
-            self.assertEqual(lines[1], f'持有：{wallet:,} Zeny，矿石 {amount} 个。')
+                             f'{fee:,} 金币和 洗练石 #{stone} 1 个。')
+            self.assertEqual(lines[1], f'持有：{wallet:,} 金币，矿石 {amount} 个。')
             self.assertEqual(lines[2],
                              ('按当前保留方案若办理：' if preview else '普通洗练办理后：') + after)
 
     def test_gap_in_either_currency_blocks_normal_and_reports_exact_shortfall(self):
         cases = [
-            (100000, 99999, 1, '金币缺口 1 Zeny，矿石剩余 0 个。'),
-            (100000, 100000, 0, '金币余款 0 Zeny，矿石缺口 1 个。'),
-            (100000, 0, 0, '金币缺口 100,000 Zeny，矿石缺口 1 个。'),
-            (100000, 40000, 0, '金币缺口 60,000 Zeny，矿石缺口 1 个。'),
-            (500000, 0, 0, '金币缺口 500,000 Zeny，矿石缺口 1 个。'),
-            (500000, 499999, 1, '金币缺口 1 Zeny，矿石剩余 0 个。'),
+            (100000, 99999, 1, '金币缺口 1 金币，矿石剩余 0 个。'),
+            (100000, 100000, 0, '金币余款 0 金币，矿石缺口 1 个。'),
+            (100000, 0, 0, '金币缺口 100,000 金币，矿石缺口 1 个。'),
+            (100000, 40000, 0, '金币缺口 60,000 金币，矿石缺口 1 个。'),
+            (500000, 0, 0, '金币缺口 500,000 金币，矿石缺口 1 个。'),
+            (500000, 499999, 1, '金币缺口 1 金币，矿石剩余 0 个。'),
         ]
         for fee, wallet, amount, after in cases:
             lines, rc = quote(fee, 985, wallet, amount, preview=False)
@@ -164,13 +164,13 @@ class RerollPriceGap(unittest.TestCase):
         lines, rc = quote(100000, 984, 100000, 1, preview=False)
         self.assertEqual(rc, 1)
         self.assertEqual(lines, [
-            '总价：100,000 Zeny 和 洗练石 #984 1 个。',
-            '持有：100,000 Zeny，矿石 1 个。',
-            '普通洗练办理后：金币余款 0 Zeny，矿石剩余 0 个。',
+            '总价：100,000 金币和 洗练石 #984 1 个。',
+            '持有：100,000 金币，矿石 1 个。',
+            '普通洗练办理后：金币余款 0 金币，矿石剩余 0 个。',
         ])
         plines, prc = quote(MAX_FEE, 985, MAX_FEE, 1, preview=True)
         self.assertEqual(prc, 1)
-        self.assertEqual(plines[2], '按当前保留方案若办理：金币余款 0 Zeny，矿石剩余 0 个。')
+        self.assertEqual(plines[2], '按当前保留方案若办理：金币余款 0 金币，矿石剩余 0 个。')
         # One unit below either requirement is a non-zero gap and blocks.
         self.assertEqual(quote(100000, 984, 99999, 1, preview=False)[1], 0)
         self.assertEqual(quote(100000, 984, 100000, 0, preview=False)[1], 0)
@@ -191,13 +191,13 @@ class RerollPriceGap(unittest.TestCase):
             remain = MAX_ZENY - fee
             self.assertEqual(rc, 1)
             self.assertTrue(0 <= remain <= MAX_ZENY)
-            self.assertIn(f'金币余款 {remain:,} Zeny', lines[2])
+            self.assertIn(f'金币余款 {remain:,} 金币', lines[2])
             self.assertIn('矿石剩余 0 个', lines[2])
             self.assertNotIn('-', ''.join(lines))
             self.assertTrue(-2**31 <= fee - MAX_ZENY <= 2**31 - 1)
         lines, rc = quote(MAX_FEE, 984, 0, 0, preview=False)
         self.assertEqual(rc, 0)
-        self.assertIn('金币缺口 500,000 Zeny', lines[2])
+        self.assertIn('金币缺口 500,000 金币', lines[2])
         self.assertIn('矿石缺口 1 个', lines[2])
 
     def test_countitem_excludes_rental_and_insufficient_stacks(self):
@@ -219,7 +219,7 @@ class RerollPriceGap(unittest.TestCase):
         self.assertEqual(countitem(empty, 984), 0)
         lines, rc = quote(100000, 984, 150000, countitem(empty, 984), preview=False)
         self.assertEqual(rc, 0)
-        self.assertIn('金币余款 50,000 Zeny', lines[2])
+        self.assertIn('金币余款 50,000 金币', lines[2])
         self.assertIn('矿石缺口 1 个', lines[2])
         for bag in ([(501, 10, 0)], [(984, 0, 0)], [(984, 5, 3600)]):
             count = countitem(bag, 984)
@@ -232,7 +232,7 @@ class RerollPriceGap(unittest.TestCase):
         self.assertEqual(count, 1)
         lines, rc = quote(100000, 984, 100000, count, preview=False)
         self.assertEqual(rc, 1)
-        self.assertIn('金币余款 0 Zeny，矿石剩余 0 个。', lines[2])
+        self.assertIn('金币余款 0 金币，矿石剩余 0 个。', lines[2])
         count = countitem([(984, 2, 0), (984, 7, 3600)], 984)
         self.assertEqual(count, 2)
         lines, rc = quote(100000, 984, 150000, count, preview=False)
@@ -242,7 +242,7 @@ class RerollPriceGap(unittest.TestCase):
     def test_prices_locks_confirmation_order_and_existing_protections_hold(self):
         self.assertIn('.@fee = 100000;', SETUP)
         self.assertIn('.@stone = .@weapon ? 984 : 985;', SETUP)
-        self.assertIn('每保留一条加 " + callfunc("F_InsertComma", .@fee) + " Zeny，矿石仍为 1 个。',
+        self.assertIn('每保留一条加 " + callfunc("F_InsertComma", .@fee) + " 金币，矿石仍为 1 个。',
                       PREVIEW)
         self.assertIn('if (.@mode == 2) goto L_Preview;', SETUP)
         order = [

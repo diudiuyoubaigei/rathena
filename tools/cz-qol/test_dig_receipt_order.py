@@ -94,7 +94,7 @@ class DigReceiptOrder(unittest.TestCase):
         guard = GOLD.index('if (Zeny != .@cash + .@z) {')
         failure = GOLD.index('dispbottom "[寻宝] 金币未能核实到账，本次未记录足迹。藏宝图已消耗，请联系管理员核对。";')
         failed_end = GOLD.index('end;', failure)
-        receipt = GOLD.index('dispbottom "' + GOLD_TEXT + '" + .@z + " Zeny！";')
+        receipt = GOLD.index('dispbottom "' + GOLD_TEXT + '" + .@z + " 金币！";')
         self.assertLess(deposit, guard)
         self.assertLess(guard, failure)
         self.assertLess(failure, failed_end)

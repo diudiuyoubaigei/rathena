@@ -66,7 +66,7 @@ class RerollRecord(unittest.TestCase):
     def test_five_pairs_use_checked_values_not_current_gear(self):
         self.assertIn('.@title$ = .@slotname$[.@i] + "：" + getitemname(.@item) + " #" + .@item;', BEFORE)
         self.assertIn('.@line$[.@i] = callsub(L_Line, .@i, .@id, .@val, .@param);', BEFORE)
-        self.assertIn('"实付：" + callfunc("F_InsertComma", .@fee) + " Zeny 和 " + getitemname(.@stone) '
+        self.assertIn('"实付：" + callfunc("F_InsertComma", .@fee) + " 金币和 " + getitemname(.@stone) '
                       '+ " #" + .@stone + " 1 个。";', SETTLE)
         # Keep additions, removals and unchanged rolls, and overwrite missing rows with empty strings.
         self.assertRegex(SETTLE, r'for \(\.@i = 0; \.@i < 5; \.@i\+\+\) \{\s*'

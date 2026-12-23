@@ -324,11 +324,11 @@ L_CzFarmPlot:
 		.@wallet = Zeny;
 		mes "[农场管理员] 只种 " + .@plot + " 号地。";
 		mes getitemname(.@carry) + "种子，" + .@hours + " 小时成熟。";
-		mes "单块种子费 " + .@price + " Zeny，当前余额 " + .@wallet + " Zeny。";
+		mes "单块种子费 " + .@price + " 金币，当前余额 " + .@wallet + " 金币。";
 		if (.@wallet >= .@price)
-			mes "办理后余款 " + (.@wallet - .@price) + " Zeny。";
+			mes "办理后余款 " + (.@wallet - .@price) + " 金币。";
 		else
-			mes "办理后缺口 " + (.@price - .@wallet) + " Zeny。";
+			mes "办理后缺口 " + (.@price - .@wallet) + " 金币。";
 		if (.@wallet < .@price) {
 			mes "种子钱不够，未播种、未扣款。";
 			close;
@@ -346,7 +346,7 @@ L_CzFarmPlot:
 		if (!.@carry) {
 			.@menu$ = "";
 			for (.@i = 0; .@i < .@ncrop; .@i++)
-				.@menu$ += getitemname(.@crop[.@i * 5]) + "（" + .@crop[.@i * 5 + 1] + " Zeny，" + .@crop[.@i * 5 + 2] + " 小时）:";
+				.@menu$ += getitemname(.@crop[.@i * 5]) + "（" + .@crop[.@i * 5 + 1] + " 金币，" + .@crop[.@i * 5 + 2] + " 小时）:";
 			.@k = select(.@menu$ + "不种了") - 1;
 			if (.@k >= .@ncrop) close;
 			.@price = .@crop[.@k * 5 + 1];
@@ -359,11 +359,11 @@ L_CzFarmPlot:
 			.@wallet = Zeny;
 			mes "[农场管理员] 只种 " + .@plot + " 号地。";
 			mes getitemname(.@cropid) + "种子，" + .@hours + " 小时成熟。";
-			mes "单块种子费 " + .@price + " Zeny，当前余额 " + .@wallet + " Zeny。";
+			mes "单块种子费 " + .@price + " 金币，当前余额 " + .@wallet + " 金币。";
 			if (.@wallet >= .@price)
-				mes "办理后余款 " + (.@wallet - .@price) + " Zeny。";
+				mes "办理后余款 " + (.@wallet - .@price) + " 金币。";
 			else
-				mes "办理后缺口 " + (.@price - .@wallet) + " Zeny。";
+				mes "办理后缺口 " + (.@price - .@wallet) + " 金币。";
 			if (.@wallet < .@price) {
 				mes "种子钱不够，未播种、未扣款。";
 				close;
@@ -492,7 +492,7 @@ L_CzFarmTable:
 	if (.@seed == .@ncrop) goto L_CzFarmPlot;
 	.@row = .@seed * 5;
 	mes "[选种试算] " + getitemname(.@crop[.@row]) + "，空地 " + .@empty + " 块。";
-	mes "每块种子费 " + .@crop[.@row + 1] + " Zeny，播种后 " + .@crop[.@row + 2] + " 小时成熟。";
+	mes "每块种子费 " + .@crop[.@row + 1] + " 金币，播种后 " + .@crop[.@row + 2] + " 小时成熟。";
 	mes "每块随机收成 " + .@crop[.@row + 3] + "～" + .@crop[.@row + 4] + " 件（未计浇水）。";
 	.@wetLow = .@crop[.@row + 3] * 13 / 10;
 	.@wetHigh = .@crop[.@row + 4] * 13 / 10;
@@ -500,8 +500,8 @@ L_CzFarmTable:
 	if (.@empty) .@n = select(.@sizes$ + .@more$);
 	if (.@n >= 1 && .@n <= .@empty) {
 		.@total = .@crop[.@row + 1] * .@n;
-		mes .@n + " 块种子费合计 " + .@total + " Zeny。";
-		mes "现有 " + Zeny + " Zeny，金币缺口 " + max(0, .@total - Zeny) + " Zeny。";
+		mes .@n + " 块种子费合计 " + .@total + " 金币。";
+		mes "现有 " + Zeny + " 金币，金币缺口 " + max(0, .@total - Zeny) + " 金币。";
 		mes "随机收成合计 " + (.@crop[.@row + 3] * .@n) + "～" + (.@crop[.@row + 4] * .@n) + " 件，未计浇水。";
 		mes "每块都浇一次水，预计合计 " + (.@wetLow * .@n) + "～" + (.@wetHigh * .@n) + " 件（逐块向下取整）。";
 		mes "试算仅供参考。可带入所选作物只种一块，或返回逐块操作，另选空地和种子确认。";
@@ -880,7 +880,7 @@ L_CzPrep:
 		mes getitemname(.@m2[.@k]) + " " + .@b + "/" + .@need + (.@b < .@need ? "，缺 " + (.@need - .@b) : "，已足");
 	}
 	.@fee = .@cost[.@k] * .@parts;
-	mes "手工费 " + .@fee + " Zeny" + (Zeny < .@fee ? "，缺 " + (.@fee - Zeny) : "，已足");
+	mes "手工费 " + .@fee + " 金币" + (Zeny < .@fee ? "，缺 " + (.@fee - Zeny) : "，已足");
 	mes "材料和钱够 " + .@max + " 份。多份仅供试算，同道菜一次只吃一份。";
 	mes .@m1[.@k] == 579 ? "想钓鱼就去艾尔贝塔 (236,108)，看漂收竿。" : "蔬果可去西边的农场种，其他材料在生活手册查来源。";
 	.@action = select((.@parts > 1 ? "回到一份" : (.@max ? "查看一份并确认" : "查看补料线索")) + ":试算份数（不扣费）:" + ((cz_cook_fav & .@bit) ? "取消收藏" : "加入收藏") + ":换一道菜:离开");
@@ -912,7 +912,7 @@ L_CzPrep:
 
 L_CzReady:
 	.@wallet = Zeny;
-	mes "[老饕] 现在能点什么 · 持有 " + .@wallet + " Zeny";
+	mes "[老饕] 现在能点什么 · 持有 " + .@wallet + " 金币";
 	mes "全部菜品按单点一份估算，仅供参考。选菜只看详情，以确认时的复核为准。";
 	mes "只计单堆普通食材，含保护品、特殊品或有多堆的食材按零计。";
 	getinventorylist;
@@ -926,9 +926,9 @@ L_CzReady:
 			.@b = callsub(L_CzStock, .@m2[.@i]);
 			if (.@b < .@n2[.@i]) .@why$ += " 缺" + getitemname(.@m2[.@i]) + " x" + (.@n2[.@i] - .@b);
 		}
-		if (.@wallet < .@cost[.@i]) .@why$ += " 缺" + (.@cost[.@i] - .@wallet) + " Zeny";
+		if (.@wallet < .@cost[.@i]) .@why$ += " 缺" + (.@cost[.@i] - .@wallet) + " 金币";
 		if (getstatus(.@sc[.@i], 1) >= 3 || getstatus(.@cash[.@i], 1) >= 3) .@why$ += " 同类效果已达 +3 或更强";
-		mes .@name$[.@i] + " " + .@desc$[.@i] + " " + .@cost[.@i] + " Zeny" + (.@why$ == "" ? " 可点" : " 暂不可点：" + .@why$);
+		mes .@name$[.@i] + " " + .@desc$[.@i] + " " + .@cost[.@i] + " 金币" + (.@why$ == "" ? " 可点" : " 暂不可点：" + .@why$);
 		if (.@why$ != "") continue;
 		.@order[.@size] = .@i;
 		.@size++;
@@ -966,10 +966,10 @@ L_CzTray:
 			.@blocked = 1;
 			.@why$ += " 同类已生效";
 		}
-		mes .@name$[.@i] + " " + .@cost[.@i] + " Zeny" + (.@why$ == "" ? " 料齐" : .@why$);
+		mes .@name$[.@i] + " " + .@cost[.@i] + " 金币" + (.@why$ == "" ? " 料齐" : .@why$);
 	}
 	mes "已选 " + .@goal + " 道，材料够 " + .@ready + " 道。";
-	mes "共 " + .@fee + " Zeny" + (.@wallet < .@fee ? "，缺 " + (.@fee - .@wallet) : "，已足");
+	mes "共 " + .@fee + " 金币" + (.@wallet < .@fee ? "，缺 " + (.@fee - .@wallet) : "，已足");
 	.@start = .@goal && .@ready == .@goal && !.@blocked && .@wallet >= .@fee;
 	if (.@goal && !.@start) mes "可移除缺料、钱不够或效果冲突的菜再开始。";
 	.@pick = select(.@menu$ + "返回菜单" + (.@start ? ":查看第一道" : "")) - 1;
@@ -992,7 +992,7 @@ L_CzNextDish:
 	mes .@desc$[.@k] + "，持续 30 分钟，可能覆盖同类效果，不发成品。";
 	mes getitemname(.@m1[.@k]) + " x" + .@n1[.@k];
 	if (.@m2[.@k]) mes getitemname(.@m2[.@k]) + " x" + .@n2[.@k];
-	mes "手工费 " + .@cost[.@k] + " Zeny。";
+	mes "手工费 " + .@cost[.@k] + " 金币。";
 	if (select("先不做:确认扣料和手工费，吃一份") != 2) close;
 	// 单点和套餐都只结算刚确认的一份。复核至扣费之间不让出对话，变动即停。
 	getinventorylist;
@@ -1041,7 +1041,7 @@ L_CzNextDish:
 	if (!.@combo) close;
 	.@tray = .@tray & ~.@bit;
 	.@done++;
-	mes "本份已扣 " + .@cost[.@k] + " Zeny。已吃 " + .@done + "/" + .@goal + " 道，剩 " + (.@goal - .@done) + " 道。";
+	mes "本份已扣 " + .@cost[.@k] + " 金币。已吃 " + .@done + "/" + .@goal + " 道，剩 " + (.@goal - .@done) + " 道。";
 	if (!.@tray || .@done >= .@goal) close;
 	if (select("停止上菜:继续下一道") != 2) close;
 	clear;
