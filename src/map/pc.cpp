@@ -12917,6 +12917,15 @@ void pc_check_available_item(map_session_data *sd, uint8 type)
 
 	nullpo_retv(sd);
 
+	// cz: starter gear is written by the char server without an id. Reroll, wardrobe and market need one.
+	if (type&ITMCHK_INVENTORY) {
+		for (i = 0; i < MAX_INVENTORY; i++) {
+			item& it = sd->inventory.u.items_inventory[i];
+			if (it.nameid && !it.unique_id && itemdb_available(it.nameid) && !itemdb_isstackable(it.nameid))
+				it.unique_id = pc_generate_unique_id(sd);
+		}
+	}
+
 	if (battle_config.item_check&ITMCHK_INVENTORY && type&ITMCHK_INVENTORY) { // Check for invalid(ated) items in inventory.
 		for(i = 0; i < MAX_INVENTORY; i++) {
 			nameid = sd->inventory.u.items_inventory[i].nameid;

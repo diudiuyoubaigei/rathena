@@ -811,7 +811,8 @@ ein_dun01,176,17,0	duplicate(cz_ore)	矿脉#o14	1614
 prontera,166,185,4	script	老饕::cz_cook	4_COOK,{
 	// 收藏、品尝记录按原配方下标存位，不影响旧的六份资产合同。
 	setarray .@name$[0], "葡萄酒", "苹果酒", "胡萝卜浓汤", "香烤鲜鱼", "水果拼盘", "柠檬蜂蜜茶";
-	setarray .@desc$[0], "STR +3", "AGI +3", "VIT +3", "DEX +3", "INT +3", "LUK +3";
+	setarray .@desc$[0], "力量 +3", "敏捷 +3", "体质 +3", "灵巧 +3", "智力 +3", "幸运 +3";
+	setarray .@dish[0], 12043, 12058, 12053, 12063, 12048, 12068;	// 打包带走的成品
 	setarray .@sc[0], SC_STRFOOD, SC_AGIFOOD, SC_VITFOOD, SC_DEXFOOD, SC_INTFOOD, SC_LUKFOOD;
 	setarray .@cash[0], SC_FOOD_STR_CASH, SC_FOOD_AGI_CASH, SC_FOOD_VIT_CASH, SC_FOOD_DEX_CASH, SC_FOOD_INT_CASH, SC_FOOD_LUK_CASH;
 	setarray .@m1[0], 514, 512, 515, 579, 578, 568;
@@ -823,7 +824,7 @@ prontera,166,185,4	script	老饕::cz_cook	4_COOK,{
 L_CzDishes:
 	mes "[老饕] " + (.@only ? "我的收藏" : "今日菜单");
 	mes "选菜查缺料、试算份数或收藏。自选套餐可逐道点餐，每种最多一份。";
-	mes "当场吃，不发成品。同类效果达到 +3 或更强时不能再吃。";
+	mes "可以当场吃，也可以打包带走。同类效果达到 +3 或更强时不能再吃。";
 	.@menu$ = "";
 	.@size = 0;
 	for (.@i = 0; .@i < .@count; .@i++) {
@@ -834,10 +835,14 @@ L_CzDishes:
 		.@menu$ += (.@star ? "[藏] " : "") + .@name$[.@i] + " " + .@desc$[.@i] + ((cz_cook_taste & (1 << .@i)) ? " 已尝" : "") + ":";
 	}
 	if (!.@size) mes "还没有收藏。去全部菜单选一道菜，点加入收藏。";
-	.@pick = select(.@menu$ + (.@only ? "全部菜单" : "我的收藏") + ":自选套餐:不吃了:现在能点什么") - 1;
+	.@pick = select(.@menu$ + (.@only ? "全部菜单" : "我的收藏") + ":自选套餐:不吃了:现在能点什么:调饮料带走") - 1;
 	if (.@pick == .@size + 3) {
 		clear;
 		goto L_CzReady;
+	}
+	if (.@pick == .@size + 4) {
+		clear;
+		goto L_CzDrinks;
 	}
 	if (.@pick < 0 || .@pick > .@size + 1) close;
 	clear;
@@ -883,9 +888,19 @@ L_CzPrep:
 	mes "手工费 " + .@fee + " 金币" + (Zeny < .@fee ? "，缺 " + (.@fee - Zeny) : "，已足");
 	mes "材料和钱够 " + .@max + " 份。多份仅供试算，同道菜一次只吃一份。";
 	mes .@m1[.@k] == 579 ? "想钓鱼就去艾尔贝塔 (236,108)，看漂收竿。" : "蔬果可去西边的农场种，其他材料在生活手册查来源。";
-	.@action = select((.@parts > 1 ? "回到一份" : (.@max ? "查看一份并确认" : "查看补料线索")) + ":试算份数（不扣费）:" + ((cz_cook_fav & .@bit) ? "取消收藏" : "加入收藏") + ":换一道菜:离开");
-	if (.@action < 1 || .@action >= 5) close;
+	.@action = select((.@parts > 1 ? "回到一份" : (.@max ? "查看一份并确认" : "查看补料线索")) + ":试算份数（不扣费）:" + ((cz_cook_fav & .@bit) ? "取消收藏" : "加入收藏") + ":换一道菜:离开:打包带走（每份 20 分钟）");
+	if (.@action < 1 || .@action == 5 || .@action > 6) close;
 	clear;
+	if (.@action == 6) {
+		.@out = .@dish[.@k];
+		.@need1 = .@m1[.@k];
+		.@per1 = .@n1[.@k];
+		.@need2 = .@m2[.@k];
+		.@per2 = .@n2[.@k];
+		.@price = .@cost[.@k];
+		mes .@name$[.@k] + "不好装走，给你做成同样" + .@desc$[.@k] + "的" + getitemname(.@out) + "，管 20 分钟。";
+		goto L_CzPack;
+	}
 	if (.@action == 4) goto L_CzDishes;
 	if (.@action == 3) {
 		cz_cook_fav = cz_cook_fav ^ .@bit;
@@ -1046,6 +1061,67 @@ L_CzNextDish:
 	if (select("停止上菜:继续下一道") != 2) close;
 	clear;
 	goto L_CzNextDish;
+
+L_CzDrinks:
+	setarray .@out[0], 533, 23320, 12712;
+	setarray .@d1[0], 514, 582, 512;
+	setarray .@p1[0], 2, 3, 6;
+	setarray .@d2[0], 0, 578, 514;
+	setarray .@p2[0], 0, 2, 3;
+	setarray .@fees[0], 200, 500, 1500;
+	setarray .@taste$[0], "回一点魔力", "生命魔力各回一成，命中 +30（3 分钟）", "魔力回一半";
+	mes "[老饕] 饮料现调现装，放进背包随时喝。";
+	.@menu$ = "";
+	for (.@i = 0; .@i < 3; .@i++) {
+		mes getitemname(.@out[.@i]) + "：" + .@taste$[.@i];
+		mes "  " + getitemname(.@d1[.@i]) + " x" + .@p1[.@i] + (.@d2[.@i] ? "、" + getitemname(.@d2[.@i]) + " x" + .@p2[.@i] : "") + "，" + .@fees[.@i] + " 金币";
+		.@menu$ += getitemname(.@out[.@i]) + ":";
+	}
+	.@i = select(.@menu$ + "返回菜单") - 1;
+	if (.@i < 0) close;
+	clear;
+	if (.@i > 2) goto L_CzDishes;
+	.@need1 = .@d1[.@i];
+	.@per1 = .@p1[.@i];
+	.@need2 = .@d2[.@i];
+	.@per2 = .@p2[.@i];
+	.@price = .@fees[.@i];
+	.@out = .@out[.@i];
+
+L_CzPack:
+	// 一次最多 20 份。先查齐材料、金币、格数和负重，之后不再等玩家输入，一口气结算。
+	getinventorylist;
+	.@a = callsub(L_CzStock, .@need1);
+	.@b = .@need2 ? callsub(L_CzStock, .@need2) : 0;
+	.@max = min(20, .@a / .@per1, Zeny / .@price);
+	if (.@need2) .@max = min(.@max, .@b / .@per2);
+	mes "[老饕] 打包 " + getitemname(.@out);
+	mes "每份：" + getitemname(.@need1) + " x" + .@per1 + (.@need2 ? "、" + getitemname(.@need2) + " x" + .@per2 : "") + "，" + .@price + " 金币。";
+	mes "现有：" + getitemname(.@need1) + " " + .@a + (.@need2 ? "、" + getitemname(.@need2) + " " + .@b : "") + "，" + Zeny + " 金币。";
+	if (.@max < 1) {
+		mes "材料或金币还不够做一份。";
+		if (select("返回菜单:离开") != 1) close;
+		clear;
+		goto L_CzDishes;
+	}
+	mes "现在最多能做 " + .@max + " 份。要几份？输入 0 不做。";
+	if (input(.@qty, 0, .@max) != 0 || !.@qty) close;
+	getinventorylist;
+	if (callsub(L_CzStock, .@need1) < .@per1 * .@qty || (.@need2 && callsub(L_CzStock, .@need2) < .@per2 * .@qty) || Zeny < .@price * .@qty) {
+		mes "材料或金币刚刚变了，没有制作，也没有扣费。";
+		close;
+	}
+	if (!checkweight(.@out, .@qty)) {
+		mes "背包放不下 " + .@qty + " 份。先腾出格子或负重，没有扣费。";
+		close;
+	}
+	delitem .@need1, .@per1 * .@qty;
+	if (.@need2) delitem .@need2, .@per2 * .@qty;
+	Zeny -= .@price * .@qty;
+	getitem .@out, .@qty;
+	callfunc "F_CzDayLife";
+	mes "打包好了！" + getitemname(.@out) + " x" + .@qty + " 已放进背包。";
+	close;
 
 L_CzCookError:
 	mes "本份结算异常，已停止。请先核对效果、背包和钱，不要重复制作。";

@@ -339,7 +339,7 @@ prontera,164,189,4	script	洗练师::cz_reroll	4_M_SAGE_A,{
 	if (.@weapon && !(.@bit & (EQP_HAND_R | EQP_HAND_L))) goto L_Changed;
 	.@gear$ = callsub(L_Gear, .@slot, .@bit, .@item, .@uid$, .@type);
 	if (.@gear$ == "") goto L_Changed;
-	.@title$ = .@slotname$[.@i] + "：" + getitemname(.@item) + " #" + .@item;
+	.@title$ = .@slotname$[.@i] + "：" + getitemname(.@item);
 	.@fee = 100000;
 	.@stone = .@weapon ? 984 : 985;
 	if (.@weapon) {
@@ -461,7 +461,7 @@ L_Mode:
 	}
 	// 只存已核实的显示文字。标题、实付、五槽一次覆盖，空槽也清除上次的对应行。
 	.@record$[0] = .@title$;
-	.@record$[1] = "实付：" + callfunc("F_InsertComma", .@fee) + " 金币和 " + getitemname(.@stone) + " #" + .@stone + " 1 个。";
+	.@record$[1] = "实付：" + callfunc("F_InsertComma", .@fee) + " 金币和 " + getitemname(.@stone) + " 1 个。";
 	for (.@i = 0; .@i < 5; .@i++) {
 		if (!.@oid[.@i] && !.@newid[.@i]) continue;
 		.@record$[2 + .@i] = .@line$[.@i] + " → " + callsub(L_Line, .@i, .@newid[.@i], .@newval[.@i], 0);
@@ -566,12 +566,11 @@ L_PoolPage:
 	if (callsub(L_Gear, .@slot, .@bit, .@item, .@uid$, .@type) != .@gear$) goto L_Changed;
 	mes "[可出属性（免费）] 第 " + .@page + "/" + .@pages + " 页";
 	mes .@title$;
-	mes "普通洗练按相对权重不放回抽取，权重不是单项概率。";
+	mes "机会数字越大越容易出，同一件不会出重复属性。";
 	.@start = (.@page - 1) * .@size;
 	for (.@i = .@start; .@i < min(.@start + .@size, .@n); .@i++) {
 		.@base = .@i * 4;
-		mes "#" + .@opt[.@base] + " " + callfunc("F_CzOptName", .@opt[.@base])
-			+ " 值 " + .@opt[.@base + 1] + "～" + .@opt[.@base + 2] + " 权重 " + .@opt[.@base + 3];
+		mes callfunc("F_CzOptText", .@opt[.@base], .@opt[.@base + 1], .@opt[.@base + 2]) + "，机会 " + .@opt[.@base + 3];
 	}
 	.@turn = select("返回洗练选择:" + (.@page > 1 ? "上一页" : "") + ":" + (.@page < .@pages ? "下一页" : "") + ":离开");
 	if (.@turn == 1) {
@@ -611,12 +610,8 @@ L_Price:
 	return 1;
 
 L_Line:
-	.@text$ = (getarg(0) + 1) + ". #" + getarg(1) + " ";
-	if (getarg(1)) .@text$ += callfunc("F_CzOptName", getarg(1));
-	else .@text$ += "空";
-	.@text$ += " 值 " + getarg(2);
-	if (getarg(3)) .@text$ += " 参数 " + getarg(3);
-	return .@text$;
+	if (!getarg(1)) return (getarg(0) + 1) + ". 空";
+	return (getarg(0) + 1) + ". " + callfunc("F_CzOptText", getarg(1), getarg(2)) + (getarg(3) ? "（附加 " + getarg(3) + "）" : "");
 
 L_Gear:
 	// 唯一号全程按十进制字符串比较。背包行号只在本次读取内有效。
@@ -664,20 +659,28 @@ L_Gear:
 	return .@snap$;
 }
 
+// 附加属性连同数值：力量 +5、物理攻击 +3%、对龙族伤害 +4～8%
+function	script	F_CzOptText	{
+	.@name$ = callfunc("F_CzOptName", getarg(0));
+	.@num$ = " +" + getarg(1) + (getarg(2, getarg(1)) != getarg(1) ? "～" + getarg(2) : "");
+	if (!compare(.@name$, " %")) return .@name$ + .@num$;
+	return replacestr(.@name$, " %", "") + .@num$ + "%";
+}
+
 // 附加属性的中文名
 function	script	F_CzOptName	{
 	.@id = getarg(0);
 	switch (.@id) {
-	case 1: return "最大 HP";
-	case 2: return "最大 SP";
-	case 3: return "STR";
-	case 4: return "AGI";
-	case 5: return "VIT";
-	case 6: return "INT";
-	case 7: return "DEX";
-	case 8: return "LUK";
-	case 9: return "最大 HP %";
-	case 10: return "最大 SP %";
+	case 1: return "最大生命";
+	case 2: return "最大魔力";
+	case 3: return "力量";
+	case 4: return "敏捷";
+	case 5: return "体质";
+	case 6: return "智力";
+	case 7: return "灵巧";
+	case 8: return "幸运";
+	case 9: return "最大生命 %";
+	case 10: return "最大魔力 %";
 	case 13: return "物理攻击 %";
 	case 14: return "魔法攻击 %";
 	case 15: return "攻击速度";

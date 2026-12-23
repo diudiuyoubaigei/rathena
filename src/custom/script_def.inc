@@ -11,6 +11,8 @@
 //BUILDIN_DEF(example,""),
 
 	BUILDIN_DEF(cz_home_page,"ii"),
+	BUILDIN_DEF(cz_wear,"s"),
+	BUILDIN_DEF(cz_look,"ii"),
 	BUILDIN_DEF(cz_home_friends,""),
 	BUILDIN_DEF(cz_home_do,"iiii"),
 	BUILDIN_DEF(cz_market_page,"iii"),

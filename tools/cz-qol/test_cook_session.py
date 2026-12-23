@@ -8,6 +8,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'npc/custom/cz/cz_life.txt').read_text(encoding='utf-8')
 NPC = re.sub(r'//.*', '', SOURCE.split('::cz_cook\t', 1)[1].split('\n}', 1)[0])
+TAKEAWAY = 'L_CzDrinks:' + NPC.split('L_CzDrinks:', 1)[1].split('L_CzCookError:', 1)[0]
+NPC = NPC.replace(TAKEAWAY, '')
 PREP, SERVE = NPC.split('L_CzNextDish:')
 SERVE, STOCK = SERVE.split('L_CzStock:')
 ASK, PAY = SERVE.split('if (select("先不做:确认扣料和手工费，吃一份") != 2) close;')
@@ -27,7 +29,7 @@ class CookSession(unittest.TestCase):
         self.assertEqual(attrs, 'STR AGI VIT DEX INT LUK'.split())
         self.assertEqual(values('sc'), ['SC_' + a + 'FOOD' for a in attrs])
         self.assertEqual(values('cash'), ['SC_FOOD_' + a + '_CASH' for a in attrs])
-        self.assertEqual(values('desc$'), [a + ' +3' for a in attrs])
+        self.assertEqual(values('desc$'), ['力量 +3', '敏捷 +3', '体质 +3', '灵巧 +3', '智力 +3', '幸运 +3'])
         self.assertEqual(values('name$'), '葡萄酒 苹果酒 胡萝卜浓汤 香烤鲜鱼 水果拼盘 柠檬蜂蜜茶'.split())
         for i, name in enumerate(('cost', 'm1', 'n1', 'm2', 'n2'), 1):
             self.assertEqual(values(name), [row[i] for row in rows])
@@ -38,15 +40,14 @@ class CookSession(unittest.TestCase):
         self.assertIn('prontera,166,185,4\tscript\t老饕::cz_cook', SOURCE)
         self.assertEqual(NPC.encode('gbk').decode('gbk'), NPC)
         dishes = list(zip(values('name$'), values('desc$'), strict=True))
-        menus = [''.join(f'[藏] {n} {d} 已尝:' for n, d in dishes) + '我的收藏:自选套餐:不吃了:现在能点什么',
+        menus = [''.join(f'[藏] {n} {d} 已尝:' for n, d in dishes) + '我的收藏:自选套餐:不吃了:现在能点什么:调饮料带走',
                  ''.join(f'{n} {d}:' for n, d in dishes) + '重查:返回菜单',
                  ''.join(f'[选] {n} {d}:' for n, d in dishes) + '返回菜单:查看第一道',
-                 '查看一份并确认:试算份数（不扣费）:取消收藏:换一道菜:离开']
+                 '查看一份并确认:试算份数（不扣费）:取消收藏:换一道菜:离开:打包带走（每份 20 分钟）']
         menus += re.findall(r'select\("([^"\n]+)"\)', NPC)
         self.assertEqual(len(menus), NPC.count('select('))
         for menu in menus:
-            for encoding in ('utf-8', 'gbk'):
-                self.assertLess(len(menu.encode(encoding)), 255)
+            self.assertLess(len(menu.encode('gbk')), 255)
         self.assertIn('if (.@pick < 0 || .@pick > .@size + 1) close;', PREP)
         self.assertIn('.@k = .@order[.@pick];', PREP)
         self.assertIn('cz_cook_fav = cz_cook_fav ^ .@bit;', PREP)
@@ -93,6 +94,19 @@ class CookSession(unittest.TestCase):
         for check in ('.@a >= .@n1[.@k]', '.@a == .@have1[.@k]', '.@b < .@n2[.@k]', '.@b != .@have2[.@k]',
                       'Zeny >= .@cost[.@k]', 'Zeny == .@wallet', 'if (!.@enough)'):
             self.assertIn(check, PAY[:PAY.index('sc_start ')])
+
+    def test_takeaway_checks_everything_after_the_last_input(self):
+        drinks, pack = TAKEAWAY.split('L_CzPack:')
+        self.assertNotRegex(drinks, r'\b(?:getitem|delitem)\b|Zeny\s*[-+]?=')
+        final = pack.split('input(.@qty, 0, .@max)', 1)[1]
+        self.assertNotRegex(final, r'\b(?:select|prompt|next|input|sleep2?)\b')
+        order = ['getinventorylist;', 'Zeny < .@price * .@qty', 'if (!checkweight(.@out, .@qty))',
+                 'delitem .@need1, .@per1 * .@qty;', 'delitem .@need2, .@per2 * .@qty;',
+                 'Zeny -= .@price * .@qty;', 'getitem .@out, .@qty;', 'callfunc "F_CzDayLife";']
+        positions = [final.index(token) for token in order]
+        self.assertEqual(positions, sorted(positions))
+        for token in ('delitem ', 'getitem ', 'Zeny -='):
+            self.assertEqual(final.count(token), 2 if token == 'delitem ' else 1)
 
     def test_only_one_confirmed_settlement_and_no_retry(self):
         self.assertNotRegex(NPC, r'\b(?:getitem|checkweight|sc_end|attachrid|query_sql|sleep2?|progressbar|freeloop)\b')

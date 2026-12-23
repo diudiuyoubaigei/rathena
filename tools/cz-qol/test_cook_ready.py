@@ -17,8 +17,9 @@ class CookReady(unittest.TestCase):
         self.assertIn('if (.@only && !.@star) continue;', MENU)
         self.assertIn('if (!.@size) mes "还没有收藏。', MENU)
         self.assertTrue(MENU.rstrip().endswith(
-            '.@pick = select(.@menu$ + (.@only ? "全部菜单" : "我的收藏") + ":自选套餐:不吃了:现在能点什么") - 1; '
+            '.@pick = select(.@menu$ + (.@only ? "全部菜单" : "我的收藏") + ":自选套餐:不吃了:现在能点什么:调饮料带走") - 1; '
             'if (.@pick == .@size + 3) { clear; goto L_CzReady; } '
+            'if (.@pick == .@size + 4) { clear; goto L_CzDrinks; } '
             'if (.@pick < 0 || .@pick > .@size + 1) close; clear; '
             'if (.@pick == .@size) { .@only = !.@only; goto L_CzDishes; } '
             '.@combo = (.@pick == .@size + 1);'))

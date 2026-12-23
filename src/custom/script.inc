@@ -115,3 +115,61 @@ BUILDIN_FUNC(cz_farm_claim) {
 BUILDIN_FUNC(cz_farm_harvest) {
 	return cz_farm_command(st, cz_save::FarmAction::harvest, 0);
 }
+
+// cz_wear("<uid>:<equip mask>:<item id>,..."): put on exactly this set and take everything else off.
+// Ammunition has no uid and is matched by item id. Nothing changes unless every piece is in the bag
+// and may be worn. Returns 1 worn, 0 not possible right now, -(n+1) piece n is not in the bag,
+// -(100+n) piece n may not be worn by this character.
+BUILDIN_FUNC(cz_wear) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	std::vector<std::pair<int16,int32>> set;
+	const char* p = script_getstr(st,2);
+	while (*p) {
+		char* end;
+		const uint64 uid = std::strtoull(p,&end,10);
+		const int32 mask = *end == ':' ? static_cast<int32>(std::strtoul(end+1,&end,10)) : 0;
+		const t_itemid id = *end == ':' ? static_cast<t_itemid>(std::strtoul(end+1,&end,10)) : 0;
+		if (!mask || !id || set.size() >= EQI_MAX) { script_pushint(st,0); return SCRIPT_CMD_SUCCESS; }
+		const int32 n = static_cast<int32>(set.size());
+		int16 found = -1;
+		for (int16 i = 0; i < MAX_INVENTORY && found < 0; ++i) {
+			const auto& it = sd->inventory.u.items_inventory[i];
+			if (it.nameid == id && it.amount > 0 && it.unique_id == uid) found = i;
+		}
+		if (found < 0) { script_pushint(st,-(n+1)); return SCRIPT_CMD_SUCCESS; }
+		if (pc_isequip(sd,found) != ITEM_EQUIP_ACK_OK) { script_pushint(st,-(100+n)); return SCRIPT_CMD_SUCCESS; }
+		set.emplace_back(found,mask);
+		p = *end == ',' ? end+1 : end;
+	}
+	if (sd->checkpoint.frozen() || pc_isdead(sd) || DIFF_TICK(sd->canequip_tick,gettick()) > 0) {
+		script_pushint(st,0);
+		return SCRIPT_CMD_SUCCESS;
+	}
+	for (int16 i = 0; i < MAX_INVENTORY; ++i) {
+		const int32 worn = sd->inventory.u.items_inventory[i].equip;
+		if (worn && std::find(set.begin(),set.end(),std::make_pair(i,worn)) == set.end()) pc_unequipitem(sd,i,2);
+	}
+	bool all = true;
+	for (const auto& [i, mask] : set)
+		if (!sd->inventory.u.items_inventory[i].equip && !pc_equipitem(sd,i,mask,false)) all = false;
+	status_calc_pc(sd,SCO_FORCE);
+	script_pushint(st,all ? 1 : 0);
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// cz_look(<LOOK_HEAD_TOP|MID|BOTTOM|ROBE>,<view id>): show this look over the worn gear; 0 shows the gear again.
+BUILDIN_FUNC(cz_look) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	const int32 view = script_getnum(st,3);
+	switch (script_getnum(st,2)) {
+		case LOOK_HEAD_TOP: sd->setlook_head_top = view; break;
+		case LOOK_HEAD_MID: sd->setlook_head_mid = view; break;
+		case LOOK_HEAD_BOTTOM: sd->setlook_head_bottom = view; break;
+		case LOOK_ROBE: sd->setlook_robe = view; break;
+		default: return SCRIPT_CMD_FAILURE;
+	}
+	pc_set_costume_view(sd);
+	return SCRIPT_CMD_SUCCESS;
+}

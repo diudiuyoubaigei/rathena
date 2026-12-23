@@ -1,0 +1,377 @@
+//===== cz 服务器 =============================================
+//= 流派衣柜：流派方案（属性、技能）5 套，整套装备 5 套，
+//=           固定外观（幻化）和光环。全部免费，城里随时可换。
+//=============================================================
+function	script	F_CzSets	{
+L_Main:
+	if (!getmapflag(strcharinfo(3), mf_town) || Hp <= 0) {
+		mes "[流派衣柜] 请在城里、活着的时候再换。";
+		close;
+	}
+	mes "[流派衣柜]";
+	mes "流派方案记住你的加点和技能，装备衣柜记住整套穿戴，各能存 5 套，随时换回来。";
+	mes "固定外观让喜欢的头饰和披肩一直显示，不管实际穿什么。都不收费。";
+	switch (select("流派方案（加点和技能）:装备衣柜（整套穿戴）:固定外观:光环:离开")) {
+	case 1: goto L_Builds;
+	case 2: goto L_Wears;
+	case 3: goto L_Looks;
+	case 4: goto L_Halo;
+	}
+	close;
+
+//---------------- 流派方案 ----------------
+L_Builds:
+	clear;
+	mes "[流派方案]";
+	.@menu$ = "";
+	for (.@i = 1; .@i <= 5; .@i++)
+		.@menu$ += .@i + ". " + (cz_bld_job[.@i] ? cz_bld_name$[.@i] + "（" + jobname(cz_bld_job[.@i]) + "）" : "空位") + ":";
+	mes "选一套查看。空位可以存下现在的加点和技能。";
+	.@n = select(.@menu$ + "返回");
+	if (.@n > 5) {
+		clear;
+		goto L_Main;
+	}
+	clear;
+	.@key$ = "cz_bld" + .@n;
+	if (!cz_bld_job[.@n]) {
+		callsub S_Read;
+		callsub S_ShowBuild, "@cz_now";
+		mes "存到第 " + .@n + " 套？";
+		if (select("保存:返回") != 1) goto L_Builds;
+		goto L_SaveBuild;
+	}
+	mes "[" + .@n + ". " + cz_bld_name$[.@n] + "] " + jobname(cz_bld_job[.@n]);
+	callsub S_ShowBuild, .@key$;
+	switch (select("换成这套:用现在的覆盖:改名:删除:返回")) {
+	case 1: goto L_UseBuild;
+	case 2:
+		mes "原来存的这套会被现在的加点和技能替换。";
+		if (select("不换了:确认覆盖") != 2) goto L_Builds;
+		goto L_SaveBuild;
+	case 3:
+		.@name$ = callsub(S_Name);
+		if (.@name$ != "") cz_bld_name$[.@n] = .@name$;
+		goto L_Builds;
+	case 4:
+		if (select("不删了:确认删除第 " + .@n + " 套") != 2) goto L_Builds;
+		cz_bld_job[.@n] = 0;
+		cz_bld_name$[.@n] = "";
+		deletearray getd(.@key$ + "_t[0]");
+		deletearray getd(.@key$ + "_s[0]");
+	}
+	goto L_Builds;
+
+L_SaveBuild:
+	.@old$ = cz_bld_name$[.@n];
+	.@name$ = callsub(S_Name);
+	if (.@name$ == "") .@name$ = .@old$ != "" ? .@old$ : "方案" + .@n;
+	callsub S_Read;
+	deletearray getd(.@key$ + "_t[0]");
+	deletearray getd(.@key$ + "_s[0]");
+	copyarray getd(.@key$ + "_t[0]"), @cz_now_t[0], 12;
+	copyarray getd(.@key$ + "_s[0]"), @cz_now_s[0], getarraysize(@cz_now_s);
+	cz_bld_job[.@n] = Class;
+	cz_bld_name$[.@n] = .@name$;
+	mes "已存好：" + .@n + ". " + .@name$;
+	next;
+	goto L_Builds;
+
+L_UseBuild:
+	if (cz_bld_job[.@n] != Class) {
+		mes "这套是" + jobname(cz_bld_job[.@n]) + "时存的，现在的职业用不了。可以留着看，也可以覆盖。";
+		next;
+		goto L_Builds;
+	}
+	if (@cz_sets_tick > gettimetick(2)) {
+		mes "刚换过，请再等 " + (@cz_sets_tick - gettimetick(2)) + " 秒。";
+		next;
+		goto L_Builds;
+	}
+	mes "加点和技能会重置后按这套重新分配，多出来的点数留给你自己加。";
+	if (select("确认换成这套:返回") != 1) goto L_Builds;
+	if (cz_bld_job[.@n] != Class) close;
+	@cz_sets_tick = gettimetick(2) + 30;
+	.@cart = checkcart();
+	.@falcon = checkfalcon();
+	.@ride = checkriding();
+	.@dragon = checkdragon();
+	.@mado = checkmadogear();
+	callsub S_Read;
+	.@ok = callsub(S_Put, .@key$);
+	.@back = .@ok || callsub(S_Put, "@cz_now");
+	if (.@cart && getskilllv("MC_PUSHCART")) setcart 1;
+	if (.@falcon && getskilllv("HT_FALCON")) setfalcon;
+	if (.@ride && getskilllv("KN_RIDING")) setriding;
+	if (.@dragon && getskilllv("RK_DRAGONTRAINING")) setdragon;
+	if (.@mado && getskilllv("NC_MADOLICENCE")) setmadogear 1;
+	clear;
+	if (!.@ok) {
+		mes .@back ? "点数不够放下这套，已经恢复成原来的加点和技能。" : "点数不够放下这套。能力点和技能点已全部退回，请重新加点。";
+		next;
+		goto L_Builds;
+	}
+	specialeffect2 EF_LEVELUP2;
+	mes "已换成 " + cz_bld_name$[.@n] + "。还剩能力点 " + StatusPoint + "，技能点 " + SkillPoint + "。";
+	if (select("好了:顺便换整套装备") == 2) goto L_Wears;
+	close;
+
+//---------------- 装备衣柜 ----------------
+L_Wears:
+	clear;
+	mes "[装备衣柜]";
+	mes "记的是你手里那几件原件，换之前请把它们放在背包里。";
+	.@menu$ = "";
+	for (.@i = 1; .@i <= 5; .@i++)
+		.@menu$ += .@i + ". " + (cz_wd_name$[.@i] != "" ? cz_wd_name$[.@i] + "（" + getarraysize(getd("cz_wd" + .@i + "_p$")) + " 件）" : "空位") + ":";
+	.@n = select(.@menu$ + "返回");
+	clear;
+	if (.@n > 5) goto L_Main;
+	.@key$ = "cz_wd" + .@n + "_p$";
+	if (cz_wd_name$[.@n] == "") {
+		mes "把现在穿的整套存到第 " + .@n + " 套？";
+		if (select("保存:返回") != 1) goto L_Wears;
+		goto L_SaveWear;
+	}
+	mes "[" + .@n + ". " + cz_wd_name$[.@n] + "]";
+	getinventorylist;
+	.@lost = 0;
+	for (.@i = 0; .@i < getarraysize(getd(.@key$)); .@i++) {
+		explode(.@part$, getd(.@key$ + "[" + .@i + "]"), ":");
+		.@row = .@part$[0] == "0" ? inarray(@inventorylist_id, atoi(.@part$[2])) : inarray(@inventorylist_uniqueid$, .@part$[0]);
+		if (.@row < 0 || .@row >= @inventorylist_count) {
+			mes "^FF0000不在背包：" + getitemname(atoi(.@part$[2])) + "^000000";
+			.@lost++;
+		} else
+			mes (@inventorylist_refine[.@row] ? "+" + @inventorylist_refine[.@row] + " " : "") + getitemname(atoi(.@part$[2])) + (@inventorylist_equip[.@row] ? "（穿着）" : "");
+	}
+	if (.@lost) mes "有 " + .@lost + " 件不在背包，先从仓库取出来再换。";
+	switch (select((.@lost ? "" : "换上这套") + ":用现在穿的覆盖:改名:删除:返回")) {
+	case 1: goto L_UseWear;
+	case 2:
+		if (select("不换了:确认覆盖第 " + .@n + " 套") != 2) goto L_Wears;
+		goto L_SaveWear;
+	case 3:
+		.@name$ = callsub(S_Name);
+		if (.@name$ != "") cz_wd_name$[.@n] = .@name$;
+		goto L_Wears;
+	case 4:
+		if (select("不删了:确认删除第 " + .@n + " 套") != 2) goto L_Wears;
+		cz_wd_name$[.@n] = "";
+		deletearray getd(.@key$ + "[0]");
+	}
+	goto L_Wears;
+
+L_SaveWear:
+	.@old$ = cz_wd_name$[.@n];
+	.@name$ = callsub(S_Name);
+	if (.@name$ == "") .@name$ = .@old$ != "" ? .@old$ : "套装" + .@n;
+	getinventorylist;
+	deletearray .@set$[0];
+	.@c = 0;
+	for (.@i = 0; .@i < @inventorylist_count; .@i++) {
+		if (!@inventorylist_equip[.@i]) continue;
+		.@set$[.@c] = @inventorylist_uniqueid$[.@i] + ":" + @inventorylist_equip[.@i] + ":" + @inventorylist_id[.@i];
+		.@c++;
+	}
+	if (!.@c) {
+		mes "身上什么都没穿，没有可存的。";
+		next;
+		goto L_Wears;
+	}
+	deletearray getd(.@key$ + "[0]");
+	copyarray getd(.@key$ + "[0]"), .@set$[0], .@c;
+	cz_wd_name$[.@n] = .@name$;
+	mes "已存好：" + .@n + ". " + .@name$ + "，共 " + .@c + " 件。";
+	next;
+	goto L_Wears;
+
+L_UseWear:
+	.@r = cz_wear(implode(getd(.@key$), ","));
+	clear;
+	if (.@r == 1) mes "已换上 " + cz_wd_name$[.@n] + "。";
+	else if (.@r <= -100) {
+		explode(.@part$, getd(.@key$ + "[" + (-.@r - 100) + "]"), ":");
+		mes getitemname(atoi(.@part$[2])) + "现在穿不了（职业、等级不符或已损坏），整套都没有换。";
+	} else if (.@r < 0) mes "有装备刚刚离开了背包，整套都没有换。";
+	else mes "没能全部换好，请看一下身上的装备再试。";
+	next;
+	goto L_Wears;
+
+//---------------- 固定外观 ----------------
+L_Looks:
+	clear;
+	setarray .@slot$[0], "头顶", "脸部", "嘴部", "披肩";
+	setarray .@look[0], LOOK_HEAD_TOP, LOOK_HEAD_MID, LOOK_HEAD_BOTTOM, LOOK_ROBE;
+	setarray .@gear[0], EQI_HEAD_TOP, EQI_HEAD_MID, EQI_HEAD_LOW, EQI_GARMENT;
+	setarray .@cost[0], EQI_COSTUME_HEAD_TOP, EQI_COSTUME_HEAD_MID, EQI_COSTUME_HEAD_LOW, EQI_COSTUME_GARMENT;
+	mes "[固定外观]";
+	mes "先穿上喜欢的头饰或披肩登记一次，以后不穿也能一直显示它的样子。只改外观，不改属性。登记过的款式同账号角色都能用。";
+	.@menu$ = "";
+	for (.@i = 0; .@i < 4; .@i++)
+		.@menu$ += .@slot$[.@i] + "：" + (cz_lk[.@i] ? getitemname(cz_lk[.@i]) : "跟随装备") + ":";
+	.@k = select(.@menu$ + "返回") - 1;
+	clear;
+	if (.@k > 3) goto L_Main;
+	.@from = 0;
+L_LookList:
+	.@list$ = "#cz_lk" + .@k;
+	.@size = getarraysize(getd(.@list$));
+	.@worn = getequipid(.@cost[.@k]);
+	if (.@worn <= 0) .@worn = getequipid(.@gear[.@k]);
+	if (.@worn <= 0 || !getiteminfo(.@worn, ITEMINFO_VIEW) || inarray(getd(.@list$), .@worn) >= 0) .@worn = 0;
+	mes "[" + .@slot$[.@k] + "外观] 已登记 " + .@size + " 款。";
+	.@menu$ = "跟随装备:" + (.@worn && .@size < 120 ? "登记并使用身上的" + getitemname(.@worn) : "") + ":" + (.@from + 8 < .@size ? "下一页" : "") + ":" + (.@from ? "上一页" : "") + ":返回";
+	for (.@i = .@from; .@i < .@size && .@i < .@from + 8; .@i++)
+		.@menu$ += ":" + getitemname(getd(.@list$ + "[" + .@i + "]"));
+	.@pick = select(.@menu$);
+	clear;
+	switch (.@pick) {
+	case 1:
+		.@id = 0;
+		break;
+	case 2:
+		.@id = getequipid(.@cost[.@k]);
+		if (.@id != .@worn) .@id = getequipid(.@gear[.@k]);
+		if (.@id != .@worn || .@size >= 120) goto L_LookList;
+		setd .@list$ + "[" + .@size + "]", .@id;
+		break;
+	case 3: .@from += 8; goto L_LookList;
+	case 4: .@from -= 8; goto L_LookList;
+	case 5: goto L_Looks;
+	default:
+		.@id = getd(.@list$ + "[" + (.@from + .@pick - 6) + "]");
+		if (.@id <= 0) goto L_LookList;
+	}
+	cz_lk[.@k] = .@id;
+	cz_look .@look[.@k], .@id ? getiteminfo(.@id, ITEMINFO_VIEW) : 0;
+	mes .@id ? .@slot$[.@k] + "固定显示" + getitemname(.@id) + "。" : .@slot$[.@k] + "改回显示实际装备。";
+	next;
+	goto L_Looks;
+
+//---------------- 光环 ----------------
+L_Halo:
+	clear;
+	.@page = 0;
+L_HaloPage:
+	mes "[光环] 一直跟着你，附近的人也看得到。只好看，不加能力。";
+	.@size = getarraysize(getvariableofnpc(.halo$, "cz_sets_cmd"));
+	.@menu$ = "不要光环:" + (.@page + 10 < .@size ? "下一页" : "") + ":" + (.@page ? "上一页" : "") + ":返回";
+	for (.@i = .@page; .@i < .@size && .@i < .@page + 10; .@i++) {
+		.@id = getvariableofnpc(getd(".haloid[" + .@i + "]"), "cz_sets_cmd");
+		.@menu$ += ":" + getvariableofnpc(getd(".halo$[" + .@i + "]"), "cz_sets_cmd") + (.@id == cz_halo ? "（在用）" : "");
+	}
+	.@pick = select(.@menu$);
+	clear;
+	if (.@pick == 2) { .@page += 10; goto L_HaloPage; }
+	if (.@pick == 3) { .@page -= 10; goto L_HaloPage; }
+	if (.@pick == 4) goto L_Main;
+	if (cz_halo) hateffect cz_halo, false;
+	cz_halo = .@pick == 1 ? 0 : getvariableofnpc(getd(".haloid[" + (.@page + .@pick - 5) + "]"), "cz_sets_cmd");
+	if (cz_halo) hateffect cz_halo, true;
+	goto L_HaloPage;
+
+//---------------- 小工具 ----------------
+S_Name:
+	mes "起个名字（最多 8 个字）。直接确定就用原名。";
+	if (input(.@s$, 0, 16) != 0) return "";
+	.@s$ = replacestr(replacestr(.@s$, ":", ""), "^", "");
+	return .@s$;
+
+// 读出现在的加点和自己学会的技能。装备临时给的技能不算。
+S_Read:
+	setarray .@p[0], bStr, bAgi, bVit, bInt, bDex, bLuk, bPow, bSta, bWis, bSpl, bCon, bCrt;
+	deletearray @cz_now_t[0];
+	deletearray @cz_now_s[0];
+	for (.@i = 0; .@i < 12; .@i++) @cz_now_t[.@i] = readparam(.@p[.@i]);
+	getskilllist;
+	freeloop 1;
+	for (.@i = 0; .@i < @skilllist_count; .@i++) {
+		.@f = @skilllist_flag[.@i];
+		.@lv = .@f == 0 ? @skilllist_lv[.@i] : (.@f >= 10 ? .@f - 10 : 0);
+		if (.@lv <= 0) continue;
+		@cz_now_s[.@c] = @skilllist_id[.@i] * 100 + .@lv;
+		.@c++;
+	}
+	freeloop 0;
+	return;
+
+S_ShowBuild:
+	.@key$ = getarg(0);
+	copyarray .@t[0], getd(.@key$ + "_t[0]"), 12;
+	mes "力量 " + .@t[0] + "　敏捷 " + .@t[1] + "　体质 " + .@t[2];
+	mes "智力 " + .@t[3] + "　灵巧 " + .@t[4] + "　幸运 " + .@t[5];
+	if (.@t[6] + .@t[7] + .@t[8] + .@t[9] + .@t[10] + .@t[11])
+		mes "特性 " + .@t[6] + " / " + .@t[7] + " / " + .@t[8] + " / " + .@t[9] + " / " + .@t[10] + " / " + .@t[11];
+	mes "技能 " + getarraysize(getd(.@key$ + "_s")) + " 个";
+	return;
+
+// 重置后按记录重新分配。点数不够返回 0，由调用处恢复原样。中间没有任何等待。
+S_Put:
+	.@key$ = getarg(0);
+	setarray .@p[0], bStr, bAgi, bVit, bInt, bDex, bLuk, bPow, bSta, bWis, bSpl, bCon, bCrt;
+	copyarray .@t[0], getd(.@key$ + "_t[0]"), 12;
+	.@size = getarraysize(getd(.@key$ + "_s"));
+	copyarray .@s[0], getd(.@key$ + "_s[0]"), .@size;
+	freeloop 1;
+	resetstatus;
+	resetskill;
+	for (.@i = 0; .@i < 6; .@i++) .@need += needed_status_point(.@p[.@i], .@t[.@i] - readparam(.@p[.@i]));
+	for (.@i = 6; .@i < 12; .@i++) .@trait += .@t[.@i] - readparam(.@p[.@i]);
+	getskilllist;
+	for (.@i = 0; .@i < @skilllist_count; .@i++) {
+		.@f = @skilllist_flag[.@i];
+		.@cur[@skilllist_id[.@i]] = .@f == 0 ? @skilllist_lv[.@i] : (.@f >= 10 ? .@f - 10 : 0);
+	}
+	for (.@i = 0; .@i < .@size; .@i++)
+		.@cost += max(0, .@s[.@i] % 100 - .@cur[.@s[.@i] / 100]);
+	if (StatusPoint < .@need || TraitPoint < .@trait || SkillPoint < .@cost) {
+		freeloop 0;
+		return 0;
+	}
+	for (.@i = 0; .@i < 6; .@i++) {
+		.@add = .@t[.@i] - readparam(.@p[.@i]);
+		if (.@add > 0) statusup2 .@p[.@i], .@add;
+	}
+	for (.@i = 6; .@i < 12; .@i++) {
+		.@add = .@t[.@i] - readparam(.@p[.@i]);
+		if (.@add > 0) traitstatusup2 .@p[.@i], .@add;
+	}
+	for (.@i = 0; .@i < .@size; .@i++)
+		if (.@s[.@i] % 100 > .@cur[.@s[.@i] / 100]) skill .@s[.@i] / 100, .@s[.@i] % 100, 0;
+	StatusPoint -= .@need;
+	if (.@trait) TraitPoint -= .@trait;
+	SkillPoint -= .@cost;
+	freeloop 0;
+	recalculatestat;
+	return 1;
+}
+
+prontera,160,185,4	script	流派衣柜::cz_sets	4_F_JOB_ASSASSIN,{
+	callfunc "F_CzSets";
+	end;
+}
+
+-	script	cz_sets_cmd	-1,{
+	end;
+OnInit:
+	setarray .halo$[0], "樱花飘落", "蝴蝶飞舞", "天使羽毛", "金色光环", "奇异光点", "白羽纷飞", "金币雨", "烟花", "魔法阵", "蓝色魔法阵",
+		"彩虹魔法阵", "满天繁星", "光翼天使", "蹦蹦波利", "枫叶飘落", "雪之礼物", "浪漫玫瑰", "兔子光环", "旋律之翼", "幽灵火", "冬夜铃声";
+	setarray .haloid[0], HAT_EF_BLOSSOM_FLUTTERING, HAT_EF_FLUTTER_BUTTERFLY, HAT_EF_ANGEL_FLUTTERING, HAT_EF_GLOW_OF_NEW_YEAR,
+		HAT_EF_STRANGELIGHTS, HAT_EF_FEATHER_FLUTTERING, HAT_EF_GOLD_SHOWER, HAT_EF_FIREWORK, HAT_EF_MAGICCIRCLE, HAT_EF_MAGICCIRCLE_BLUE_TW,
+		HAT_EF_MAGICCIRCLERAINBOW, HAT_EF_MANYSTARS, HAT_EF_C_SHINING_ANGEL_WING, HAT_EF_C_POPPING_PORING_AURA, HAT_EF_MAPLE_FALLS,
+		HAT_EF_GIFT_OF_SNOW, HAT_EF_C_ROMANCE_ROSE_TW, HAT_EF_RABBIT_AURA, HAT_EF_C_MELODY_WING, HAT_EF_GHOST_FIRE, HAT_EF_WINTERNIGHTBELLS;
+	bindatcmd "czset", strnpcinfo(3) + "::OnOpen", 0, 100;
+	end;
+OnOpen:
+	callfunc "F_CzSets";
+	end;
+OnPCLoginEvent:
+	setarray .@look[0], LOOK_HEAD_TOP, LOOK_HEAD_MID, LOOK_HEAD_BOTTOM, LOOK_ROBE;
+	for (.@i = 0; .@i < 4; .@i++)
+		if (cz_lk[.@i]) cz_look .@look[.@i], getiteminfo(cz_lk[.@i], ITEMINFO_VIEW);
+	if (!cz_halo) end;
+	sleep2 1000;	// the server holds auras back while the character is still connecting
+	if (cz_halo) hateffect cz_halo, true;
+	end;
+}

@@ -78,8 +78,8 @@ class RerollPreview(unittest.TestCase):
         for field in ('ROA_ID', 'ROA_VALUE', 'ROA_PARAM'):
             self.assertIn('getequiprandomoption(.@s, .@j, ' + field + ')', GEAR)
         self.assertIn('mes .@line$[.@i];', SETUP)
-        self.assertIn('". #" + getarg(1)', PRICE)
-        self.assertIn('" 值 " + getarg(2)', PRICE)
+        self.assertIn('if (!getarg(1)) return (getarg(0) + 1) + ". 空";', PRICE)
+        self.assertIn('callfunc("F_CzOptText", getarg(1), getarg(2))', PRICE)
 
     def test_confirmation_and_single_payment(self):
         confirm, draw = NORMAL.split('if (select("取消（不扣费）:确认普通洗练") != 2) close;')
