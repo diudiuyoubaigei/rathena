@@ -18,7 +18,7 @@ CHECKS, PAIR = CHECKS.split('L_PairOK:')
 class ArenaReadiness(unittest.TestCase):
     def test_gbk_menu_and_fresh_return(self):
         self.assertEqual(SOURCE.encode('gbk').decode('gbk'), SOURCE)
-        self.assertIn('约朋友备战:查询原生决斗:拒绝当前原生邀请:投降或退出原生决斗:规则和指令:离开:一对一出发核对', MENU)
+        self.assertIn('约朋友备战:查询决斗:拒绝当前决斗邀请:投降或退出决斗:规则和指令:离开:一对一出发核对', MENU)
         self.assertRegex(MENU, r'L_Menu:\s*\.@me = getcharid\(0\);\s*\.@i = inarray\(\.cid, \.@me\);')
         self.assertRegex(MENU, r'case 6: close;\s*case 7:\s*clear;\s*callsub L_Readiness;\s*'
                          r'if \(select\("返回原菜单:离开"\) != 1\) close;\s*clear;\s*goto L_Menu;')
@@ -35,7 +35,7 @@ class ArenaReadiness(unittest.TestCase):
             if re.search(r'(?<![=!<>])=(?!=)|\+\+|--', line) and not line.strip().startswith('for '):
                 self.assertRegex(line, r'\.@\w+\$?\s*=')
         self.assertEqual(set(re.findall(r'callsub\((\w+)', VIEW)), {'L_Here', 'L_Safe', 'L_FreeSeat'})
-        self.assertIn('用 @czarena 查原生房间和邀请', VIEW)
+        self.assertIn('用 @czarena 查决斗房间和邀请', VIEW)
         query = COMMAND.split('if (!.@atcmd_numparameters) {')[1].split('} else if (.@atcmd_numparameters')[0]
         self.assertIn('callsub L_Info;', query)
         self.assertNotRegex(query, r'L_Clear|L_Accept|atcommand')

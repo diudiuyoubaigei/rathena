@@ -57,7 +57,7 @@ class ArenaInviteWindow(unittest.TestCase):
                       'callsub L_Accept, .@s; end;', ' '.join(closed.split()))
 
     def test_stale_is_read_only_and_command_keeps_native_checks(self):
-        self.assertIn('请用 @czarena 检查原生房间和邀请，不会自动退房或拒绝', WINDOW)
+        self.assertIn('请用 @czarena 检查决斗房间和邀请，不会自动退房或拒绝', WINDOW)
         code = re.sub(r'"[^"]*"', '', WINDOW + CHECK)
         self.assertNotRegex(code, r'\b(?:atcommand|attachrid|cz_arena_duel|L_Clear|setarray|cleararray|initnpctimer)\b')
         self.assertNotRegex(code, r'\.\w+\$?\[[^\]]+\]\s*=(?!=)')

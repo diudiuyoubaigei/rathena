@@ -11,3 +11,5 @@ rm -rf .cz-i18n-out
 python3 $T/msgs.py write .
 python3 $T/dbnames.py write .
 python3 $T/npcnames.py write .
+python3 $T/instances.py write .
+python3 $T/zeny.py .

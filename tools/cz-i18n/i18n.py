@@ -54,6 +54,10 @@ def load_list(confs=MAIN):
 _scripts = None
 
 
+# Texts that a script glues to other text to get the name of an NPC, by file
+NAME_PARTS = {'npc/other/mercenary_rent.txt': {'Spear', 'Sword', 'Bow'}}
+
+
 def all_scripts():
     """Parses every loaded file, then adds the data strings: texts that appear as array values,
     string assignments or function arguments, and never as a name the server looks up."""
@@ -82,13 +86,16 @@ def all_scripts():
                     cand.add(text)
                 elif ctx == 'data_strict' and rascript.looks_like_prose(text, strict=True):
                     cand.add(text)
-        data = cand - ident - names
+            # event labels are often kept in a variable first: .@label$ = "OnOne"; donpcevent npc + .@label$
+            ident.update(re.findall(r'^\s*(On\w+)\s*:', sc.src, re.M))
+        ident.update(json.loads((Path(__file__).with_name('data') / 'instance_zh.json').read_text(encoding='utf-8')))
+        data = {t for t in cand - ident - names if not t.endswith('#')}
         for sc in _scripts:
             # scripts that read typed text (passwords, riddle answers) compare it with these
             # strings: leave their data alone so the expected answers do not change
             sc.typed_input = bool(INPUT_STR.search(sc.src))
             if not sc.typed_input and not sc.native:
-                sc.add_data_units(data)
+                sc.add_data_units(data - NAME_PARTS.get(sc.path, set()))
     return _scripts
 
 
