@@ -257,7 +257,7 @@ prt_fild05,145,235,5	script	Emily#0	4_GEFFEN_03,4,4,{
 		case IE_NOMEMBER:
 			end;
 		case IE_OK:
-			mapannounce "prt_fild05", "冒险者" + strcharinfo(0) + "（队伍：" + getpartyname(getcharid(0)) + "）进入了波利村（" + .@md_name$ + "）。", bc_map,0xFF9900;
+			mapannounce "prt_fild05", "冒险者" + strcharinfo(0) + "（队伍：" + getpartyname(getcharid(1)) + "）进入了" + .@md_name$ + "。", bc_map,0xFF9900;
 			setquest 12417;	// Overcoming fatigue
 			// warp "1@begi",100,22;
 			end;

@@ -92,7 +92,7 @@ int main(){
     conn.session_data=nullptr;query(0);conn.session_data=&pc;
     group.party.member[0].char_id=12;query(0);group.party.member[0].char_id=11;
     d.regs.vars=nullptr;query(0);d.regs.vars=&route;
-    d.id=14;query(0);instance_db.name="Sara's Memories";instance_db.maplist.clear();d.map.pop_back();query(5);
+    d.id=14;instance_db.maplist.clear();d.map.pop_back();query(5);
     assert(run.seats.size()==1 && run.seats.at(11)==0 && run.stages.size()==5 && run.stages.at(1)==2);
 }
 '''

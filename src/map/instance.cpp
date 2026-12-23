@@ -79,7 +79,8 @@ static const Rule* reviewed_instance(const s_instance_data& data) {
 		if (data.id != rule.db_id)
 			continue;
 		auto db = instance_db.find(data.id);
-		if (!db || db->name != rule.name || data.map.size() != db->maplist.size() + 1)
+		// By id only: the build gives the instances Chinese names
+		if (!db || data.map.size() != db->maplist.size() + 1)
 			return nullptr;
 		return &rule;
 	}
