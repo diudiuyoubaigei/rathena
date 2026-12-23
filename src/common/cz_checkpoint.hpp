@@ -171,12 +171,10 @@ inline bool same_stack(const item& a, const item& b) {
 		std::memcmp(a.card,b.card,sizeof(a.card)) == 0 && std::memcmp(a.option,b.option,sizeof(a.option)) == 0;
 }
 
-// Deliberately narrow: ordinary starter loot, not all miscellaneous/quest items.
-inline bool common_material(t_itemid id) {
-	return (id >= 909 && id <= 926) || (id >= 928 && id <= 932) || (id >= 934 && id <= 940);
-}
+// A bare stack without any per-instance state. The map server also checks the item type and
+// its storage restriction (cz_warehouse.inc); the char server has no item database.
 inline bool plain_material(const item& it) {
-	if (!common_material(it.nameid) || it.identify != 1 || it.expire_time || it.favorite || it.equip || it.equipSwitch ||
+	if (!it.nameid || it.identify != 1 || it.expire_time || it.favorite || it.equip || it.equipSwitch ||
 		it.unique_id || it.bound || it.refine || it.attribute || it.enchantgrade || it.amount <= 0 || it.amount > MAX_AMOUNT) return false;
 	for (int i=0;i<MAX_SLOTS;++i) if (it.card[i]) return false;
 	for (int i=0;i<MAX_ITEM_RDM_OPT;++i) if (it.option[i].id || it.option[i].value || it.option[i].param) return false;

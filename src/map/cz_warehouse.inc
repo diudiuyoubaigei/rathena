@@ -62,7 +62,7 @@ static Reason environment(map_session_data& sd, bool inside = false) {
 		sd.state.warping || state.blocked() || !chrif_isconnected()) return Reason::syncing;
 	const auto* map = sd.m >= 0 ? map_getmapdata(sd.m) : nullptr;
 	if (!map || map->instance_id || mapdata_flag_vs2(map) || sd.bg_id || map->getMapFlag(MF_NOTRADE) ||
-		map->getMapFlag(MF_NOBANK) || map->getMapFlag(MF_RESTRICTED) || map->getMapFlag(MF_NOCOMMAND) ||
+		map->getMapFlag(MF_NOBANK) || map->getMapFlag(MF_NOCOMMAND) ||
 		pc_isdead(&sd) || sd.sc.getSCE(SC_JAILED) || sd.state.autotrade ||
 		!(pc_has_permission(&sd,PC_PERM_TRADE) || pc_has_permission(&sd,PC_PERM_TRADE_UNCONDITIONAL))) return Reason::scene;
 	if (sd.ud.attacktimer != INVALID_TIMER || (!map->getMapFlag(MF_TOWN) && state.combat_tick &&
