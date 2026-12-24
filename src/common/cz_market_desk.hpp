@@ -7,7 +7,7 @@
 // maker, and the map server never passes an order's owner or a claim id on to a client.
 namespace cz_desk {
 constexpr uint16 request = 0x30a5, result = 0x38a5;
-constexpr uint8 protocol = 4, page_size = 8;
+constexpr uint8 protocol = 5, page_size = 8;
 constexpr uint16 name_limit = 12000; // item ids one search can carry
 enum class Mode : uint8 { all, mine, leading, claims, cancel, receipt };
 enum class Side : uint8 { any, sale, wanted }; // wanted = buy requests
@@ -17,7 +17,8 @@ enum class Status : int8 { ok = 0, unavailable = -1, disabled = -2, stale = -3, 
 // Followed by "names" item ids; none = any item.
 struct Request {
 	cz_save::Key key;
-	uint64 after, order, version;
+	uint64 after; // rows before this page, but for claims the last id shown
+	uint64 order, version;
 	Mode mode;
 	uint8 format;
 	Side side;
@@ -36,6 +37,10 @@ struct Reply {
 	Request query;
 	Status status;
 	uint8 count, more;
+	// All open orders of the one item asked for: sales, their lowest price per hundred
+	// pieces and the highest price somebody pays for a piece.
+	uint32 sales, wanted;
+	uint64 lowest;
 	Row rows[page_size];
 };
 #pragma pack(pop)
@@ -66,7 +71,7 @@ inline bool matches(const Reply& p, const Request& q) {
 	uint64 last = q.after;
 	for (uint8 i = 0; i < p.count; ++i) {
 		const auto& r = p.rows[i];
-		if (r.id <= last || !r.version || !r.order || !r.type || !r.quantity || r.goods.id || r.goods.amount) return false;
+		if (!r.id || (q.mode == Mode::claims && r.id <= last) || !r.version || !r.order || !r.type || !r.quantity || r.goods.id || r.goods.amount) return false;
 		last = r.id;
 		if (q.mode == Mode::claims) {
 			const bool goods = r.type == 1 || r.type == 4;

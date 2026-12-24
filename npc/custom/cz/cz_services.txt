@@ -667,7 +667,7 @@ function	script	F_CzOptText	{
 	if ((.@id >= 76 && .@id <= 85) || .@id == 163 || (.@id >= 175 && .@id <= 186)) return .@name$;
 	.@low = getarg(1);
 	.@high = getarg(2, .@low);
-	if ((.@id >= 117 && .@id <= 126) || .@id == 212 || .@id == 213) {
+	if (.@id >= 117 && .@id <= 126) {
 		.@low /= 10;
 		.@high /= 10;
 	}

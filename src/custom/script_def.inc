@@ -16,7 +16,7 @@
 	BUILDIN_DEF(cz_home_friends,""),
 	BUILDIN_DEF(cz_home_do,"iiii"),
 	BUILDIN_DEF(cz_market_page,"iiiiis"),
-	BUILDIN_DEF(cz_market_bag,"ii"),
+	BUILDIN_DEF(cz_market_bag,"iis"),
 	BUILDIN_DEF(cz_market_find,"si"),
 	BUILDIN_DEF(cz_market_quote,"iiiiiii"),
 	BUILDIN_DEF(cz_market_confirm,""),

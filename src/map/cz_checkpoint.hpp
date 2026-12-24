@@ -98,7 +98,7 @@ struct Payout {
 	bool sent{}, cancelled{}, timed_out{}, loading{};
 };
 constexpr int32 desk_wait = INT32_MIN;
-int32 market_bag(script_state& st, int64 group, int64 page);
+int32 market_bag(script_state& st, int64 group, int64 page, const char* text);
 int32 market_find(script_state& st, const char* text, int64 page);
 int32 desk_call(script_state& st, int64 mode, int64 action, int64 side, int64 group, int64 item_id, const char* name);
 int32 market_quote(script_state& st, int64 kind, int64 row, int64 source, int64 quantity, int64 price, int64 step, int64 hours);

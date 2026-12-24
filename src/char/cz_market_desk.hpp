@@ -31,7 +31,8 @@ inline Status browse(Sql& db, Party viewer, const Request& q, const std::vector<
 		const cz_market::Filter filter{static_cast<uint8>(q.side == Side::sale ? sale :
 			q.side == Side::wanted ? 1 << uint8(cz_market::Kind::request) : 0),q.group,names};
 		std::vector<cz_market::Listing> orders;
-		if (cz_market::list_orders(db,viewer,orders,q.after,page_size+1,scope,filter) != Result::ok)
+		if (cz_market::list_orders(db,viewer,orders,q.after,page_size+1,scope,filter) != Result::ok ||
+			(q.names == 1 && cz_market::prices(db,names[0],page.sales,page.lowest,page.wanted) != Result::ok))
 			return Status::unavailable;
 		for (const auto& o : orders) {
 			if (page.count == page_size) { page.more = 1; break; }

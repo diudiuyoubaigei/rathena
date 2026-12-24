@@ -1,22 +1,28 @@
 // Copyright (c) rAthena Dev Teams - Licensed under GNU GPL
 // Included in cz_map. No network callbacks retain a script or character pointer.
-static bool desk_present(map_session_data& sd, const script_state& st) {
+// The dialogue is our script: at the counter itself, or opened from anywhere by @czmarket (only looks).
+static bool desk_open(map_session_data& sd, const script_state& st) {
 	const auto& s = sd.checkpoint;
 	if (!web_online(sd) || !sd.prev || !sd.state.pc_loaded || !sd.vars_ok || !s.session.epoch || !s.initial_applied ||
 		!s.initialised() || sd.m < 0 || sd.state.using_fake_npc || sd.state.warping || sd.state.autotrade ||
 		sd.state.vending || sd.state.buyingstore || sd.state.trading || sd.state.storage_flag || sd.trade_partner.id ||
 		sd.bg_id || pc_isdead(&sd) || sd.sc.getSCE(SC_JAILED) || (sd.state.block_action & PCBLOCK_NPCCLICK) ||
 		sd.st != &st || !st.oid || sd.npc_id != st.oid || st.rid != sd.id || st.bk_st || !st.script ||
-		!st_db || idb_get(st_db,st.id) != &st || std::strcmp(map_mapid2mapname(sd.m),"prontera")) return false;
+		!st_db || idb_get(st_db,st.id) != &st) return false;
+	const auto* nd = map_id2nd(st.oid);
+	return nd && (nd == npc_name2id("cz_market_desk") || nd == npc_name2id("cz_market_far")) &&
+		nd->subtype == NPCTYPE_SCRIPT && nd->u.scr.script == st.script;
+}
+static bool desk_present(map_session_data& sd, const script_state& st) {
+	if (!desk_open(sd,st) || std::strcmp(map_mapid2mapname(sd.m),"prontera")) return false;
 	auto* nd = npc_name2id("cz_market_desk");
 	return nd && nd == map_id2nd(st.oid) && nd->m == sd.m && nd->x == 176 && nd->y == 189 &&
 		std::abs(sd.x - nd->x) <= 4 && std::abs(sd.y - nd->y) <= 4 && !nd->instance_id && !nd->src_id &&
-		nd->class_ >= 0 && !(nd->sc.option & OPTION_HIDE) && nd->subtype == NPCTYPE_SCRIPT &&
-		nd->u.scr.script == st.script && !nd->dynamicnpc.owner_char_id && !npc_is_hidden_dynamicnpc(*nd,sd) &&
-		npc_checknear(&sd,nd) == nd;
+		nd->class_ >= 0 && !(nd->sc.option & OPTION_HIDE) && !nd->dynamicnpc.owner_char_id &&
+		!npc_is_hidden_dynamicnpc(*nd,sd) && npc_checknear(&sd,nd) == nd;
 }
-static bool desk_here(map_session_data& sd, const script_state& st) {
-	return !sd.checkpoint.busy() && desk_present(sd,st);
+static bool desk_here(map_session_data& sd, const script_state& st, cz_desk::Mode mode) {
+	return !sd.checkpoint.busy() && (cz_desk::release_mode(mode) ? desk_present(sd,st) : desk_open(sd,st));
 }
 static bool desk_bound(const map_session_data& sd, const Desk& d) {
 	const auto* st = sd.st;
@@ -26,7 +32,7 @@ static bool desk_bound(const map_session_data& sd, const Desk& d) {
 		d.sent.key.epoch == sd.checkpoint.session.epoch;
 }
 // A page may be read at leisure: every deal is checked again against the locked order.
-constexpr t_tick page_life = 10 * 60 * 1000;
+constexpr t_tick page_life = 20 * 60 * 1000;
 
 static int32 desk_show(const map_session_data& sd, script_state& st, const Desk& d) {
 	const auto& p = d.page;
@@ -34,6 +40,9 @@ static int32 desk_show(const map_session_data& sd, script_state& st, const Desk&
 	const auto num = [&](const char* name, int32 i, int64 value) { setd_sub_num(&st,nullptr,name,i,value,nullptr); };
 	num(".@mk_more",0,p.more);
 	num(".@mk_prev",0,!d.trail.empty());
+	num(".@mk_sales",0,p.sales);
+	num(".@mk_low",0,static_cast<int64>(p.lowest));
+	num(".@mk_high",0,p.wanted);
 	for (int32 i = 0; i < p.count; ++i) {
 		const auto& r = p.rows[i];
 		if (r.goods.nameid) show_item(st,".@mk",i,r.goods);
@@ -84,11 +93,10 @@ int32 desk_call(script_state& st, int64 mode, int64 action, int64 side, int64 gr
 		d.ready = false;
 		return desk_show(*sd,st,d);
 	}
-	if (st.state != RUN || !desk_here(*sd,st) || !chrif_isconnected() || s.pending || s.queued ||
+	if (st.state != RUN || !desk_here(*sd,st,static_cast<M>(mode)) || !chrif_isconnected() || s.pending || s.queued ||
 		s.next >= UINT64_MAX-1 || s.session.revision == UINT64_MAX || !global_core || !global_core->is_running()) return busy;
 	const auto now = gettick();
 	if (d.waiting && DIFF_TICK(now,d.started) < 8000) return busy;
-	if (d.ticket && DIFF_TICK(now,d.started) < 100) return busy;
 	cz_desk::Request q{};
 	q.mode = static_cast<M>(mode);
 	q.format = cz_desk::protocol;
@@ -116,7 +124,7 @@ int32 desk_call(script_state& st, int64 mode, int64 action, int64 side, int64 gr
 		if (action == 1) {
 			if (!old.more || !old.count) return stale;
 			d.trail.push_back(q.after);
-			q.after = old.rows[old.count-1].id;
+			q.after = q.mode == M::claims ? old.rows[old.count-1].id : q.after + old.count;
 		} else if (action == 3) {
 			if (d.trail.empty()) return stale;
 			q.after = d.trail.back();
@@ -169,7 +177,7 @@ static void desk_finish(map_session_data& sd, const cz_desk::Reply* received) {
 	auto& d = *sd.checkpoint.desk;
 	d.waiting = false;
 	if (!desk_bound(sd,d) || sd.st->pos != d.pos || sd.st->state != RERUNLINE) return;
-	if (!desk_here(sd,*sd.st)) { pc_close_npc(&sd,1); return; }
+	if (!desk_here(sd,*sd.st,d.sent.mode)) { pc_close_npc(&sd,1); return; }
 	const bool release = cz_desk::release_mode(d.sent.mode);
 	if (!received || !cz_desk::matches(*received,d.sent) || sd.checkpoint.session.revision != d.sent.key.expected ||
 		DIFF_TICK(gettick(),d.started) >= 8000) {

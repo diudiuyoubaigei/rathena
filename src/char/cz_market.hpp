@@ -330,9 +330,9 @@ inline Result advance(Sql& db, const Order& o, State state) {
 inline Result deliver(Sql& db, const Order& o, Party to, Reason reason, uint32 amount) {
 	if (!to.valid() || !amount || amount > MAX_ZENY)
 		return Result::invalid;
-	return change(db, "INSERT INTO cz_market_claims (order_id,source_version,account_id,char_id,reason,balance,created_at) VALUES (" +
+	return change(db, "INSERT INTO cz_market_claims (order_id,source_version,account_id,char_id,reason,amount,balance,created_at) VALUES (" +
 		to_string(o.ref.id) + "," + to_string(o.ref.version) + "," + to_string(to.account_id) + "," +
-		to_string(to.char_id) + "," + to_string(static_cast<uint8>(reason)) + "," + to_string(amount) + ",UNIX_TIMESTAMP())");
+		to_string(to.char_id) + "," + to_string(static_cast<uint8>(reason)) + "," + to_string(amount) + "," + to_string(amount) + ",UNIX_TIMESTAMP())");
 }
 
 // Fee = floor(cumulative executed Zeny * 2 / 100). Charge only the delta on
@@ -610,14 +610,14 @@ struct Shown { uint64 order; Reason reason; item goods; };
 	return Result::ok;
 }
 
-// Keyset pagination, after_id=0 for the first page. Discard output on non-ok.
-[[nodiscard]] inline Result list_orders(Sql& db, Party viewer, std::vector<Listing>& out, uint64 after_id = 0,
+// Newest first; a search goes item by item, the best price first. Skip the rows already seen.
+[[nodiscard]] inline Result list_orders(Sql& db, Party viewer, std::vector<Listing>& out, uint64 skip = 0,
 	uint32 limit = max_page, Scope scope = Scope::all, const Filter& filter = {}) {
 	out.clear();
 	if (!viewer.valid() || !limit || limit > max_page)
 		return Result::invalid;
 	using std::to_string;
-	std::string query = detail::order_query() + " AND expires_at>UNIX_TIMESTAMP() AND order_id>" + to_string(after_id);
+	std::string query = detail::order_query() + " AND expires_at>UNIX_TIMESTAMP()";
 	if (scope == Scope::mine)
 		query += " AND account_id=" + to_string(viewer.account_id) + " AND char_id=" + to_string(viewer.char_id);
 	else if (scope == Scope::leading)
@@ -634,7 +634,11 @@ struct Shown { uint64 order; Reason reason; item goods; };
 			query += to_string(id) + ",";
 		query.back() = ')';
 	}
-	return detail::rows(db, query + " ORDER BY order_id LIMIT " + to_string(limit), [&](detail::Row& row) {
+	query += " ORDER BY ";
+	if (!filter.names.empty())
+		query += "nameid,FIELD(kind,1,3,2),IF(kind=2,-price,GREATEST(price,held_zeny)/quantity),";
+	query += "order_id DESC LIMIT " + to_string(skip) + "," + to_string(limit);
+	return detail::rows(db, query, [&](detail::Row& row) {
 		detail::Order o;
 		if (!detail::read_order(row, o))
 			return false;
@@ -642,6 +646,18 @@ struct Shown { uint64 order; Reason reason; item goods; };
 		out.push_back({o.ref, o.kind, detail::preview(o.goods), o.price, o.step, o.leader.valid() ? o.held : 0,
 			o.expires_at, detail::same(viewer, o.owner), detail::same(viewer, o.leader),
 			!detail::overlaps(viewer,o.owner) && !detail::overlaps(viewer,o.leader), o.gross});
+		return true;
+	});
+}
+
+// The market of one item, see cz_desk::Reply.
+[[nodiscard]] inline Result prices(Sql& db, t_itemid nameid, uint32& sales, uint64& lowest, uint32& wanted) {
+	return detail::rows(db, "SELECT COUNT(IF(kind=1,1,NULL)),IFNULL(MIN(IF(kind=1,price*100 DIV quantity,NULL)),0),"
+		"IFNULL(MAX(IF(kind=2,price,NULL)),0) FROM cz_market_orders WHERE state=0 AND expires_at>UNIX_TIMESTAMP() AND nameid=" +
+		std::to_string(nameid), [&](detail::Row& row) {
+		sales = row.get<uint32>();
+		lowest = row.get<uint64>();
+		wanted = row.get<uint32>();
 		return true;
 	});
 }

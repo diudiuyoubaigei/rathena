@@ -48,12 +48,16 @@ static bool name_has(const std::string& name, const std::string& part) {
 		if (!text.compare(i,part.size(),part)) return true;
 	return false;
 }
-// Items whose name holds the text, best match (shortest name) first; a number is an item id.
-static std::vector<t_itemid> find_items(const char* text, bool wanted) {
-	std::vector<std::pair<size_t,t_itemid>> found;
+static std::string search_text(const char* text) {
 	std::string part = folded(text);
 	part.erase(0,part.find_first_not_of(' '));
 	part.erase(part.find_last_not_of(' ')+1);
+	return part;
+}
+// Items whose name holds the text, best match (shortest name) first; a number is an item id.
+static std::vector<t_itemid> find_items(const char* text, bool wanted) {
+	std::vector<std::pair<size_t,t_itemid>> found;
+	const std::string part = search_text(text);
 	if (part.empty()) return {};
 	if (part.size() < 10 && part.find_first_not_of("0123456789") == std::string::npos) {
 		const auto data = item_db.find(static_cast<t_itemid>(std::stoul(part)));
@@ -86,17 +90,19 @@ static void show_item(script_state& st, const std::string& what, int32 i, const 
 	setd_sub_str(&st,nullptr,(what + "_spec$").c_str(),i,spec.c_str(),nullptr);
 }
 
-// One page of the bag for the seller. Group 0 lists what cannot be sold, with the reason.
-int32 market_bag(script_state& st, int64 group, int64 page) {
+// One page of the bag for the seller. Group 0 lists what cannot be sold, with the reason,
+// group 5 everything that can be sold and has the text in its name.
+int32 market_bag(script_state& st, int64 group, int64 page, const char* text) {
 	const auto* sd = map_id2sd(st.rid);
-	if (!sd || group < 0 || group > 4 || page < 0 || page > MAX_INVENTORY) return 0;
-	int32 total[5]{}, rows = 0;
+	if (!sd || group < 0 || group > 5 || page < 0 || page > MAX_INVENTORY) return 0;
+	const std::string part = search_text(text);
+	int32 total[6]{}, rows = 0;
 	for (int32 i = 0; i < MAX_INVENTORY; ++i) {
 		const auto& it = sd->inventory.u.items_inventory[i];
 		const auto data = it.nameid ? item_db.find(it.nameid) : nullptr;
 		if (!data) continue;
 		const uint8 why = sell_block(it,*data);
-		const uint8 g = why ? 0 : shelf(*data);
+		const uint8 g = why ? 0 : group < 5 ? shelf(*data) : !part.empty() && name_has(data->ename,part) ? 5 : 4;
 		if (g == group && total[g] >= page*list_rows && rows < list_rows) {
 			show_item(st,".@bag",rows,it);
 			setd_sub_num(&st,nullptr,".@bag_slot",rows,i,nullptr);
@@ -107,17 +113,26 @@ int32 market_bag(script_state& st, int64 group, int64 page) {
 		}
 		++total[g];
 	}
-	for (int32 i = 0; i < 5; ++i) setd_sub_num(&st,nullptr,".@bag_total",i,total[i],nullptr);
+	for (int32 i = 0; i < 6; ++i) setd_sub_num(&st,nullptr,".@bag_total",i,total[i],nullptr);
 	return rows;
 }
-// One page of the items a buy request can ask for.
+// One page of the items a buy request can ask for. .@find_twin[] numbers things of the same name.
 int32 market_find(script_state& st, const char* text, int64 page) {
 	const auto ids = find_items(text,true);
 	setd_sub_num(&st,nullptr,".@find_total",0,static_cast<int64>(ids.size()),nullptr);
 	if (page < 0 || page > UINT16_MAX) return 0;
 	int32 rows = 0;
-	for (size_t i = static_cast<size_t>(page)*list_rows; i < ids.size() && rows < list_rows; ++i)
+	const auto name = [&](size_t i) -> const std::string& { return item_db.find(ids[i])->ename; };
+	for (size_t i = static_cast<size_t>(page)*list_rows; i < ids.size() && rows < list_rows; ++i) {
+		int32 twins = 0, number = 0;
+		for (size_t j = 0; j < ids.size(); ++j) {
+			if (name(j) != name(i)) continue;
+			++twins;
+			if (j <= i) ++number;
+		}
+		setd_sub_num(&st,nullptr,".@find_twin",rows,twins > 1 ? number : 0,nullptr);
 		show_item(st,".@find",rows++,bare(ids[i]));
+	}
 	return rows;
 }
 

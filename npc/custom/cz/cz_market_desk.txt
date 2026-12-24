@@ -1,10 +1,11 @@
 //===== cz 服务器 =============================================
-//= 托管柜台：寄售、求购、拍卖。东西和钱都由柜台保管，下线也能成交
+//= 托管柜台：寄售、收购、拍卖。东西和钱都由柜台保管，下线也能成交
 //===== 说明 ==================================================
 //= 物品能不能卖、放不放得下、扣多少钱，都由服务器程序判断
 //= （src/map/cz_market_*.inc），脚本只负责问和说。
 //= cz_market_page 之后，本页各行在 .@mk_ 开头的数组里；
 //= 一次成交、领取或撤单之后，这一页就作废，要重新查。
+//= @czmarket 打开同一套对话，但只能看，不能买卖和领取。
 //=============================================================
 
 // 列表里跟在名字后面的短标记：callfunc("F_CzMarketMark", <规格串>)
@@ -22,6 +23,14 @@ function	script	F_CzMarketMark	{
 	if (.@p$[2] == "0") .@t$ += " 未鉴定";
 	if (.@t$ == "") return "";
 	return "（" + substr(.@t$, 1, getstrlen(.@t$) - 1) + "）";
+}
+
+// 单价，传进来的是一百个的价钱：7,777、7.77
+function	script	F_CzMarketUnit	{
+	.@n = getarg(0);
+	if (!.@n) return "不到 0.01";
+	if (.@n >= 100000 || !(.@n % 100)) return callfunc("F_InsertComma", .@n / 100);
+	return "" + .@n / 100 + (.@n % 100 < 10 ? ".0" : ".") + .@n % 100;
 }
 
 // 逐行写出一件东西的全部细节：callfunc("F_CzMarketSpec", <物品>, <名字>, <数量>, <规格串>)
@@ -64,10 +73,13 @@ function	script	F_CzMarketSpec	{
 }
 
 prontera,176,189,4	script	托管柜台::cz_market_desk	4_M_HUMERCHANT,{
-	setarray .@kind$[1], "寄售", "求购", "拍卖";
-	setarray .@shelf$[0], "不能卖的", "装备", "卡片", "消耗品", "材料";
+OnFar:
+	.@far = strnpcinfo(3) == "cz_market_far";
+	setarray .@kind$[1], "寄售", "收购", "拍卖";
+	setarray .@shelf$[0], "不能卖的", "装备", "卡片", "消耗品", "材料", "按名字找";
 	setarray .@why$[1], "正穿着", "在备用装里", "锁定了，先在背包里取消收藏", "已绑定", "租来的", "宠物蛋", "不能交易";
 	setarray .@reason$[1], "买到的", "货款", "退款", "退回的";
+	setarray .@full$[1], "背包放不下", "太重了，背不动", "钱包快满了";
 L_Desk:
 	.@back$ = "";
 	.@text$ = "";
@@ -82,11 +94,14 @@ L_Desk:
 		sleep2 100;
 	}
 	mes "[托管柜台]";
-	mes "把东西放在我这儿卖，你下线了也能成交。";
+	if (.@far) mes "在外面只能看。买卖、撤单、领取，请到普隆德拉的柜台（176,189）。";
+	else mes "把东西放在我这儿卖，你下线了也能成交。";
 	if (.@n > 0) mes "^0000FF有 " + .@n + (.@mk_more ? " 笔以上" : " 笔") + "东西等你来领。^000000";
-	.@c = select("买东西（寄售和拍卖）:看谁在收东西:我要卖:我要收购:我的挂单:我领先的拍卖:" + (.@n > 0 ? "^0000FF我的待领^000000" : "我的待领") + ":离开");
-	if (.@c == 8) close;
+	.@c = select((.@far ? "看谁在卖东西" : "买东西（寄售和拍卖）") + ":看谁在收东西:" + (.@far ? ":" : "我要卖:我要收购") + ":我的挂单:我领先的拍卖:" +
+		(.@n > 0 ? "^0000FF我的待领^000000" : "我的待领") + ":成交记录:离开");
+	if (.@c == 9) close;
 	clear;
+	if (.@c == 8) goto L_Log;
 	if (.@c == 3) goto L_Sell;
 	if (.@c == 4) goto L_Want;
 	if (.@c > 4) {
@@ -98,15 +113,15 @@ L_Desk:
 L_Browse:
 	.@text$ = "";
 	.@item = 0;
-	mes .@side == 1 ? "[买东西] 想看哪一类？" : "[看谁在收东西] 想看哪一类？";
+	mes (.@side == 1 ? "[买东西]" : "[看谁在收东西]") + " 想看哪一类？";
 	.@c = select("全部:" + (.@side == 1 ? "" : "只看我背包里有的") + ":" + (.@side == 1 ? "装备" : "") + ":卡片:消耗品:材料:按名字找:返回");
 	clear;
 	if (.@c == 8) goto L_Desk;
 	if (.@c == 7) {
-		mes "输入名字里的几个字：";
-		if (input(.@text$, 1, 30) != 0) .@text$ = "";
+		mes "输入名字里的几个字，最多 15 个字：";
+		.@bad = input(.@text$, 1, 30);
 		clear;
-		if (.@text$ == "") goto L_Browse;
+		if (.@bad) goto L_Browse;
 	}
 	setarray .@pick[1], 0, 5, 1, 2, 3, 4, 0;
 	.@group = .@pick[.@c];
@@ -129,12 +144,18 @@ L_Read:
 		goto L_Result;
 	}
 
+	if (!.@n && .@mk_prev) {
+		// 这一页的刚好都卖掉了
+		.@action = 3;
+		goto L_Read;
+	}
+
 	setarray .@title$[0], .@back$ != "" ? "看同款" : (.@side == 2 ? "看谁在收东西" : "买东西"), "我的挂单", "我领先的拍卖", "我的待领";
 	mes "[" + .@title$[.@mode] + "]";
-	if (.@back$ != "") callsub L_Compare, .@n, .@mk_kind, .@mk_price, .@mk_qty, .@mk_more || .@mk_prev;
+	if (.@back$ != "") callsub L_Compare, .@mk_sales, .@mk_low, .@mk_high;
 	if (!.@n) mes .@mode == 0 ? "现在没有人挂这类东西。" : "这里是空的。";
-	else if (.@mode == 3) mes "领到的东西进背包，金币进钱包。放不下的先留在这儿。";
-	.@menu$ = (.@mode == 3 && .@n ? "^0000FF全部领取^000000" : "") + ":";
+	else if (.@mode == 3 && !.@far) mes "领到的东西进背包，金币进钱包。放不下的先留在这儿。";
+	.@menu$ = (.@mode == 3 && .@n && !.@far ? "^0000FF全部领取^000000" : "") + ":";
 	for (.@i = 0; .@i < 8; .@i++) {
 		if (.@i < .@n) {
 			.@k = .@mk_kind[.@i];
@@ -187,13 +208,13 @@ L_Read:
 		mes "[我的待领] " + .@reason$[.@k];
 		if (.@mk_item[.@i]) callfunc "F_CzMarketSpec", .@mk_item[.@i], .@mk_name$[.@i], .@mk_qty[.@i], .@mk_spec$[.@i];
 		else mes callfunc("F_InsertComma", .@mk_qty[.@i]) + " 金币";
-		setarray .@full$[1], "背包放不下", "太重了，背不动", "钱包快满了";
-		if (.@mk_fit[.@i] < .@mk_qty[.@i]) {
+		if (.@far) mes "领取请到普隆德拉的柜台（176,189）。";
+		else if (.@mk_fit[.@i] < .@mk_qty[.@i]) {
 			mes "^FF0000" + .@full$[.@mk_why[.@i]] + "。^000000";
 			if (.@mk_fit[.@i]) mes "现在能领 " + callfunc("F_InsertComma", .@mk_fit[.@i]) + "，剩下的留在这儿。";
 			else mes "先腾出地方再来，东西会一直留在这儿。";
 		}
-		.@c = select((.@mk_fit[.@i] ? "领取" : "") + ":返回");
+		.@c = select((.@mk_fit[.@i] && !.@far ? "领取" : "") + ":返回");
 		clear;
 		if (.@c == 2) {
 			.@action = 2;
@@ -208,7 +229,7 @@ L_Read:
 	callfunc "F_CzMarketSpec", .@mk_item[.@i], .@mk_name$[.@i], .@k == 2 ? 1 : .@mk_qty[.@i], .@mk_spec$[.@i];
 	.@price$ = callfunc("F_InsertComma", .@mk_price[.@i]);
 	if (.@k == 1) {
-		mes "价格：^0000FF" + .@price$ + "^000000 金币" + (.@mk_qty[.@i] > 1 ? "，整份卖，平均每个 " + callfunc("F_InsertComma", .@mk_price[.@i] / .@mk_qty[.@i]) : "");
+		mes "价格：^0000FF" + .@price$ + "^000000 金币" + (.@mk_qty[.@i] > 1 ? "，整份卖，算下来每个 " + callfunc("F_CzMarketUnit", .@mk_price[.@i] * 100 / .@mk_qty[.@i]) : "");
 	} else if (.@k == 2) {
 		mes "每个出 ^0000FF" + .@price$ + "^000000 金币，还收 " + .@mk_qty[.@i] + " 个。";
 		if (.@mk_open[.@i]) mes "你背包里能交 " + .@mk_held[.@i] + " 个。";
@@ -223,11 +244,11 @@ L_Read:
 	.@act$ = "";
 	if (.@mk_own[.@i]) {
 		if (.@mk_bid[.@i]) mes "这是你挂的，已经有人出价，不能撤单了。";
-		else if (.@mode == 1) .@act$ = "撤单";
-		else mes "这是你挂的，要撤单请到「我的挂单」。";
+		else if (.@mode != 1) mes "这是你挂的，要撤单请到「我的挂单」。";
+		else if (!.@far) .@act$ = "撤单";
 	} else if (.@mk_lead[.@i]) mes "现在是你领先，到时间没人超过就归你。";
-	else if (!.@mk_open[.@i]) mes "这一单牵涉你同账号的角色，不能自己跟自己做买卖。";
-	else .@act$ = .@do$[.@k];
+	else if (!.@mk_open[.@i]) mes "这一单有你自己的另一个角色，不能自己跟自己做买卖。";
+	else if (!.@far) .@act$ = .@do$[.@k];
 	.@c = select(.@act$ + ":" + (.@back$ == "" ? "看同款" : "") + ":返回");
 	clear;
 	if (.@c == 3) {
@@ -276,9 +297,7 @@ L_Read:
 			goto L_Read;
 		}
 		.@most = min(.@qty, .@mk_held[.@i]);
-		mes "交几个 " + .@name$ + "？最多 " + .@most + " 个。";
-		if (input(.@qty, 1, .@most) != 0) goto L_Invalid;
-		clear;
+		.@qty = callsub(L_Ask, "交几个 " + .@name$ + "？最多 " + .@most + " 个。", 1, .@most);
 	} else if (.@k == 3) {
 		if (.@mk_bid[.@i]) .@price = .@mk_bid[.@i] + .@mk_step[.@i];
 		if (.@price > MAX_ZENY) {
@@ -296,33 +315,42 @@ L_Read:
 			goto L_Read;
 		}
 		if (.@c == 2) {
-			mes "出多少金币？不能少于 " + callfunc("F_InsertComma", .@least) + "。";
-			if (input(.@price, .@least, MAX_ZENY) != 0) goto L_Invalid;
-			clear;
+			.@price = callsub(L_Ask, "出多少金币？不能少于 " + callfunc("F_InsertComma", .@least) + "。", .@least, MAX_ZENY);
 		}
+	}
+	if (!.@qty || !.@price) {
+		.@action = 2;
+		goto L_Read;
 	}
 	goto L_Quote;
 
 L_Sell:
-	cz_market_bag 0, 0;
+	cz_market_bag 0, 0, "";
 	mes "[我要卖]";
 	mes "寄售：你定价，有人付钱就成交。";
 	mes "拍卖：你定起价，到时间价高的人拿走。";
 	mes "成交收 2% 手续费，没卖掉原样退回。";
 	.@g = select("装备（" + .@bag_total[1] + "）:卡片（" + .@bag_total[2] + "）:消耗品（" + .@bag_total[3] + "）:材料（" + .@bag_total[4] + "）:" +
-		(.@bag_total[0] ? "看看哪些不能卖（" + .@bag_total[0] + "）" : "") + ":返回");
+		"按名字找:" + (.@bag_total[0] ? "看看哪些不能卖（" + .@bag_total[0] + "）" : "") + ":返回");
 	clear;
-	if (.@g == 6) goto L_Desk;
-	.@g %= 5;
+	if (.@g == 7) goto L_Desk;
+	.@text$ = "";
+	if (.@g == 5) {
+		mes "输入名字里的几个字，最多 15 个字：";
+		.@bad = input(.@text$, 1, 30);
+		clear;
+		if (.@bad) goto L_Sell;
+	}
+	.@g %= 6;
 	.@p = 0;
 L_Bag:
-	.@n = cz_market_bag(.@g, .@p);
+	.@n = cz_market_bag(.@g, .@p, .@text$);
 	if (!.@n && .@p) {
 		.@p--;
 		goto L_Bag;
 	}
 	mes "[我要卖] " + .@shelf$[.@g] + (.@p || .@bag_total[.@g] > 10 ? "，第 " + (.@p + 1) + "/" + ((.@bag_total[.@g] + 9) / 10) + " 页" : "");
-	if (!.@n) mes "背包里没有这一类能卖的东西。";
+	if (!.@n) mes .@g == 5 ? "背包里没有名字带“" + .@text$ + "”又能卖的东西。" : "背包里没有这一类能卖的东西。";
 	.@menu$ = "";
 	for (.@i = 0; .@i < 10; .@i++) {
 		if (.@i < .@n) {
@@ -352,9 +380,13 @@ L_Bag:
 		if (.@n != -8) break;
 		sleep2 100;
 	}
+	if (.@n < 0) {
+		.@result = .@n;
+		goto L_Result;
+	}
 	mes "[我要卖]";
 	callfunc "F_CzMarketSpec", .@id, .@name$, .@qty, .@spec$;
-	if (.@n > 0) callsub L_Compare, .@n, .@mk_kind, .@mk_price, .@mk_qty, .@mk_more || .@mk_prev;
+	callsub L_Compare, .@mk_sales, .@mk_low, .@mk_high;
 	.@k = select("寄售（自己定价）:拍卖（价高者得）:返回");
 	clear;
 	if (.@k == 3) goto L_Bag;
@@ -362,15 +394,12 @@ L_Bag:
 	if (.@qty > 1) {
 		if (.@whole) mes "这一组只能整组卖。";
 		else {
-			mes "卖几个 " + .@name$ + "？最多 " + .@qty + " 个，会打包成一份。";
-			.@most = .@qty;
-			if (input(.@qty, 1, .@most) != 0) goto L_Invalid;
-			clear;
+			.@qty = callsub(L_Ask, "卖几个 " + .@name$ + "？最多 " + .@qty + " 个，会打包成一份。", 1, .@qty);
+			if (!.@qty) goto L_Bag;
 		}
 	}
-	mes (.@k == 1 ? "卖多少金币？" : "起价多少金币？") + (.@qty > 1 ? "填 " + .@qty + " 个加起来的总价。" : "");
-	if (input(.@price, 1, MAX_ZENY) != 0) goto L_Invalid;
-	clear;
+	.@price = callsub(L_Ask, (.@k == 1 ? "卖多少金币？" : "起价多少金币？") + (.@qty > 1 ? "填 " + .@qty + " 个加起来的总价。" : ""), 1, MAX_ZENY);
+	if (!.@price) goto L_Bag;
 	.@step = 0;
 	if (.@k == 3) {
 		.@five = max(1, .@price / 20);
@@ -380,19 +409,20 @@ L_Bag:
 		clear;
 		.@step = (.@c == 1 ? .@five : .@ten);
 		if (.@c == 3) {
-			mes "每次至少加多少金币？";
-			if (input(.@step, 1, MAX_ZENY) != 0) goto L_Invalid;
-			clear;
+			.@step = callsub(L_Ask, "每次至少加多少金币？", 1, MAX_ZENY);
+			if (!.@step) goto L_Bag;
 		}
 	}
 	goto L_Term;
 
 L_Want:
 	mes "[我要收购]";
-	mes "想收什么？输入名字里的几个字。";
+	mes "想收什么？输入名字里的几个字，最多 15 个字。";
 	mes "材料、消耗品、卡片、箭矢都能收，装备不行。";
-	if (input(.@text$, 1, 30) != 0) goto L_Invalid;
+	.@bad = input(.@text$, 1, 30);
 	clear;
+	if (.@bad > 0) goto L_Want;
+	if (.@bad) goto L_Desk;
 	.@p = 0;
 L_Found:
 	.@n = cz_market_find(.@text$, .@p);
@@ -400,7 +430,10 @@ L_Found:
 	if (!.@find_total) mes "没有能收购的东西叫这个名字。装备和不能交易的收不了。";
 	else mes "共 " + .@find_total + " 种" + (.@find_total > 10 ? "，第 " + (.@p + 1) + "/" + ((.@find_total + 9) / 10) + " 页。" : "。");
 	.@menu$ = "";
-	for (.@i = 0; .@i < 10; .@i++) .@menu$ += (.@i < .@n ? .@find_name$[.@i] : "") + ":";
+	for (.@i = 0; .@i < 10; .@i++) {
+		if (.@i < .@n) .@menu$ += .@find_name$[.@i] + (.@find_twin[.@i] ? "（同名 " + .@find_twin[.@i] + "）" : "");
+		.@menu$ += ":";
+	}
 	.@c = select(.@menu$ + (.@p ? "上一页" : "") + ":" + (.@find_total > (.@p + 1) * 10 ? "下一页" : "") + ":换个名字:返回");
 	clear;
 	if (.@c == 14) goto L_Desk;
@@ -422,35 +455,29 @@ L_Found:
 		if (.@n != -8) break;
 		sleep2 100;
 	}
-	mes "[我要收购] " + .@name$;
-	if (.@n > 0) callsub L_Compare, .@n, .@mk_kind, .@mk_price, .@mk_qty, .@mk_more || .@mk_prev;
-	mes "每个出多少金币？你有 " + callfunc("F_InsertComma", Zeny) + "。";
+	if (.@n < 0) {
+		.@result = .@n;
+		goto L_Result;
+	}
+	mes "[我要收购] " + mesitemlink(.@id, 0, .@name$);
+	if (.@find_twin[.@i]) mes "^FF0000有别的东西也叫这个名字，点名字看看说明，别收错了。^000000";
+	callsub L_Compare, .@mk_sales, .@mk_low, .@mk_high;
 	if (Zeny < 1) {
 		mes "你身上没有金币，收不了东西。";
 		next;
 		goto L_Desk;
 	}
-	if (input(.@price, 1, Zeny) != 0) goto L_Invalid;
-	clear;
+	.@price = callsub(L_Ask, "每个出多少金币？你有 " + callfunc("F_InsertComma", Zeny) + "。", 1, Zeny);
+	if (!.@price) goto L_Found;
 	.@most = min(30000, Zeny / .@price);
-	mes "收几个？你的钱最多收 " + .@most + " 个。钱先交给柜台，没花完的会退。";
-	if (input(.@qty, 1, .@most) != 0) goto L_Invalid;
-	clear;
+	.@qty = callsub(L_Ask, "收几个？你的钱最多收 " + .@most + " 个。钱先交给柜台，没花完的会退。", 1, .@most);
+	if (!.@qty) goto L_Found;
 L_Term:
 	mes "挂多久？";
 	.@c = select("24 小时:72 小时:算了");
 	clear;
 	if (.@c == 3) goto L_Desk;
 	.@hours = (.@c == 1 ? 24 : 72);
-	for (.@try = 0; .@try < 8; .@try++) {
-		.@n = cz_market_page(0, 0, 0, 0, .@id, "");
-		if (.@n != -8) break;
-		sleep2 100;
-	}
-	if (.@n < 0) {
-		.@result = .@n;
-		goto L_Result;
-	}
 
 L_Quote:
 	for (.@try = 0; .@try < 8; .@try++) {
@@ -508,11 +535,15 @@ L_Result:
 		.@mode = 3;
 		break;
 	case -2: mes "柜台现在不收新单，已经挂的单和待领的东西照常能办。"; break;
-	case -3: mes "这一单刚有变化，可能被别人抢先了。没有扣你的钱和东西，请重新看看。"; break;
+	case -3: mes "这一单刚有变化，可能被人抢先，也可能到期了。没有扣你的钱和东西，请重新看看。"; break;
 	case -4: mes "已经有人出价，不能撤单了。"; break;
 	case -5: mes "撤单还没有回音，稍等一下再查，别重复撤。"; break;
-	case -7: mes "没有撤成，这一单可能刚好成交或到期了。看看「我的待领」。"; break;
-	case -8: mes "柜台正忙。站近一点，关掉交易、仓库这些窗口再试。"; break;
+	case -7:
+		mes "没有撤成，这一单刚好成交或到期了。看看「我的待领」。";
+		.@list$ = "我的待领";
+		.@mode = 3;
+		break;
+	case -8: mes "柜台正忙。" + (.@far ? "" : "站近一点，") + "关掉交易、仓库这些窗口再试。"; break;
 	case -9: mes "金币不够。你有 " + callfunc("F_InsertComma", Zeny) + "。"; break;
 	case -10: mes "背包里的东西和刚才不一样了，请重新选。"; break;
 	case -11: mes "你这个账号已经挂了 20 单，先撤掉或者等卖掉几单。"; break;
@@ -544,12 +575,43 @@ L_Cancel:
 		sleep2 100;
 	}
 	if (.@result == -6) goto L_Collect;
+	if (.@result == -3) .@result = -7;
 	goto L_Result;
 
-L_Invalid:
+// 问一个数，填错了可以重填。返回 0 是算了
+L_Ask:
+	while (1) {
+		mes getarg(0);
+		.@bad = input(.@v, getarg(1), getarg(2));
+		clear;
+		if (!.@bad) return .@v;
+		mes "要填 " + callfunc("F_InsertComma", getarg(1)) + " 到 " + callfunc("F_InsertComma", getarg(2)) + " 之间的数。";
+		.@bad = select("重新填:算了");
+		clear;
+		if (.@bad == 2) return 0;
+	}
+
+// 最近的成交和退回，新的在前
+L_Log:
+	.@n = query_sql("SELECT c.reason,c.amount,c.balance,c.created_at,o.kind,o.nameid,o.refine,IF(o.kind=2,o.price*c.amount,o.gross_zeny) "
+		+ "FROM cz_market_claims c JOIN cz_market_orders o ON o.order_id=c.order_id WHERE c.char_id=" + getcharid(0)
+		+ " AND c.account_id=" + getcharid(3) + " ORDER BY c.claim_id DESC LIMIT 12",
+		.@why, .@sum, .@rest, .@when, .@deal, .@what, .@refine, .@paid);
+	mes "[成交记录] 最近 12 笔";
+	if (.@n < 1) mes "还没有成交过。";
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@row$ = (.@refine[.@i] ? "+" + .@refine[.@i] + " " : "") + getitemname(.@what[.@i]);
+		.@gold$ = .@sum[.@i] ? " " + callfunc("F_InsertComma", .@sum[.@i]) + " 金币" : "金币";	// 早先的记录没存数目
+		switch (.@why[.@i]) {
+		case 1: .@row$ = (.@deal[.@i] == 2 ? "收到 " : "买到 ") + .@row$ + (.@sum[.@i] > 1 ? " ×" + .@sum[.@i] : "") + (.@paid[.@i] ? "，花了 " + callfunc("F_InsertComma", .@paid[.@i]) : ""); break;
+		case 2: .@row$ = "卖掉 " + .@row$ + "，到手" + .@gold$; break;
+		case 3: .@row$ = (.@deal[.@i] == 2 ? "收购 " + .@row$ + " 结束" : "没拍到 " + .@row$) + "，退回" + .@gold$; break;
+		case 4: .@row$ = "没卖掉 " + .@row$ + "，退回" + (.@sum[.@i] > 1 ? " " + .@sum[.@i] + " 个" : ""); break;
+		}
+		mes gettimestr("%m-%d %H:%M", 16, .@when[.@i]) + " " + .@row$ + (.@rest[.@i] ? "^FF0000（还没领）^000000" : "");
+	}
+	select("返回");
 	clear;
-	mes "没有填有效的数，什么都没变。";
-	next;
 	goto L_Desk;
 
 // 领取：.@only$ 为空就领全部，否则只领这一单。领一笔，页就作废，从头再查
@@ -566,11 +628,16 @@ L_Collect:
 			sleep2 100;
 		}
 		if (.@n < 0) break;
-		if (!.@action) .@wait = 0;
+		if (!.@action) {
+			.@wait = 0;
+			.@left$ = "";
+		}
 		for (.@i = 0; .@i < .@n; .@i++) {
 			if (.@only$ != "" && .@mk_order$[.@i] != .@only$) continue;
 			if (.@mk_fit[.@i]) break;
 			.@wait++;
+			.@w = .@mk_why[.@i];
+			if (!compare(.@left$, .@full$[.@w])) .@left$ += (.@left$ == "" ? "" : "；") + .@full$[.@w];
 		}
 		if (.@i >= .@n) {
 			if (!.@mk_more) break;
@@ -593,29 +660,25 @@ L_Collect:
 		}
 	}
 	if (.@stop || .@n < 0) mes "^FF0000有的没领成，先看看背包和钱包，再来看「我的待领」。^000000";
-	else if (.@wait) mes "^FF0000" + (.@only$ == "" ? .@wait + " 笔" : "") + "放不下，先留在「我的待领」里，腾出地方再来领。^000000";
+	else if (.@wait) mes "^FF0000还有 " + .@wait + " 笔没领：" + .@left$ + "。先留在「我的待领」里，随时再来。^000000";
 	else if (!.@got) mes "没有要领的东西。";
 	.@c = select("返回柜台:离开");
 	if (.@c == 2) close;
 	clear;
 	goto L_Desk;
 
-// 同款行情：最便宜的寄售、出价最高的收购。只算查到的这一页，后面还有就说明白
+// 同款行情：寄售几单、最便宜多少、有人最高出多少收
 L_Compare:
-	for (.@i = 0; .@i < getarg(0); .@i++) {
-		.@k = getelementofarray(getarg(1), .@i);
-		.@price = getelementofarray(getarg(2), .@i);
-		if (.@k == 1) {
-			.@price /= getelementofarray(getarg(3), .@i);
-			if (!.@sale || .@price < .@low) .@low = .@price;
-			.@sale++;
-		} else if (.@k == 2 && .@price > .@high) .@high = .@price;
-	}
-	if (getarg(4) && (.@sale || .@high)) mes "同款单子很多，这里只算了其中一部分。";
-	if (.@sale) mes "同款正在寄售 " + .@sale + " 单，最便宜每个 " + callfunc("F_InsertComma", .@low) + " 金币。";
-	if (.@high) mes "有人在收，每个最高出 " + callfunc("F_InsertComma", .@high) + " 金币。";
+	if (getarg(0)) mes "同款正在寄售 " + getarg(0) + " 单，最便宜每个 " + callfunc("F_CzMarketUnit", getarg(1)) + " 金币。";
+	if (getarg(2)) mes "有人在收，每个最高出 " + callfunc("F_InsertComma", getarg(2)) + " 金币。";
 	return;
+
+OnInit:
+	if (strnpcinfo(3) == "cz_market_far") bindatcmd "czmarket", strnpcinfo(3) + "::OnFar", 0, 100;
+	end;
 }
+
+-	duplicate(cz_market_desk)	cz_market_far	-1
 
 // 卖掉、被超价、到期时提醒。柜台自己办的事（当场买、交货、撤单）不重复说
 -	script	cz_market_notice	-1,{
@@ -624,38 +687,46 @@ OnInit:
 	initnpctimer;
 	end;
 OnTimer10000:
-	.@n = query_sql("SELECT c.claim_id,c.account_id,c.char_id,c.reason,c.balance,o.kind,o.state,o.nameid FROM cz_market_claims c "
-		+ "JOIN cz_market_orders o ON o.order_id=c.order_id WHERE c.claim_id>" + .last + " ORDER BY c.claim_id LIMIT 50",
-		.@claim, .@aid, .@cid, .@reason, .@sum, .@kind, .@state, .@item);
+	.@n = query_sql("SELECT c.claim_id,c.account_id,c.char_id,c.reason,c.amount,o.kind,o.state,o.nameid,h.name FROM cz_market_claims c "
+		+ "JOIN cz_market_orders o ON o.order_id=c.order_id JOIN `char` h ON h.char_id=c.char_id WHERE c.claim_id>" + .last + " ORDER BY c.claim_id LIMIT 50",
+		.@claim, .@aid, .@cid, .@reason, .@sum, .@kind, .@state, .@item, .@name$);
 	for (.@i = 0; .@i < .@n; .@i++) {
 		.last = .@claim[.@i];
-		if (!isloggedin(.@aid[.@i], .@cid[.@i])) continue;
-		.@name$ = getitemname(.@item[.@i]);
+		if (!isloggedin(.@aid[.@i])) continue;
+		.@me = convertpcinfo(.@aid[.@i], CPC_CHAR);
+		.@it$ = getitemname(.@item[.@i]);
 		.@gold$ = callfunc("F_InsertComma", .@sum[.@i]) + " 金币";
 		.@say$ = "";
 		switch (.@reason[.@i]) {
 		case 1:
-			if (.@kind[.@i] == 2) .@say$ = "有人给你交来 " + .@name$ + " ×" + .@sum[.@i];
-			else if (.@kind[.@i] == 3) .@say$ = "你拍到了 " + .@name$;
+			if (.@kind[.@i] == 2) .@say$ = "有人给你交来 " + .@it$ + " ×" + .@sum[.@i];
+			else if (.@kind[.@i] == 3) .@say$ = "你拍到了 " + .@it$;
 			break;
 		case 2:
-			if (.@kind[.@i] != 2) .@say$ = "你的 " + .@name$ + " 卖掉了，到手 " + .@gold$;
+			if (.@kind[.@i] != 2) .@say$ = "你的 " + .@it$ + " 卖掉了，到手 " + .@gold$;
 			break;
 		case 3:
-			if (.@kind[.@i] == 3) .@say$ = "你对 " + .@name$ + " 的出价被人超过了，退回 " + .@gold$;
-			else if (.@state[.@i] == 3) .@say$ = "你收购 " + .@name$ + " 的单到期了，退回 " + .@gold$;
+			if (.@kind[.@i] == 3) .@say$ = "你对 " + .@it$ + " 的出价被人超过了，退回 " + .@gold$;
+			else if (.@state[.@i] == 3) .@say$ = "你收购 " + .@it$ + " 的单到期了，退回 " + .@gold$;
 			break;
 		case 4:
-			if (.@state[.@i] == 3) .@say$ = "你挂的 " + .@name$ + " 到期没卖掉，已退回";
+			if (.@state[.@i] == 3) .@say$ = "你挂的 " + .@it$ + " 到期没卖掉，已退回";
 			break;
 		}
-		if (.@say$ != "") dispbottom "[托管柜台] " + .@say$ + "，去普隆德拉托管柜台（176,189）领取。", 0xFFD24A, .@cid[.@i];
+		if (.@say$ != "") {
+			.@as$ = .@cid[.@i] == .@me ? "" : "用角色「" + .@name$[.@i] + "」";
+			dispbottom "[托管柜台] " + .@say$ + "，" + .@as$ + "去普隆德拉托管柜台（176,189）领取。", 0xFFD24A, .@me;
+		}
 	}
 	initnpctimer;
 	end;
 
 OnPCLoginEvent:
-	query_sql "SELECT COUNT(*) FROM cz_market_claims WHERE char_id=" + getcharid(0) + " AND account_id=" + getcharid(3) + " AND balance>0", .@n;
-	if (.@n) dispbottom "[托管柜台] 有 " + .@n + " 笔货款或东西等你领，在普隆德拉（176,189）。", 0xFFD24A;
+	.@n = query_sql("SELECT h.char_id,h.name,COUNT(*) FROM `char` h JOIN cz_market_claims c ON c.char_id=h.char_id AND c.account_id=h.account_id "
+		+ "WHERE h.account_id=" + getcharid(3) + " AND c.balance>0 GROUP BY h.char_id", .@cid, .@name$, .@sum);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@who$ = .@cid[.@i] == getcharid(0) ? "你" : "你的角色「" + .@name$[.@i] + "」";
+		dispbottom "[托管柜台] " + .@who$ + "有 " + .@sum[.@i] + " 笔货款或东西没领，在普隆德拉（176,189）。", 0xFFD24A;
+	}
 	end;
 }

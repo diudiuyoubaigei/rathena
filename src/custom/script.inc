@@ -48,9 +48,9 @@ BUILDIN_FUNC(cz_market_page) {
 	return cz_market_result(st,cz_map::desk_call(*st,script_getnum64(st,2),script_getnum64(st,3),
 		script_getnum64(st,4),script_getnum64(st,5),script_getnum64(st,6),script_getstr(st,7)));
 }
-// cz_market_bag(<group>, <page>): what the visitor can sell, or with group 0 cannot
+// cz_market_bag(<group>, <page>, "<part of a name>"): what the visitor can sell (group 5: by name), or with group 0 cannot
 BUILDIN_FUNC(cz_market_bag) {
-	script_pushint(st,cz_map::market_bag(*st,script_getnum64(st,2),script_getnum64(st,3)));
+	script_pushint(st,cz_map::market_bag(*st,script_getnum64(st,2),script_getnum64(st,3),script_getstr(st,4)));
 	return SCRIPT_CMD_SUCCESS;
 }
 // cz_market_find("<part of a name>", <page>): what a buy request can ask for

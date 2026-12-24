@@ -51,8 +51,19 @@ class Market(unittest.TestCase):
             named |= set(range(int(low), int(high) + 1))
         self.assertEqual(ids - named, set())
 
-    def test_category_update_can_run_again(self):
-        self.assertIn('ADD COLUMN IF NOT EXISTS `category`', read('sql-files/cz_updates/20_market_category.sql'))
+    def test_menu_numbers_match_in_both_dialogues(self):
+        # 柜台前和 @czmarket 用同一个菜单，藏起来的项也要占位
+        menu = DESK[DESK.index('.@c = select((.@far ?'):]
+        menu = menu[:menu.index(');\n')]
+        near = re.sub(r'\(\.@far \? "[^"]*" : ("[^"]*")\)', r'\1', menu)
+        far = re.sub(r'\(\.@far \? ("[^"]*") : "[^"]*"\)', r'\1', menu)
+        self.assertEqual(near.count(':'), far.count(':'))
+        self.assertNotIn('我要卖', far)
+
+    def test_updates_can_run_again(self):
+        update = re.sub(r'--.*', '', read('sql-files/cz_updates/20_market.sql'))
+        for line in filter(str.strip, update.split(';')):
+            self.assertRegex(line, r'ADD COLUMN IF NOT EXISTS|SET `amount`=`balance` WHERE `amount`=0')
 
 
 if __name__ == '__main__':
