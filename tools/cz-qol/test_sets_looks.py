@@ -40,6 +40,11 @@ class WardrobeLooks(unittest.TestCase):
             for line in re.findall(r'"([^"\n]*)"', text):
                 self.assertLessEqual(len(line.encode('gbk')), 250)
 
+    def test_questions_are_never_half_of_a_condition(self):
+        # && and || run both sides: a menu there would open even when it is not wanted
+        for text in (SETS, MIRROR):
+            self.assertNotRegex(text, r'(&&|\|\|)[^;{\n]*\b(select|prompt|input)\(')
+
     def test_only_the_wardrobe_owns_fixed_looks(self):
         self.assertNotRegex(MIRROR, r'LOOK_HEAD|LOOK_ROBE|cz_look|getinventorylist|bindatcmd')
         self.assertEqual(re.findall(r'bindatcmd "(\w+)"', SETS), ['czset', 'czstyle'])

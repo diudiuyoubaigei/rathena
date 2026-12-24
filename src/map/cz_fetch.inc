@@ -38,6 +38,21 @@ static void fetch_locate(map_session_data& sd, Fetch::Piece& p) {
 static bool fetch_open(const Fetch& f, const Fetch::Piece& p) {
 	return p.at < at_cart && !p.tried && (f.take || p.at == at_nowhere);
 }
+// Ammunition is taken last: it only gets the weight the other pieces leave.
+static bool fetch_waits(const Fetch& f, const Fetch::Piece& p) {
+	return f.take && p.ammo && fetch_open(f,p) &&
+		std::any_of(f.pieces.begin(),f.pieces.end(),[&](const auto& o) { return !o.ammo && fetch_open(f,o); });
+}
+// How much of a stack comes along. Arrows must not leave their owner too heavy to recover: from there on
+// only a handful does. .@cz_why[] of a piece that came says when some of it had to stay.
+static uint16 fetch_amount(const map_session_data& sd, Fetch::Piece& p, uint32 unit, uint32 limit, int32 stack) {
+	if (p.ammo && unit) {
+		const uint32 calm = static_cast<uint32>(uint64(sd.max_weight)*battle_config.natural_heal_weight_rate/100);
+		limit = std::min(limit,std::max<uint32>(calm > sd.weight+unit ? (calm-1-sd.weight)/unit : 0,100));
+	}
+	p.why = limit < static_cast<uint32>(stack) ? Reason::weight : Reason::ok;
+	return static_cast<uint16>(limit);
+}
 static int32 fetch_show(script_state& st, const Fetch& f) {
 	for (size_t i=0; i<f.pieces.size(); ++i) {
 		const auto& p = f.pieces[i];
@@ -79,10 +94,11 @@ static void fetch_cart(map_session_data& sd, Fetch::Piece& p) {
 	p.tried = true;
 	if (i < 0 || !data) { p.at = at_nowhere; return; }
 	const uint32 room = sd.weight > sd.max_weight ? 0 : sd.max_weight - sd.weight;
-	const int32 amount = std::min<uint32>(sd.cart.u.items_cart[i].amount,data->weight ? room/data->weight : MAX_AMOUNT);
-	if (!amount) { p.why = Reason::weight; return; }
+	const int32 stack = sd.cart.u.items_cart[i].amount;
+	const uint32 limit = std::min<uint32>(stack,data->weight ? room/data->weight : MAX_AMOUNT);
+	if (!limit) { p.why = Reason::weight; return; }
 	if (!pc_inventoryblank(&sd)) { p.why = Reason::space; return; }
-	pc_getitemfromcart(&sd,i,amount);
+	pc_getitemfromcart(&sd,i,fetch_amount(sd,p,data->weight,limit,stack));
 	fetch_locate(sd,p);
 	if (p.at != at_bag) p.why = Reason::protected_item;
 }
@@ -97,14 +113,14 @@ static bool fetch_page(map_session_data& sd) {
 			if (p.id != row.data.nameid || p.uid != row.data.unique_id || !fetch_open(f,p)) continue;
 			p.at = row.storage;
 			p.refine = row.data.refine;
-			if (!f.take) break;
+			if (!f.take || fetch_waits(f,p)) break;
 			MoveLine line{};
 			uint16 limit = 0;
 			uint32 unit = 0;
 			p.why = take_limit(sd,row.data,line,limit,unit);
 			if (p.why != Reason::ok) { p.tried = true; break; }
 			f.taking = i;
-			fetch_ask(sd,Action::take,false,static_cast<uint8>(r+1),limit);
+			fetch_ask(sd,Action::take,false,static_cast<uint8>(r+1),fetch_amount(sd,p,unit,limit,row.data.amount));
 			return true;
 		}
 	}
@@ -117,6 +133,8 @@ static void fetch_step(map_session_data& sd) {
 	auto& f = *s.fetch;
 	auto* st = fetch_waiter(sd);
 	if (!st) { s.fetch.reset(); return; } // The dialogue is gone. A move already sent still lands by itself.
+	// A browser's own search may have replaced the page in between.
+	if (f.asked == Action::lookup && f.reply == Reason::ok && s.web->found.page != fetch_nonce) f.reply = Reason::occupied;
 	const bool again = (f.reply == Reason::syncing || f.reply == Reason::stale || f.reply == Reason::occupied ||
 		f.reply == Reason::not_committed) && DIFF_TICK(gettick(),f.started) < 15000;
 	if (f.asked == Action::take) {
@@ -131,18 +149,21 @@ static void fetch_step(map_session_data& sd) {
 	} else if (f.asked == Action::lookup) {
 		if (f.reply == Reason::ok) {
 			if (fetch_page(sd)) return;
-			f.done = true;
+			// Every page is read. What is still open is nowhere, except ammunition that had to wait.
+			const bool rest = std::any_of(f.pieces.begin(),f.pieces.end(),[&](const auto& p) { return fetch_waits(f,p); });
+			for (auto& p : f.pieces) if (!p.ammo || !rest) p.tried = true;
 		} else if (!again) {
 			f.done = true;
 			f.result = 0;
 		}
 	} else if (f.take) {
-		for (auto& p : f.pieces) if (p.at == at_cart) fetch_cart(sd,p);
+		for (auto& p : f.pieces) if (p.at == at_cart && !p.ammo) fetch_cart(sd,p);
 	}
 	if (!f.done && std::any_of(f.pieces.begin(),f.pieces.end(),[&](const auto& p) { return fetch_open(f,p); })) {
 		fetch_ask(sd,Action::lookup);
 		return;
 	}
+	if (f.take) for (auto& p : f.pieces) if (p.at == at_cart && p.ammo) fetch_cart(sd,p);
 	f.done = true;
 	run_script_main(st); // Consumes the Fetch. May end the dialogue or release the session.
 }
@@ -160,7 +181,7 @@ static void fetch_reply(map_session_data& sd, Reason reason) {
 	add_timer(gettick()+(reason == Reason::ok ? 1 : 200),fetch_timer,sd.id,f->script_id);
 }
 // Where every piece of a saved set is: .@cz_at[] (at_* above or a warehouse number), .@cz_refine[].
-// With take, first brings what it can to the bag; .@cz_why[] is the Reason a piece stayed behind.
+// With take, first brings what it can to the bag; .@cz_why[] is the Reason a piece, or part of it, stayed behind.
 // Returns 1, or 0 when the warehouses cannot be read right now.
 int32 fetch_set(script_state& st, const char* text, bool take) {
 	auto* sd = map_id2sd(st.rid);
@@ -180,6 +201,7 @@ int32 fetch_set(script_state& st, const char* text, bool take) {
 		Fetch::Piece p;
 		p.uid = v.uid;
 		p.id = v.id;
+		p.ammo = v.mask == EQP_AMMO;
 		fetch_locate(*sd,p);
 		f->pieces.push_back(p);
 	}

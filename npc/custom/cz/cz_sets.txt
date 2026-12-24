@@ -13,7 +13,7 @@ L_Main:
 	}
 	if (getarg(0, 0) && !.@open) {
 		.@open = 1;
-		goto L_Looks;
+		goto L_LookHome;
 	}
 	mes "[流派衣柜]";
 	mes "流派方案记住你的加点和技能，装备衣柜记住整套穿戴，各能存 5 套，随时换回来。";
@@ -57,8 +57,7 @@ L_Builds:
 		if (select("不换了:确认覆盖") != 2) goto L_Builds;
 		goto L_SaveBuild;
 	case 3:
-		.@name$ = callsub(S_Name);
-		if (.@name$ != "") cz_bld_name$[.@n] = .@name$;
+		cz_bld_name$[.@n] = callsub(S_Name, cz_bld_name$[.@n]);
 		goto L_Builds;
 	case 4:
 		if (select("不删了:确认删除第 " + .@n + " 套") != 2) goto L_Builds;
@@ -70,9 +69,7 @@ L_Builds:
 	goto L_Builds;
 
 L_SaveBuild:
-	.@old$ = cz_bld_name$[.@n];
-	.@name$ = callsub(S_Name);
-	if (.@name$ == "") .@name$ = .@old$ != "" ? .@old$ : "方案" + .@n;
+	.@name$ = callsub(S_Name, cz_bld_name$[.@n] != "" ? cz_bld_name$[.@n] : "方案" + .@n, 1);
 	callsub S_Read;
 	deletearray getd(.@key$ + "_t[0]");
 	deletearray getd(.@key$ + "_s[0]");
@@ -178,8 +175,7 @@ L_WearPage:
 		if (select("不换了:确认覆盖第 " + .@n + " 套") != 2) goto L_Wears;
 		goto L_SaveWear;
 	case 5:
-		.@name$ = callsub(S_Name);
-		if (.@name$ != "") cz_wd_name$[.@n] = .@name$;
+		cz_wd_name$[.@n] = callsub(S_Name, cz_wd_name$[.@n]);
 		goto L_Wears;
 	case 6:
 		if (select("不删了:确认删除第 " + .@n + " 套") != 2) goto L_Wears;
@@ -205,7 +201,11 @@ L_Fetch:
 		if (.@cz_at[.@i] < 101) .@lost++;
 		if (.@from[.@i] < 0 || .@from[.@i] > 100) continue;
 		.@line$ = callsub(S_Piece, getd(.@key$ + "[" + .@i + "]"), .@cz_refine[.@i]);
-		if (.@cz_at[.@i] > 100) mes "已取回：" + .@line$;
+		if (.@cz_at[.@i] > 100) {
+			explode(.@part$, getd(.@key$ + "[" + .@i + "]"), ":");
+			if (atoi(.@part$[1]) == EQP_AMMO) .@line$ += " × " + countitem(atoi(.@part$[2])) + (.@cz_why[.@i] ? "（再多就太重了，剩下的还在原处）" : "");
+			mes "已取回：" + .@line$;
+		}
 		else mes "^FF0000没取回：" + .@line$ + (.@cz_why[.@i] == 9 ? "（负重不够）" : (.@cz_why[.@i] == 10 ? "（背包满了）" : "（现在取不出来）")) + "^000000";
 	}
 	if (!.@ok) mes "仓库暂时没有回应，过一会儿再试。";
@@ -233,9 +233,6 @@ L_UseWear:
 	goto L_Wears;
 
 L_SaveWear:
-	.@old$ = cz_wd_name$[.@n];
-	.@name$ = callsub(S_Name);
-	if (.@name$ == "") .@name$ = .@old$ != "" ? .@old$ : "套装" + .@n;
 	getinventorylist;
 	deletearray .@set$[0];
 	.@c = 0;
@@ -249,6 +246,7 @@ L_SaveWear:
 		next;
 		goto L_Wears;
 	}
+	.@name$ = callsub(S_Name, cz_wd_name$[.@n] != "" ? cz_wd_name$[.@n] : "套装" + .@n, 1);
 	deletearray getd(.@key$ + "[0]");
 	copyarray getd(.@key$ + "[0]"), .@set$[0], .@c;
 	cz_wd_name$[.@n] = .@name$;
@@ -259,6 +257,7 @@ L_SaveWear:
 //---------------- 固定外观 ----------------
 L_Looks:
 	clear;
+L_LookHome:
 	callsub S_OldLooks;
 	setarray .@w$[1], "短剑", "单手剑", "双手剑", "单手矛", "双手矛", "单手斧", "双手斧", "钝器", "双手钝器", "法杖", "弓", "拳套",
 		"乐器", "鞭子", "书", "拳刃", "左轮枪", "来福枪", "格林机关枪", "霰弹枪", "榴弹枪", "风魔飞镖", "双手杖";
@@ -291,31 +290,39 @@ L_Looks:
 	.@at = .@at[.@k];
 	.@type = .@k == 4 ? .@right : (.@k == 5 ? .@left : 0);
 	.@list$ = "#cz_lk" + (.@k < 4 ? .@k : (.@type ? 4 : 5));
-	// 能选的：以前选过的，加上背包里现有的
+	// 能选的：以前选过的，加上背包里现有的。样子一样的只列一个。
 	deletearray .@c[0];
+	deletearray .@same$[0];
 	.@m = .@from = 0;
 	.@size = getarraysize(getd(.@list$));
 	freeloop 1;
 	for (.@i = 0; .@i < .@size; .@i++) {
 		.@id = getd(.@list$ + "[" + .@i + "]");
 		if (.@type && getiteminfo(.@id, ITEMINFO_SUBTYPE) != .@type) continue;
+		.@look$ = callsub(S_LookOf, .@id, .@k);
+		if (inarray(.@same$, .@look$) >= 0) continue;
+		.@same$[.@m] = .@look$;
 		.@c[.@m] = .@id;
 		.@m++;
 	}
 	getinventorylist;
 	for (.@i = 0; .@i < @inventorylist_count; .@i++) {
 		.@id = @inventorylist_id[.@i];
-		if (!@inventorylist_identify[.@i] || !callsub(S_Fits, .@id, .@k, .@type) || inarray(.@c, .@id) >= 0) continue;
+		if (!@inventorylist_identify[.@i] || !callsub(S_Fits, .@id, .@k, .@type)) continue;
+		.@look$ = callsub(S_LookOf, .@id, .@k);
+		if (inarray(.@same$, .@look$) >= 0) continue;
+		.@same$[.@m] = .@look$;
 		.@c[.@m] = .@id;
 		.@m++;
 	}
 	freeloop 0;
 L_LookPage:
+	.@now$ = callsub(S_LookOf, cz_lk[.@at], .@k);
 	mes "[" + .@slot$[.@k] + "] " + (.@m ? "有 " + .@m + " 款可选，点一下就换。" : "还没有可选的。把喜欢的放进背包再来。");
 	.@menu$ = "跟随装备" + (cz_lk[.@at] ? "" : "（在用）");
 	for (.@i = .@from; .@i < .@from + 8; .@i++) {
 		.@menu$ += ":";
-		if (.@i < .@m) .@menu$ += callsub(S_ItemName, .@c[.@i]) + (.@c[.@i] == cz_lk[.@at] ? "（在用）" : "");
+		if (.@i < .@m) .@menu$ += callsub(S_ItemName, .@c[.@i]) + (.@same$[.@i] == .@now$ ? "（在用）" : "");
 	}
 	.@pick = select(.@menu$ + ":" + (.@from + 8 < .@m ? "下一页" : "") + ":" + (.@from ? "上一页" : "") + ":返回");
 	clear;
@@ -376,8 +383,7 @@ L_Suits:
 		break;
 	case 2: goto L_SaveSuit;
 	case 3:
-		.@name$ = callsub(S_Name);
-		if (.@name$ != "") cz_ls_name$[.@n] = .@name$;
+		cz_ls_name$[.@n] = callsub(S_Name, cz_ls_name$[.@n]);
 		break;
 	case 4:
 		if (select("不删了:确认删除第 " + .@n + " 套") != 2) break;
@@ -387,9 +393,7 @@ L_Suits:
 	goto L_Suits;
 
 L_SaveSuit:
-	.@old$ = cz_ls_name$[.@n];
-	.@name$ = callsub(S_Name);
-	if (.@name$ == "") .@name$ = .@old$ != "" ? .@old$ : "外观" + .@n;
+	.@name$ = callsub(S_Name, cz_ls_name$[.@n] != "" ? cz_ls_name$[.@n] : "外观" + .@n, 1);
 	deletearray getd(.@key$ + "[0]");
 	copyarray getd(.@key$ + "[0]"), cz_lk[0], 64;
 	setd .@key$ + "[5]", cz_halo;
@@ -423,7 +427,13 @@ L_HaloPage:
 //---------------- 小工具 ----------------
 S_ItemName:
 	if (!getarg(0)) return "";
-	return replacestr(getitemname(getarg(0)), ":", "：") + (getitemslots(getarg(0)) ? "[" + getitemslots(getarg(0)) + "]" : "");
+	return replacestr(getitemname(getarg(0)), ":", "：");
+
+// 同一种样子的记号。头饰、披肩看外观编号，武器和盾牌只有孔数不同的都同名。
+S_LookOf:
+	if (!getarg(0)) return "";
+	if (getarg(1) < 4) return "" + getiteminfo(getarg(0), ITEMINFO_VIEW);
+	return getitemname(getarg(0));
 
 // 衣柜里的一条记录（唯一号:部位:物品），显示成带精炼的名字
 S_Piece:
@@ -484,6 +494,7 @@ S_OldLooks:
 		explode(.@part$, cz_style_sets$[.@i], ":");
 		setd "cz_ls" + .@n + "[6]", atoi(.@part$[2]) + 1;
 		setd "cz_ls" + .@n + "[7]", atoi(.@part$[3]) + 1;
+		setd "cz_ls" + .@n + "[5]", cz_halo;	// 旧搭配不管光环，保留现在的
 		for (.@p = 0; .@p < 4; .@p++) {
 			if (.@part$[4 + .@p] == "-" || .@part$[4 + .@p] == "") continue;
 			explode(.@item$, .@part$[4 + .@p], ",");
@@ -498,11 +509,15 @@ S_OldLooks:
 	cz_style_fav = cz_style_fx = 0;
 	return;
 
+// 起名。网页端的输入框空着点确定没有反应，所以存新的一套时先给个现成的名字。
 S_Name:
-	mes "起个名字（最多 8 个字）。直接确定就用原名。";
-	if (input(.@s$, 0, 16) != 0) return "";
+	if (getarg(1, 0)) {
+		if (select("就叫“" + getarg(0) + "”:自己起名") == 1) return getarg(0);
+	}
+	mes "起个名字，最多 8 个字。";
+	while (input(.@s$, 1, 16) != 0) mes "要 1 到 8 个字，再起一个。";
 	.@s$ = replacestr(replacestr(.@s$, ":", ""), "^", "");
-	return .@s$;
+	return .@s$ != "" ? .@s$ : getarg(0);
 
 // 读出现在的加点和自己学会的技能。装备临时给的技能不算。
 S_Read:

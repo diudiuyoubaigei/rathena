@@ -54,7 +54,7 @@ struct Fetch {
 		int16 at{at_nowhere};
 		uint8 refine{};
 		cz_save::Reason why{};
-		bool tried{};
+		bool ammo{}, tried{};
 	};
 	std::vector<Piece> pieces;
 	uint32 script_id{};
