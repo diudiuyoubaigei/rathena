@@ -11,3 +11,5 @@
  *	 { "name", &battle_config.<variable name>, <default value>, <minimum value>, <maximum value> },
  **/
 
+	{ "cz_treasure_map_rate",               &battle_config.cz_treasure_map_rate,            40,     0,      10000,          },
+

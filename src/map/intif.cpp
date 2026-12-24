@@ -12,6 +12,7 @@
 #include <common/socket.hpp>
 #include <common/strlib.hpp>
 #include <common/timer.hpp>
+#include <common/utils.hpp>
 
 #include "achievement.hpp"
 #include "battle.hpp"
@@ -3478,9 +3479,10 @@ static void intif_apply_container(map_session_data* sd, s_storage* stor) {
 			break;
 
 		case TABLE_STORAGE:
-			if (stor->stor_id)
-				storage_premiumStorage_open(sd);
-			else {
+			if (stor->stor_id) {
+				if (!cz_map::pet_fetched(*sd))
+					storage_premiumStorage_open(sd);
+			} else {
 				pc_check_available_item(sd, ITMCHK_STORAGE);
 			}
 			break;

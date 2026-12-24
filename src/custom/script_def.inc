@@ -25,3 +25,6 @@
 	BUILDIN_DEF(cz_farm_care,"ii"),
 	BUILDIN_DEF(cz_farm_claim,"i"),
 	BUILDIN_DEF(cz_farm_harvest,""),
+	BUILDIN_DEF(cz_pet_eggs,""),
+	BUILDIN_DEF(cz_pet_take,"i"),
+	BUILDIN_DEF(cz_pet_back,""),

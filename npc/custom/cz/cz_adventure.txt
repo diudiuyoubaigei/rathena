@@ -3,42 +3,10 @@
 //=         副本人数加成、离线修炼、节日活动控制
 //=============================================================
 
-// 先按最重的一种结果检查负重、堆叠和金币余量，再抽奖，避免背包不足时反复重抽。
-// 两张奖表的前四项为多件消耗品（0 为金币占位），每次抽取最多占一格。
-function	script	F_CzLootFits	{
-	.@rolls = getarg(1);
-	// 沿用物资官的 1201 非堆叠占格检查，不实际发放该道具。
-	if (Zeny > MAX_ZENY - getarg(3) || !checkweight(1201, .@rolls))
-		return 0;
-	for (.@i = 0; .@i < getarraysize(getarg(0)); .@i++) {
-		.@id = getelementofarray(getarg(0), .@i);
-		if (!.@id)
-			continue;
-		.@qty = .@rolls * (.@i < 4 ? getarg(2) : 1);
-		if (countitem(.@id) + .@qty > 30000 || !checkweight(.@id, .@qty))
-			return 0;
-	}
-	return 1;
-}
-
-function	script	F_CzPetStatus	{
-	if (!cz_petexp_end)
-		return "尚未派遣。带宠物去普隆德拉 (162,185) 找探险队长。";
-	.@rolls = callfunc("F_CzPetRolls", cz_petexp_hours, cz_petexp_intimacy);
-	if (!.@rolls)
-		return "派遣时长异常，记录已保留，未领取、未更新清单，请联系管理员。";
-	.@left = cz_petexp_end - gettimetick(2);
-	.@trip$ = cz_petexp_name$ + "（" + cz_petexp_hours + " 小时）";
-	if (.@left > 0) {
-		.@trip$ += "探险中，剩余 " + callfunc("F_CzDuration", .@left) + "。";
-		if (cz_petexp_end > 0 && cz_petexp_end <= 2147483647)
-			.@trip$ += "回程 " + gettimestr("%m-%d %H:%M", 16, cz_petexp_end) + "（服务器时间）。";
-	} else
-		.@trip$ += "已归队，去普隆德拉 (162,185) 领取战利品。";
-	return .@trip$ + "锁定 " + callfunc("F_CzPetLoot", cz_petexp_hours, .@rolls) + "。";
-}
-
-// 行程和状态只试算，不抽奖。领取处保留规则生成器读取的原公式。
+//------------------------------------------------------------
+// 宠物远征：宠物蛋由队长保管（cz_petexp_egg[]，只由 cz_pet_take/cz_pet_back 收付），
+// 收获出发时就抽好存下：cz_petexp_rw[0] 是金币，后面每格是 物品编号*1000+数量，到期才给看。
+//------------------------------------------------------------
 function	script	F_CzPetRolls	{
 	.@h = getarg(0);
 	if (.@h != 2 && .@h != 4 && .@h != 8 && .@h != 12) return 0;
@@ -47,360 +15,409 @@ function	script	F_CzPetRolls	{
 	return .@h / 2 + (.@h == 2 ? .@bonus / 2 : .@bonus);
 }
 
-function	script	F_CzPetLoot	{
-	return getarg(1) + " 抽，背包预留 " + getarg(1) + " 格，" + (getarg(0) * 1000) + "～" + (getarg(0) * 3000) + " 金币";
-}
-
-//------------------------------------------------------------
-// 宠物远征：沿用原派遣记录，领取不要求宠物仍在身边。
-//------------------------------------------------------------
-prontera,162,185,4	script	宠物探险队长::cz_petexp	4_M_JOB_HUNTER,{
-	// 只有本角色本次登录留有清单才多问一步，不以当前宠物或派遣状态限制翻看。
-	if (@cz_pet_return$[0] != "") {
-		mes "[宠物探险队长]";
-		.@route = select((cz_petexp_end ? "查看当前远征" : "选择出发方案") + ":上次归队:告辞");
-		if (.@route == 2) goto L_Return;
-		if (.@route != 1) close;
-		clear;
+// 抽好这一趟的收获。改版前派出的没有收获记录，第一次来看时按同样的规则补上。
+function	script	F_CzPetReward	{
+	if (!cz_petexp_end || cz_petexp_rw[0]) return;
+	setarray .@item[0], 537, 501, 502, 503, 645, 656, 984, 985, 603, 617;
+	setarray .@w[0], 200, 200, 150, 120, 80, 80, 20, 20, 6, 2;
+	.@rolls = max(1, callfunc("F_CzPetRolls", cz_petexp_hours, cz_petexp_intimacy));
+	for (.@i = 0; .@i < .@rolls; .@i++) {
+		.@p = callfunc("F_CzPick", .@w);
+		.@qty[.@p] += (.@p < 4) ? rand(3, 8) : 1;
 	}
-L_Plan:
-	mes "[宠物探险队长]";
-	if (cz_petexp_end) {
-		mes callfunc("F_CzPetStatus");
-		.@end = cz_petexp_end;
-		.@name$ = cz_petexp_name$;
-		.@h = cz_petexp_hours;
-		.@bond = cz_petexp_intimacy;
-		.@slots = callfunc("F_CzPetRolls", .@h, .@bond);
-		if (.@slots) {
-			// 本服登录只接受 MAX_INVENTORY 格。只用本次清单行数，不按件数或数组长度计算。
-			getinventorylist;
-			.@free = MAX_INVENTORY - @inventorylist_count;
-			.@reserve = .@h * 3000;
-			.@room = MAX_ZENY - Zeny;
-			.@weight = max(0, MaxWeight - Weight);
-			mes "[领取准备] 按上限检查，实际占用可能更少。";
-			mes "背包须留 " + .@slots + " 格，当前空 " + .@free + " 格，还差 " + max(0, .@slots - .@free) + " 格。";
-			mes "钱包须留 " + .@reserve + " 金币，还能收 " + .@room + "，还差 " + max(0, .@reserve - .@room) + "。";
-			mes "剩余负重 " + (.@weight / 10) + "." + (.@weight % 10) + "。";
-			mes "占用可能变化，空格、负重、堆叠和金币以领取时复核为准。";
-		}
-		if (gettimetick(2) < .@end || !callfunc("F_CzPetRolls", .@h, .@bond))
-			close;
-		mes "领取时随机抽取物品和金币，请检查负重、堆叠和金币上限。";
-		if (select("暂不领取:确认领取战利品") != 2)
-			close;
-		if (!cz_petexp_end || gettimetick(2) < cz_petexp_end || cz_petexp_end != .@end ||
-			cz_petexp_hours != .@h || cz_petexp_intimacy != .@bond || cz_petexp_name$ != .@name$) {
-			mes "派遣记录或到期状态已变化，本次未领取、未更新清单，请重新查看。";
-			close;
-		}
-		// 短途的亲密度加成按 4 小时的一半计算；原 4/8/12 小时奖励不变。
-		.@bonus = cz_petexp_intimacy >= 900 ? 2 : (cz_petexp_intimacy >= 750 ? 1 : 0);
-		.@rolls = cz_petexp_hours / 2 + (cz_petexp_hours == 2 ? .@bonus / 2 : .@bonus);
-		setarray .@item[0], 537, 501, 502, 503, 645, 656, 984, 985, 603, 617;
-		setarray .@w[0], 200, 200, 150, 120, 80, 80, 20, 20, 6, 2;
-		if (!callfunc("F_CzLootFits", .@item, .@rolls, 8, cz_petexp_hours * 3000)) {
-			mes "本次未领取、未更新清单。请留出 " + .@rolls + " 格背包，检查负重、堆叠和金币上限。战利品仍在。";
-			close;
-		}
-		cz_petexp_end = 0;
-		for (.@i = 0; .@i < .@rolls; .@i++) {
-			.@p = callfunc("F_CzPick", .@w);
-			.@n = (.@p < 4) ? rand(3, 8) : 1;
-			.@before = countitem(.@item[.@p]);
-			callfunc "F_CzGive", .@item[.@p], .@n;
-			if (countitem(.@item[.@p]) != .@before + .@n) {
-				.@miss++;
-				continue;
-			}
-			// 只累计核实的增量；同编号归到奖表中第一次出现的位置。
-			.@slot = inarray(.@item, .@item[.@p]);
-			.@qty[.@slot] += .@n;
-		}
-		.@z = cz_petexp_hours * rand(1000, 3000);
-		.@cash = Zeny;
-		Zeny += .@z;
-		if (Zeny == .@cash + .@z) dispbottom "获得 " + .@z + " 金币";
-		if (.@miss || Zeny != .@cash + .@z) {
-			mes "远征已结算，但未能核实全部物品和金币，请联系管理员核对。";
-			mes "本次没有新清单，不重复发放。若有旧清单，那是此前核实的领取。";
-			close;
-		}
-
-		// 全部核实后整单替换，只留展示文字，不参与领取判断。
-		.@list$[0] = .@name$ + " · " + .@h + " 小时 · " + .@rolls + " 抽 · " + .@z + " 金币";
-		.@claimed = gettimetick(2);
-		if (.@claimed > 0 && .@claimed <= 2147483647)
-			.@list$[1] = gettimestr("%m-%d %H:%M", 16, .@claimed) + " 领取（服务器时间）";
-		else
-			.@list$[1] = "领取时间不可用。";
-		for (.@i = 0; .@i < getarraysize(.@item); .@i++) {
-			if (!.@qty[.@i]) continue;
-			.@list$[getarraysize(.@list$)] = getitemname(.@item[.@i]) + " #" + .@item[.@i] + " × " + .@qty[.@i];
-		}
-		deletearray @cz_pet_return$[0];
-		copyarray @cz_pet_return$[0], .@list$[0], getarraysize(.@list$);
-		mes "已领取 " + .@rolls + " 抽战利品和 " + .@z + " 金币。物品明细见聊天栏。";
-		mes "本次登录可再找我选“上次归队”，查看合并清单或重选出发方案。";
-		close;
+	.@k = 1;
+	for (.@i = 0; .@i < getarraysize(.@item); .@i++) {
+		if (!.@qty[.@i]) continue;
+		cz_petexp_rw[.@k] = .@item[.@i] * 1000 + .@qty[.@i];
+		.@k++;
 	}
-
-	.@pet = getpetinfo(PETINFO_ID);
-	if (.@pet <= 0) {
-		mes "想让宠物去探险，先把它孵化出来带在身边吧。";
-		close;
-	}
-	.@bond = getpetinfo(PETINFO_INTIMATE);
-	mes getpetinfo(PETINFO_NAME) + " · 亲密度 " + .@bond + "（出发需 250）";
-	if (.@bond < 250) {
-		mes "还差 " + (250 - .@bond) + " 点亲密度，培养一下再来吧。";
-		close;
-	}
-	mes "现在出发，预计回程（服务器时间）：";
-	.@now = gettimetick(2);
-	.@menu$ = "";
-	for (.@i = 1; .@i <= 4; .@i++) {
-		switch (.@i) {
-		case 1: .@h = 2; break;
-		case 2: .@h = 4; break;
-		case 3: .@h = 8; break;
-		case 4: .@h = 12; break;
-		}
-		.@hours[.@i] = .@h;
-		.@draws[.@i] = callfunc("F_CzPetRolls", .@h, .@bond);
-		callsub S_Show, .@h, .@draws[.@i], .@now;
-		.@menu$ += .@h + " 小时:";
-	}
-	// 对比刚够派遣时的抽数，4/8/12 小时共用长途加成。
-	.@shortAdd = .@draws[1] - callfunc("F_CzPetRolls", .@hours[1], 250);
-	.@longAdd = .@draws[2] - callfunc("F_CzPetRolls", .@hours[2], 250);
-	mes "可派遣。以上已含亲密加抽：短途（2 小时）+" + .@shortAdd + " 抽，长途（4/8/12 小时）各 +" + .@longAdd + " 抽。";
-	if (.@bond < 750)
-		mes "距 750 还差 " + (750 - .@bond) + " 点亲密度，届时长途各多 1 抽。";
-	else if (.@bond < 900)
-		mes "距 900 还差 " + (900 - .@bond) + " 点亲密度，届时四档各再多 1 抽。";
-	else
-		mes "已达最高加抽档（亲密度 900 起）。";
-	mes "选好再确认，不花钱、不扣物品，宠物仍可跟随。";
-	.@pick = select(.@menu$ + "暂不派遣");
-	if (.@pick < 1 || .@pick > 4) close;
-	clear;
-	.@h = .@hours[.@pick];
-	.@rolls = .@draws[.@pick];
-	.@bond = callsub(S_Check, .@pet, .@h, .@rolls);
-	if (!.@bond) goto L_Changed;
-	mes "[确认行程] " + getpetinfo(PETINFO_NAME) + " · 亲密度 " + .@bond;
-	mes "预计回程（服务器时间），从确认时起算：";
-	callsub S_Show, .@h, .@rolls, gettimetick(2);
-	mes "亲密度 750 起长途多 1 抽，900 起长途多 2 抽、短途（2 小时）多 1 抽。上面已计入。";
-	.@action = select("返回重选:确认派遣:暂不派遣");
-	if (.@action == 1) {
-		clear;
-		goto L_Plan;
-	}
-	if (.@action != 2) close;
-	clear;
-
-	// 最后一次选择后复核，按此刻亲密度和时间记账，不沿用预览时钟。
-	.@bond = callsub(S_Check, .@pet, .@h, .@rolls);
-	if (!.@bond) goto L_Changed;
-	.@now = gettimetick(2);
-	if (.@now <= 0 || .@now > 2147483647 - .@h * 3600) {
-		mes "无法确定回程时间，本次未派遣。";
-		close;
-	}
-	cz_petexp_name$ = getpetinfo(PETINFO_NAME);
-	cz_petexp_intimacy = .@bond;
-	cz_petexp_hours = .@h;
-	cz_petexp_end = .@now + .@h * 3600;
-	mes "[宠物探险队长] 已派遣。";
-	mes callfunc("F_CzPetStatus");
-	mes "随时用 ^0000FF@petexp^000000 查看进度。";
-	close;
-
-L_Changed:
-	mes "宠物、派遣状态或预计抽数已变化，本次未派遣，请重新选择。";
-	next;
-	goto L_Plan;
-
-L_Return:
-	clear;
-	mes "[上次归队]";
-	mes "只列本次登录最近一次核实成功的领取，不含未核实的结算，不能补领。";
-	for (.@i = 0; .@i < getarraysize(@cz_pet_return$); .@i++)
-		mes @cz_pet_return$[.@i];
-	if (select((cz_petexp_end ? "查看当前远征" : "重选出发方案") + ":告辞") != 1) close;
-	clear;
-	goto L_Plan;
-
-S_Check:
-	.@pet = getarg(0);
-	if (cz_petexp_end || getpetinfo(PETINFO_ID) != .@pet || getpetinfo(PETINFO_INTIMATE) < 250)
-		return 0;
-	.@bond = getpetinfo(PETINFO_INTIMATE);
-	if (getarg(2) <= 0 || callfunc("F_CzPetRolls", getarg(1), .@bond) != getarg(2)) return 0;
-	return .@bond;
-
-S_Show:
-	.@h = getarg(0);
-	.@now = getarg(2);
-	if (.@now <= 0 || .@now > 2147483647 - .@h * 3600) {
-		mes "无法确定回程时间，本次未派遣。";
-		close;
-	}
-	mes .@h + " 小时 · " + gettimestr("%m-%d %H:%M", 16, .@now + .@h * 3600) + " 回程";
-	mes callfunc("F_CzPetLoot", .@h, getarg(1));
+	cz_petexp_rw[0] = max(1, cz_petexp_hours) * rand(1000, 3000);
 	return;
 }
 
-//------------------------------------------------------------
-// 藏宝图：沿用原地图与坐标，保留十格范围，到附近后缩小到五格并提示方向。
-//------------------------------------------------------------
-function	script	F_CzTreClue	{
-	if (cz_tre_map$ == "")
-		return "没有藏宝图。可去普隆德拉 (170,189) 找寻宝人。";
-	getmapxy(.@map$, .@x, .@y, BL_PC);
-	.@same = (.@map$ == cz_tre_map$);
-	.@d = distance(.@x, .@y, cz_tre_x, cz_tre_y);
-	if (.@same && .@d <= 3)
-		return "就在脚下！站稳后使用 @dig 挖宝，需 3 秒。";
-	.@size = (.@same && .@d <= 15) ? 5 : 10;
-	.@x0 = cz_tre_x / .@size * .@size;
-	.@y0 = cz_tre_y / .@size * .@size;
-	.@area$ = "X " + .@x0 + "～" + (.@x0 + .@size - 1) + "，Y " + .@y0 + "～" + (.@y0 + .@size - 1);
-	if (!.@same)
-		return callfunc("F_CzMapName", cz_tre_map$) + "（" + cz_tre_map$ + "）" + .@area$ + "。";
-	.@dir$ = (.@x < cz_tre_x ? "东" : (.@x > cz_tre_x ? "西" : "")) + (.@y < cz_tre_y ? "北" : (.@y > cz_tre_y ? "南" : ""));
-	return (.@d > 40 ? "还远" : (.@d > 15 ? "快到了" : "很近了")) + "，往" + .@dir$ + "走。" + .@area$ + "。";
+function	script	F_CzPetStatus	{
+	if (!cz_petexp_end)
+		return cz_petexp_egg[1] ? "你的宠物在探险队长那儿等你，去普隆德拉 (162,185) 接它。" : "没有派出去的宠物。普隆德拉 (162,185) 的探险队长可以带宠物去探险。";
+	.@left = cz_petexp_end - gettimetick(2);
+	if (.@left <= 0)
+		return cz_petexp_name$ + " 探险回来了！去普隆德拉 (162,185) 找探险队长领收获。";
+	return cz_petexp_name$ + " 正在探险，还要 " + callfunc("F_CzDuration", .@left) + "（" + gettimestr("%m-%d %H:%M", 16, cz_petexp_end) + " 回来）。";
 }
 
-// 只检查，不抽奖。物品表与 OnDig 同步，生活手册从 OnDig 读取原表。
-function	script	F_CzTrePrep	{
-	setarray .@item[0], 0, 501, 502, 503, 644, 730, 603, 617;
-	.@risk$ = "挖宝有 25% 几率遇到宝箱怪。";
-	if (callfunc("F_CzLootFits", .@item, 1, 15, 30000))
-		return "免费检查：背包和钱包能装下最大奖励（最多 15 件物品或 30000 金币）。" + .@risk$;
-	return "免费检查：装不下最大奖励。背包留 1 格，检查负重和堆叠，钱包留出 30000 金币。" + .@risk$;
-}
+prontera,162,185,4	script	宠物探险队长::cz_petexp	4_M_JOB_HUNTER,{
+	mes "[宠物探险队长]";
+	if (!cz_petexp_end) {
+		if (cz_petexp_egg[1]) {
+			mes "你的宠物还在我这儿，接回去吧。";
+			if (select("接走宠物:离开") != 1) close;
+			callsub S_Back;
+			close;
+		}
+		mes "让宠物出去探险几个小时，带点东西回来。";
+		mes "身边的、包里的、仓库里的都能去。路上由我照看，名字、亲密度、饥饿和装备都不会变。";
+		if (select("派宠物出去:离开") != 1) close;
+		goto L_Pick;
+	}
+	callfunc "F_CzPetReward";
+	if (gettimetick(2) < cz_petexp_end) {
+		mes callfunc("F_CzPetStatus");
+		if (select("召回宠物:离开") != 1) close;
+		mes "现在叫它回来，这一趟就没有收获了。";
+		if (select("让它继续探险:现在就召回") != 2) close;
+		if (!callsub(S_Back)) close;
+		callsub S_Clear;
+		mes "这趟探险取消了。";
+		close;
+	}
 
-prontera,170,189,4	script	寻宝人::cz_treasure	4_M_JOB_HUNTER,{
-	mes "[寻宝人]";
-	if (cz_tre_map$ != "") {
-		mes callfunc("F_CzTreClue");
-		mes callfunc("F_CzTrePrep");
-		mes "用 ^0000FF@treasure^000000 重看线索和准备情况，到达后用 ^0000FF@dig^000000 挖宝。";
-		next;
-		.@choice = select("保留藏宝图:扔掉这张图:寻宝足迹");
-		if (.@choice == 3) goto L_Trail;
-		if (.@choice != 2)
-			close;
-		mes "丢弃不退还金币或今日次数。";
-		if (select("保留藏宝图:确认丢弃") != 2)
-			close;
-		cz_tre_map$ = "";
-		mes "已丢弃藏宝图。";
+	// 到期：先把宠物还回去，再交东西。放不下的留着，下次接着领。
+	mes cz_petexp_name$ + " 探险回来了！带回来这些：";
+	for (.@i = 1; .@i < getarraysize(cz_petexp_rw); .@i++) {
+		.@id[.@i - 1] = cz_petexp_rw[.@i] / 1000;
+		.@n[.@i - 1] = cz_petexp_rw[.@i] % 1000;
+		mes "^0000FF" + getitemname(.@id[.@i - 1]) + "^000000 " + .@n[.@i - 1] + " 个";
+	}
+	.@z = cz_petexp_rw[0];
+	mes "^0000FF" + callfunc("F_InsertComma", .@z) + "^000000 金币";
+	if (select("领取:离开") != 1) close;
+	if (!callsub(S_Back)) close;
+	if (Zeny > MAX_ZENY - .@z || !checkweight2(.@id, .@n)) {
+		mes "东西太多，你的背包或钱包装不下。先放我这儿，腾出地方再来领，一件都不会少。";
 		close;
 	}
-	.@left = callfunc("F_CzDailyLeft", "cz_tre", 5);
-	mes "藏宝图每张 5000 金币，今日还可买 " + .@left + " 张（每天 5 张）。";
-	mes "现有 " + Zeny + " 金币，" + (Zeny >= 5000 ? "购后剩余 " + (Zeny - 5000) : "还差 " + (5000 - Zeny)) + " 金币。";
-	mes "挖宝有 25% 几率遇到宝箱怪。购图后金币和次数均不退还。";
-	if (.@left <= 0 || Zeny < 5000) {
-		if (select("离开:寻宝足迹") == 2) goto L_Trail;
-		close;
-	}
-	.@choice = select("暂不购买:确认购买（5000 金币）:寻宝足迹");
-	if (.@choice == 3) goto L_Trail;
-	if (.@choice != 2)
-		close;
+	callsub S_Clear;
+	for (.@i = 0; .@i < getarraysize(.@id); .@i++)
+		getitem .@id[.@i], .@n[.@i];
+	Zeny += .@z;
+	mes "都交给你了。想再出发随时来找我。";
+	close;
+
+L_Pick:
 	clear;
-	.@left = callfunc("F_CzDailyLeft", "cz_tre", 5);
-	if (cz_tre_map$ != "" || .@left <= 0 || Zeny < 5000) {
-		mes "持图情况、今日次数或余额已变化，本次未扣费，请重新查看。";
+	mes "[宠物探险队长]";
+	.@n = cz_pet_eggs();
+	if (!.@n) {
+		mes "你还没有宠物。抓一只，或者带着宠物蛋再来。";
 		close;
 	}
-	Zeny -= 5000;
-	callfunc "F_CzDailyUse", "cz_tre";
-	.@i = rand(getarraysize(.spot$));
-	explode(.@part$, .spot$[.@i], ",");
+	.@in$ = "0";
+	for (.@i = 0; .@i < .@n; .@i++)
+		.@in$ += "," + @cz_egg_id[.@i];
+	query_sql "SELECT `pet_id`,IF(`rename_flag`,`name`,''),`intimate`,`class` FROM `pet` WHERE `pet_id` IN (" + .@in$ + ") ORDER BY `intimate` DESC LIMIT 120", .@pet, .@nm$, .@love, .@class;
+	.@total = getarraysize(.@pet);
+	for (.@i = 0; .@i < .@total; .@i++) {
+		.@at = @cz_egg_at[inarray(@cz_egg_id, .@pet[.@i])];
+		if (!.@at) {
+			// 身边这只以眼前的为准
+			.@love[.@i] = getpetinfo(PETINFO_INTIMATE);
+			.@nm$[.@i] = getpetinfo(PETINFO_NAME);
+		}
+		.@kind$ = getmonsterinfo(.@class[.@i], MOB_NAME);
+		.@nm$[.@i] = replacestr(.@nm$[.@i], ":", "");
+		if (.@nm$[.@i] == "") .@nm$[.@i] = .@kind$;
+		.@line$[.@i] = (.@nm$[.@i] == .@kind$ ? .@kind$ : .@nm$[.@i] + "（" + .@kind$ + "）") + " 亲密 " + .@love[.@i] +
+			" · " + (!.@at ? "身边" : (.@at == 1 ? "背包" : (.@at == 2 ? "仓库" : "仓库 " + (.@at - 2))));
+	}
+	.@from = 0;
+L_Page:
+	mes "派谁去？亲密度要到 250，750 和 900 起收获更多。";
+	.@menu$ = "";
+	for (.@i = .@from; .@i < .@from + 12; .@i++)
+		.@menu$ += (.@i < .@total ? .@line$[.@i] : "") + ":";
+	.@k = select(.@menu$ + (.@total > 12 ? "看下一页" : "") + ":离开");
+	if (.@k == 13) {
+		.@from = .@from + 12 < .@total ? .@from + 12 : 0;
+		clear;
+		mes "[宠物探险队长]";
+		goto L_Page;
+	}
+	if (.@k > 12) close;
+	.@k += .@from - 1;
+	.@int = .@love[.@k];
+	clear;
+	mes "[宠物探险队长]";
+	if (.@int < 250) {
+		mes .@nm$[.@k] + " 跟你还不够亲，再养 " + (250 - .@int) + " 点亲密度就愿意去了。";
+		next;
+		goto L_Pick;
+	}
+	mes .@nm$[.@k] + "，亲密 " + .@int + "。去多久？";
+	mes "时间越长收获越多。中途可以召回，但那样就没有收获。";
+	setarray .@hours[0], 2, 4, 8, 12;
+	.@menu$ = "";
+	for (.@i = 0; .@i < 4; .@i++)
+		.@menu$ += .@hours[.@i] + " 小时（" + callfunc("F_CzPetRolls", .@hours[.@i], .@int) + " 份收获）:";
+	.@h = select(.@menu$ + "换一只:离开") - 1;
+	if (.@h == 4) goto L_Pick;
+	if (.@h > 4) close;
+	.@h = .@hours[.@h];
+
+	// 交出宠物成功才算出发。放在编号仓库里的要等仓库读出来，中途断线宠物也只会留在队长这儿等人接。
+	.@ok = cz_pet_take(.@pet[.@k]);
+	for (.@i = 0; .@ok == 2 && .@i < 20; .@i++) {
+		if (cz_petexp_egg[1]) .@ok = 1;
+		else sleep2 250;
+	}
+	if (.@ok != 1 || cz_petexp_egg[1] != .@pet[.@k]) {
+		mes "没能接到 " + .@nm$[.@k] + "。关掉仓库和交易，再来找我试一次。";
+		close;
+	}
+	cz_petexp_name$ = .@nm$[.@k];
+	cz_petexp_intimacy = .@int;
+	cz_petexp_hours = .@h;
+	cz_petexp_end = gettimetick(2) + .@h * 3600;
+	deletearray cz_petexp_rw[0];
+	callfunc "F_CzPetReward";
+	addtimer .@h * 3600000 + 1000, "cz_dig::OnPetHome";
+	mes .@nm$[.@k] + " 出发了，" + gettimestr("%m-%d %H:%M", 16, cz_petexp_end) + " 回来。";
+	mes "这段时间你可以带别的宠物。输入 @petexp 随时看进度。";
+	close;
+
+S_Clear:
+	cz_petexp_end = 0;
+	cz_petexp_hours = 0;
+	cz_petexp_intimacy = 0;
+	cz_petexp_name$ = "";
+	deletearray cz_petexp_rw[0];
+	return 1;
+
+S_Back:
+	// 改版前派出的宠物本来就在主人身边，没有要还的
+	if (!cz_petexp_egg[1]) return 1;
+	switch (cz_pet_back()) {
+	case 1:
+		mes "宠物蛋放回你的背包了。";
+		return 1;
+	case 2:
+		mes "它已经跑回你身边了。";
+		return 1;
+	case -1:
+		mes "现在接不了。关掉仓库和交易，等几秒再来接它。";
+		return 0;
+	}
+	mes "你的背包太满或太重，放不下宠物蛋。腾一下再来接它。";
+	return 0;
+}
+
+//------------------------------------------------------------
+// 藏宝图：普通怪会掉（src/map/mob.cpp），寻宝人也卖，双击就开始找。
+// 地点 cz_tre_map$/x/y 和宝物 cz_tre_gift 在打开时一起定下，换线、断线都不变。
+// cz_tre_gift：-1 是宝箱怪，其余是 物品编号*100000+数量，编号 0 表示金币。
+//------------------------------------------------------------
+function	script	F_CzTreSpot	{
+	copyarray .@spot$[0], getvariableofnpc(.spot$[0], "cz_treasure"), 56;
+	do {
+		explode(.@part$, .@spot$[rand(56)], ",");
+		.@try++;
+	} while (.@try < 200 && !checkcell(.@part$[0], atoi(.@part$[1]), atoi(.@part$[2]), cell_chkpass));
 	cz_tre_map$ = .@part$[0];
 	cz_tre_x = atoi(.@part$[1]);
 	cz_tre_y = atoi(.@part$[2]);
-	mes "[寻宝人] 已购图，剩余 " + Zeny + " 金币，今日还可买 " + (.@left - 1) + " 张。";
-	mes callfunc("F_CzTreClue");
-	mes callfunc("F_CzTrePrep");
-	mes "用 ^0000FF@treasure^000000 随时查看方向和准备情况，靠近后范围会缩小。";
-	mes "到达后用 ^0000FF@dig^000000 挖宝，读条时请站稳。";
-	close;
+	@cz_tre_st = 0;
+	return;
+}
 
-L_Trail:
-	// 原表连续四处为一地。只取地名和已找到的数量，不展示点位或当前持图。
-	.@regions = getarraysize(.spot$) / 4;
-	.@recent$ = "暂无";
-	for (.@i = 0; .@i < .@regions; .@i++) {
-		explode(.@field$, .spot$[.@i * 4], ",");
-		.@name$ = callfunc("F_CzMapName", .@field$[0]);
-		.@found = 0;
-		for (.@j = 0; .@j < 4; .@j++)
-			if ((cz_tre_bits >> (.@i * 4 + .@j)) & 1) .@found++;
-		if (.@found) {
-			.@missing[.@lit] = 4 - .@found;
-			.@lit$[.@lit] = .@name$ + "  " + .@found + "/4";
-			.@lit++;
-			.@total += .@found;
-			if (cz_tre_last == .@i + 1) .@recent$ = .@name$;
-		} else {
-			.@dark$[.@dark] = .@name$ + "  0/4";
-			.@dark++;
-		}
+function	script	F_CzTreGift	{
+	if (rand(100) < 25) {
+		cz_tre_gift = -1;
+		return;
 	}
-	// 只按缺口分组，同组沿用已点亮地区的原序。
-	for (.@need = 1; .@need <= 3; .@need++) {
-		for (.@i = 0; .@i < .@lit; .@i++) {
-			if (.@missing[.@i] == .@need) {
-				.@gap$[.@gaps] = .@lit$[.@i] + "，还差 " + .@need + " 处";
-				.@gaps++;
+	setarray .@item[0], 0, 501, 502, 503, 644, 730, 603, 617;
+	setarray .@w[0], 300, 150, 150, 100, 120, 60, 40, 5;
+	.@p = callfunc("F_CzPick", .@w);
+	if (!.@p) .@n = rand(5000, 30000);
+	else .@n = .@p <= 3 ? rand(5, 15) : 1;
+	cz_tre_gift = .@item[.@p] * 100000 + .@n;
+	return;
+}
+
+// 离藏宝点多近：0 不在那张地图，1 到 5 越来越近，5 就在脚下
+function	script	F_CzTreStage	{
+	if (getmapxy(.@map$, .@x, .@y, BL_PC) != 0 || .@map$ != cz_tre_map$) return 0;
+	.@d = distance(.@x, .@y, cz_tre_x, cz_tre_y);
+	return .@d <= 3 ? 5 : (.@d <= 10 ? 4 : (.@d <= 25 ? 3 : (.@d <= 60 ? 2 : 1)));
+}
+
+// 线索：先说哪张地图的哪一边，走近后圈出 30 格、10 格、5 格的范围，并标在小地图上
+function	script	F_CzTreClue	{
+	if (cz_tre_map$ == "")
+		return "手上没有打开的藏宝图。打怪会掉，普隆德拉 (170,189) 的寻宝人也卖，双击就能开始找。";
+	// 改版前的图没有定过宝物；走不到的地点换一处，宝物不变
+	if (!cz_tre_gift) callfunc "F_CzTreGift";
+	if (!checkcell(cz_tre_map$, cz_tre_x, cz_tre_y, cell_chkpass)) {
+		callfunc "F_CzTreSpot";
+		.@new$ = "原来那处走不到了，图上换了个地方，宝物不变。";
+	}
+	.@st = callfunc("F_CzTreStage");
+	@cz_tre_st = .@st;
+	setarray .@ew$[0], "西", "", "东";
+	setarray .@ns$[0], "南", "", "北";
+	.@side$ = .@ew$[cz_tre_x * 3 / (cz_tre_map$ == "moc_fild12" ? 320 : 400)] + .@ns$[cz_tre_y * 3 / 400];
+	.@side$ = .@side$ == "" ? "正中间" : .@side$ + "边";
+	if (!.@st)
+		return .@new$ + "图上画的是" + callfunc("F_CzMapName", cz_tre_map$) + "（" + cz_tre_map$ + "）的" + .@side$ + "。";
+	getmapxy .@map$, .@x, .@y, BL_PC;
+	.@dir$ = (.@x < cz_tre_x ? "东" : (.@x > cz_tre_x ? "西" : "")) + (.@y < cz_tre_y ? "北" : (.@y > cz_tre_y ? "南" : ""));
+	if (.@st == 1)
+		return .@new$ + "还远。在这张地图的" + .@side$ + "，往" + .@dir$ + "走。";
+	setarray .@size[2], 30, 10, 5, 1;
+	.@x0 = cz_tre_x / .@size[.@st] * .@size[.@st];
+	.@y0 = cz_tre_y / .@size[.@st] * .@size[.@st];
+	viewpoint 1, .@x0 + .@size[.@st] / 2, .@y0 + .@size[.@st] / 2, 222, 0xFFCC00;
+	if (.@st == 5)
+		return "就在脚下！双击" + getitemname(6381) + "，或输入 @dig 开挖。";
+	setarray .@far$[2], "近一些了", "很近了", "就在旁边";
+	return .@far$[.@st] + "，往" + .@dir$ + "走。在 X " + .@x0 + "～" + (.@x0 + .@size[.@st] - 1) + "、Y " + .@y0 + "～" + (.@y0 + .@size[.@st] - 1) + " 里，小地图标了大概位置。";
+}
+
+function	script	F_CzTreStart	{
+	callfunc "F_CzTreSpot";
+	callfunc "F_CzTreGift";
+	dispbottom "[寻宝] 展开了一张藏宝图。" + callfunc("F_CzTreClue");
+	if (!countitem(6381))
+		dispbottom "[寻宝] 挖宝要用" + getitemname(6381) + "，普隆德拉 (170,189) 的寻宝人有卖，2000 金币一把，用不坏。";
+	deltimer "cz_dig::OnTrack";
+	addtimer 3000, "cz_dig::OnTrack";
+	return;
+}
+
+// 双击背包里的藏宝图
+function	script	F_CzTreOpen	{
+	if (cz_tre_map$ != "") {
+		dispbottom "[寻宝] 手上那张还没挖，挖完再开这张。" + callfunc("F_CzTreClue");
+		return;
+	}
+	if (!countitem(7962)) return;
+	delitem 7962, 1;
+	callfunc "F_CzTreStart";
+	return;
+}
+
+function	script	F_CzTreEnd	{
+	cz_tre_map$ = "";
+	cz_tre_x = 0;
+	cz_tre_y = 0;
+	cz_tre_gift = 0;
+	viewpoint 2, 0, 0, 222, 0;
+	deltimer "cz_dig::OnTrack";
+	return;
+}
+
+prontera,170,189,4	script	寻宝人::cz_treasure	4_M_JOB_HUNTER,{
+L_Main:
+	mes "[寻宝人]";
+	.@held = cz_tre_map$ != "";
+	.@maps = countitem(7962);
+	.@left = callfunc("F_CzDailyLeft", "cz_tre", 5);
+	.@tool = countitem(6381);
+	if (.@held) mes callfunc("F_CzTreClue");
+	else mes "藏宝图打怪会掉，我这儿也卖。双击图就能开始找，走近了线索会越来越准。";
+	if (!.@tool) mes "你还没有" + getitemname(6381) + "，没有它挖不动。";
+	switch (select((!.@held && .@maps ? "打开包里的藏宝图（" + .@maps + " 张）" : "") +
+		":买藏宝图（5000 金币，今天还有 " + .@left + " 张）" +
+		":" + (.@tool ? "" : "买" + getitemname(6381) + "（2000 金币，用不坏）") +
+		":寻宝足迹、换装饰（" + cz_tre_pt + " 点）" +
+		":" + (.@held ? "扔掉手上这张图" : "") + ":离开")) {
+	case 1:
+		callfunc "F_CzTreOpen";
+		mes "打开了。" + callfunc("F_CzTreClue");
+		break;
+	case 2:
+		.@left = callfunc("F_CzDailyLeft", "cz_tre", 5);
+		if (.@left <= 0) mes "今天的卖完了，明天再来，或者去打怪碰碰运气。";
+		else if (Zeny < 5000) mes "金币不够，还差 " + (5000 - Zeny) + "。";
+		else if (cz_tre_map$ != "" && !checkweight(7962, 1)) mes "你的背包放不下了，先空出一格。";
+		else {
+			Zeny -= 5000;
+			callfunc "F_CzDailyUse", "cz_tre";
+			if (cz_tre_map$ != "") {
+				getitem 7962, 1;
+				mes "放进你背包了。手上那张挖完，双击它就能接着找。";
+			} else {
+				callfunc "F_CzTreStart";
+				mes "我帮你打开了。" + callfunc("F_CzTreClue");
 			}
 		}
+		break;
+	case 3:
+		if (Zeny < 2000) mes "金币不够，还差 " + (2000 - Zeny) + "。";
+		else if (!checkweight(6381, 1)) mes "你的背包放不下了，先空出一格。";
+		else {
+			Zeny -= 2000;
+			getitem 6381, 1;
+			mes "拿好，用不坏的。到了地方双击它就能挖，放进快捷栏更方便。";
+		}
+		break;
+	case 4:
+		goto L_Trail;
+	case 5:
+		mes "扔掉就没了，不退金币。";
+		if (select("留着:扔掉") != 2) break;
+		callfunc "F_CzTreEnd";
+		mes "扔掉了。";
+		break;
+	default:
+		close;
 	}
-	.@complete = .@lit - .@gaps;
-L_Summary:
+	next;
+	goto L_Main;
+
+L_Trail:
+	clear;
+	mes "[寻宝足迹] 你有 " + cz_tre_pt + " 点";
+	mes "挖到一次得 1 点，第一次挖到的地方多得 1 点。";
+	for (.@i = 0; .@i < getarraysize(.spot$); .@i += 4) {
+		explode(.@part$, .spot$[.@i], ",");
+		.@found = 0;
+		for (.@j = 0; .@j < 4; .@j++) .@found += (cz_tre_bits >> (.@i + .@j)) & 1;
+		mes callfunc("F_CzMapName", .@part$[0]) + "  " + .@found + "/4" + (.@found == 4 ? "  ^008800齐了^000000" : "");
+	}
+	if (select("换装饰:返回") != 1) {
+		clear;
+		goto L_Main;
+	}
+
+L_Swap:
+	clear;
+	mes "[寻宝足迹] 你有 " + cz_tre_pt + " 点，想换什么？";
+	mes "家具直接放进你的小屋，头饰和背包是时装，不影响原来的装备。";
+	.@menu$ = "";
+	for (.@i = 0; .@i < getarraysize(.gift); .@i++) {
+		if (.gift[.@i] < 100) .@name$[.@i] = "家具 " + getvariableofnpc(getd(".name$[" + .gift[.@i] + "]"), "cz_house_data");
+		else .@name$[.@i] = getitemname(.gift[.@i]);
+		.@menu$ += .@name$[.@i] + "（" + .need[.@i] + " 点）:";
+	}
+	.@k = select(.@menu$ + "返回") - 1;
+	if (.@k >= getarraysize(.gift)) goto L_Trail;
 	clear;
 	mes "[寻宝足迹]";
-	mes "本角色已点亮 " + .@lit + "/" + .@regions + " 地，其中已集齐 " + .@complete + " 地。";
-	mes "剩余地区（0/4）：" + .@dark + " 地。";
-	mes "已找到 " + .@total + "/" + (.@regions * 4) + " 处。最近成功：" + .@recent$ + "。";
-	mes "只记足迹上线后成功挖出的地点。宝箱怪也算，同一处只计一次。";
-	.@kind = select("关闭:已点亮地区:剩余地区:还差几处");
-	if (.@kind < 2 || .@kind > 4) close;
-	.@count = .@kind == 2 ? .@lit : (.@kind == 3 ? .@dark : .@gaps);
-	.@start = 0;
-L_Page:
-	clear;
-	mes "[寻宝足迹] " + (.@kind == 2 ? "已点亮地区" : (.@kind == 3 ? "剩余地区" : "还差几处"));
-	if (!.@count) {
-		if (.@kind == 3)
-			mes "所有地区都已点亮。";
-		else if (!.@lit)
-			mes "还没点亮任何地区。";
-		else if (.@complete == .@regions)
-			mes "所有地区都已集齐（4/4）。";
-		else
-			mes "已点亮的地区都已集齐，剩余地区均为 0/4。";
+	.@id = .gift[.@k];
+	if (cz_tre_pt < .need[.@k]) mes "点数不够，还差 " + (.need[.@k] - cz_tre_pt) + " 点。";
+	else if (select("用 " + .need[.@k] + " 点换" + .@name$[.@k] + ":再看看") != 1) goto L_Swap;
+	else if (.@id >= 100) {
+		if (!checkweight(.@id, 1)) mes "你的背包放不下了，先空出一格。";
+		else {
+			cz_tre_pt -= .need[.@k];
+			getitem .@id, 1;
+			mes "换好了，放在你的背包里。";
+		}
 	} else {
-		mes "第 " + (.@start / 4 + 1) + "/" + ((.@count + 3) / 4) + " 页 · 每地 4 处";
-		for (.@i = .@start; .@i < .@start + 4 && .@i < .@count; .@i++)
-			mes .@kind == 2 ? .@lit$[.@i] : (.@kind == 3 ? .@dark$[.@i] : .@gap$[.@i]);
+		for (.@i = 0; .@i < 40 && #cz_hs[.@i]; .@i++);
+		if (!#cz_hs_own) mes "你还没有自己的小屋。先找旁边 (158,189) 的家园接待员买一间。";
+		else if (.@i >= 40) mes "你的小屋已经有 40 件家具，放不下了。";
+		else {
+			cz_tre_pt -= .need[.@k];
+			callfunc "F_CzHouseSet", .@i, .@id * 1000000;
+			mes "换好了，收在你的小屋里。回屋走到想放的地方，输入 @czhome 就能摆。";
+		}
 	}
-	.@turn = select("返回总览" + (.@start > 0 ? ":上一页" : "") + (.@start + 4 < .@count ? ":下一页" : ""));
-	if (.@turn == 1) goto L_Summary;
-	if (.@turn == 2 && .@start > 0) .@start -= 4;
-	else if (.@turn == (.@start > 0 ? 3 : 2) && .@start + 4 < .@count) .@start += 4;
-	else close;
-	goto L_Page;
+	next;
+	goto L_Swap;
 
 OnInit:
+	// 可换的装饰：100 以下是 cz_house.txt 的家具种类，其余是时装物品编号
+	setarray .gift[0], 16, 17, 15, 19, 6, 1, 19734, 400271, 20075, 410182, 31134, 420385, 19737, 20512, 480438;
+	setarray .need[0], 3, 4, 4, 6, 8, 10, 6, 8, 10, 12, 15, 15, 18, 20, 30;
 	// 顺序也是角色寻宝足迹的位号，不可重排。
 	setarray .spot$[0],
 		"prt_fild01,219,335", "prt_fild01,267,292", "prt_fild01,250,348", "prt_fild01,135,357",
@@ -420,7 +437,7 @@ OnInit:
 	end;
 }
 
-// @dig 由无外形的 NPC 处理：有外形的 NPC 要求玩家在旁边，进度条结束时会被距离检查拦下
+// @dig 和铲子由无外形的 NPC 处理：有外形的 NPC 要求玩家在旁边，进度条结束时会被距离检查拦下
 -	script	cz_dig	-1,{
 	end;
 OnInit:
@@ -428,83 +445,97 @@ OnInit:
 	bindatcmd "treasure", strnpcinfo(3) + "::OnClue", 0, 100;
 	end;
 
+OnPCLoginEvent:
+	if (cz_tre_map$ != "") {
+		dispbottom "[寻宝] 手上还有一张没挖的藏宝图。" + callfunc("F_CzTreClue");
+		addtimer 3000, strnpcinfo(3) + "::OnTrack";
+	}
+	if (cz_petexp_end > gettimetick(2))
+		addtimer (cz_petexp_end - gettimetick(2)) * 1000 + 1000, strnpcinfo(3) + "::OnPetHome";
+	end;
+
+OnPetHome:
+	if (cz_petexp_end && gettimetick(2) >= cz_petexp_end)
+		dispbottom "[宠物远征] " + callfunc("F_CzPetStatus");
+	end;
+
+OnTrack:
+	// 走近一步报一次新线索；走远了不重复报，离开那张地图才重新算
+	if (cz_tre_map$ == "") end;
+	addtimer 3000, strnpcinfo(3) + "::OnTrack";
+	.@st = callfunc("F_CzTreStage");
+	if (.@st > @cz_tre_st) dispbottom "[寻宝] " + callfunc("F_CzTreClue");
+	else if (!.@st) @cz_tre_st = 0;
+	end;
+
 OnClue:
 	dispbottom "[寻宝] " + callfunc("F_CzTreClue");
-	if (cz_tre_map$ != "")
-		dispbottom "[寻宝] " + callfunc("F_CzTrePrep");
 	end;
 
 OnDig:
 	// 读条期间重复输入只会排入事件名，出队时没有原命令，不能自动再挖。
 	if (charat(.@atcmd_command$, 0) != "@") end;
-	if (.@atcmd_numparameters || cz_tre_map$ == "")
-		goto OnClue;
-	if (getmapxy(.@map$, .@x, .@y, BL_PC) != 0 || .@map$ != cz_tre_map$ || distance(.@x, .@y, cz_tre_x, cz_tre_y) > 3)
-		goto OnClue;
-	if (isdead()) {
-		dispbottom "[寻宝] 请复活后再挖。藏宝图已保留。";
+OnShovel:
+	.@clue$ = callfunc("F_CzTreClue");
+	if (cz_tre_map$ == "" || callfunc("F_CzTreStage") != 5) {
+		dispbottom "[寻宝] " + .@clue$;
 		end;
 	}
-	.@tx = cz_tre_x;
-	.@ty = cz_tre_y;
-	setarray .@item[0], 0, 501, 502, 503, 644, 730, 603, 617;
-	if (!callfunc("F_CzLootFits", .@item, 1, 15, 30000)) goto L_NoRoom;
+	if (!countitem(6381)) {
+		dispbottom "[寻宝] 就是这儿，可你没带" + getitemname(6381) + "。普隆德拉 (170,189) 的寻宝人有卖，2000 金币一把，用不坏。";
+		end;
+	}
+	if (!callsub(S_Fits)) goto L_NoRoom;
+	.@spot$ = cz_tre_map$ + "," + cz_tre_x + "," + cz_tre_y;
 	progressbar "ffff00", 3;
-	// 读条是唯一挂起点。重新核对持图、目标与站位，通过后才消耗这张图。
-	if (getmapxy(.@here$, .@px, .@py, BL_PC) != 0 || isdead() || cz_tre_map$ == "" ||
-		cz_tre_map$ != .@map$ || cz_tre_x != .@tx || cz_tre_y != .@ty ||
-		.@here$ != .@map$ || .@px != .@x || .@py != .@y || distance(.@px, .@py, cz_tre_x, cz_tre_y) > 3) {
-		dispbottom "[寻宝] 持图、位置或状态有变，本次未挖宝。";
+	if (cz_tre_map$ + "," + cz_tre_x + "," + cz_tre_y != .@spot$ || callfunc("F_CzTreStage") != 5 || !countitem(6381) || isdead()) {
+		dispbottom "[寻宝] 没挖成，站稳了再来一次。藏宝图还在。";
 		end;
 	}
-	if (!callfunc("F_CzLootFits", .@item, 1, 15, 30000)) goto L_NoRoom;
-	cz_tre_map$ = "";
-	specialeffect2 EF_HIT1;
-	if (rand(100) < 25) {
+	if (!callsub(S_Fits)) goto L_NoRoom;
+	.@gift = cz_tre_gift;
+	if (.@gift < 0) {
 		// 生成失败时引擎可能保留上一次的编号。
 		.@oldmob = $@mobid[0];
+		getmapxy .@map$, .@x, .@y, BL_PC;
 		monster .@map$, .@x, .@y, "--ja--", 1191, 1;
 		if ($@mobid[0] == .@oldmob || !unitexists($@mobid[0])) {
-			dispbottom "[寻宝] 宝箱怪未能生成，本次未记录足迹。藏宝图已消耗，请联系管理员核对。";
+			dispbottom "[寻宝] 箱子卡住了，再挖一次试试。藏宝图还在。";
 			end;
 		}
-		dispbottom "挖出来的箱子突然动了起来……是宝箱怪！";
-		goto L_Found;
 	}
-	setarray .@w[0], 300, 150, 150, 100, 120, 60, 40, 5;
-	.@p = callfunc("F_CzPick", .@w);
-	if (.@item[.@p] == 0) {
-		.@z = rand(5000, 30000);
-		.@cash = Zeny;
-		Zeny += .@z;
-		if (Zeny != .@cash + .@z) {
-			dispbottom "[寻宝] 金币未能核实到账，本次未记录足迹。藏宝图已消耗，请联系管理员核对。";
-			end;
-		}
-		dispbottom "挖到了一袋钱：" + .@z + " 金币！";
+	callfunc "F_CzTreEnd";
+	specialeffect2 EF_HIT1;
+	if (.@gift < 0)
+		dispbottom "[寻宝] 挖出来的箱子突然动了起来……是宝箱怪！";
+	else if (.@gift < 100000) {
+		Zeny += .@gift;
+		dispbottom "[寻宝] 挖到了一袋钱：" + callfunc("F_InsertComma", .@gift) + " 金币！";
 	} else {
-		.@before = countitem(.@item[.@p]);
-		.@qty = (.@p <= 3 ? rand(5, 15) : 1);
-		getitem .@item[.@p], .@qty;
-		if (countitem(.@item[.@p]) != .@before + .@qty) {
-			dispbottom "[寻宝] 物品未能核实入包，本次未记录足迹。藏宝图已消耗，请联系管理员核对。";
-			end;
-		}
-		dispbottom "获得 " + getitemname(.@item[.@p]) + " x" + .@qty;
-		if (.@item[.@p] == 617)
+		.@id = .@gift / 100000;
+		getitem .@id, .@gift % 100000;
+		dispbottom "[寻宝] 挖到了 " + getitemname(.@id) + " " + (.@gift % 100000) + " 个！";
+		if (.@id == 617)
 			announce strcharinfo(0) + " 挖宝挖到了" + getitemname(617) + "！", bc_all, "0x99CCFF";
 	}
-L_Found:
-	// 以复核过的图上目标为准，不能用三格内的站位。重访只更新最近地区。
-	.@slot = inarray(getvariableofnpc(.spot$, "cz_treasure"), .@map$ + "," + .@tx + "," + .@ty);
-	if (.@slot < 0 || .@slot >= 56) end;
-	cz_tre_bits |= 1 << .@slot;
-	cz_tre_last = .@slot / 4 + 1;
+	.@slot = inarray(getvariableofnpc(.spot$, "cz_treasure"), .@spot$);
+	.@pt = 1;
+	if (.@slot >= 0) {
+		if (!((cz_tre_bits >> .@slot) & 1)) .@pt = 2;
+		cz_tre_bits |= 1 << .@slot;
+	}
+	cz_tre_pt += .@pt;
+	dispbottom "[寻宝] 寻宝足迹点 +" + .@pt + "，现在 " + cz_tre_pt + " 点，可以找寻宝人换装饰。" + (countitem(7962) ? "包里还有 " + countitem(7962) + " 张藏宝图，双击再开一张。" : "");
 	end;
 
 L_NoRoom:
-	dispbottom "[寻宝] 请留 1 格背包，检查负重和堆叠，钱包留出 30000 金币。藏宝图已保留。";
+	dispbottom "[寻宝] 挖出来的东西你装不下。背包空出一格、减点负重再挖（金币快到上限就先花掉些），藏宝图还在。";
 	end;
+
+S_Fits:
+	if (cz_tre_gift < 0) return 1;
+	if (cz_tre_gift < 100000) return Zeny <= MAX_ZENY - cz_tre_gift;
+	return checkweight(cz_tre_gift / 100000, cz_tre_gift % 100000);
 }
 
 // 地图的中文说明（新玩法里用到的原野和矿坑）
@@ -1108,7 +1139,6 @@ OnInit:
 	end;
 OnPetStatus:
 	dispbottom "[宠物远征] " + callfunc("F_CzPetStatus");
-	dispbottom "[上次归队] " + (@cz_pet_return$[0] == "" ? "本次登录尚无核实成功的领取清单。" : "到普隆德拉 (162,185) 找探险队长翻看本次登录最近一次核实成功的清单，不必带宠物。");
 	end;
 OnRestStatus:
 	// 代查和排队后丢失原命令的事件都不展示角色记录。
