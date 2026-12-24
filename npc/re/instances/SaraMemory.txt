@@ -193,7 +193,6 @@ dali,139,118,4	script	Dimensional Device#sara	10007,{
 				mes "^0000ff"+.@md_name$+"^000000 创建失败。";
 				close;
 			}
-			callfunc "F_CzInstanceMode", .@instance;
 			mes "^FF0000装置已启动。请大家各自再点装置，选择进入莎拉的记忆。^000000";
 			close;
 		case 2:

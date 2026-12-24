@@ -173,3 +173,34 @@ BUILDIN_FUNC(cz_look) {
 	pc_set_costume_view(sd);
 	return SCRIPT_CMD_SUCCESS;
 }
+
+// cz_instance_mode(<instance>{,1}): 0 no friends mode for you, 1 you may switch it on, 2 it is on, 3 ask again after the map has loaded, 4 the leader may.
+// With 1 as the second argument: switch it on, returns whether that worked.
+BUILDIN_FUNC(cz_instance_mode) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	const int32 id = script_getnum(st,2);
+	script_pushint(st,script_hasdata(st,3) ? cz_instance::enable(*sd,id) : static_cast<int32>(cz_instance::offer(*sd,id)));
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// cz_instance_status(): the dungeon run the player stands in. 0 none, 1 original, 2 friends mode with
+// .@cz_members (0 = no monster on this map yet), .@cz_hp and .@cz_normal in percent.
+BUILDIN_FUNC(cz_instance_status) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	const auto now = cz_instance::report(*sd);
+	const auto rate = cz_instance::rates(now.members);
+	setd_sub_num(st,nullptr,".@cz_members",0,now.members,nullptr);
+	setd_sub_num(st,nullptr,".@cz_hp",0,rate.hp,nullptr);
+	setd_sub_num(st,nullptr,".@cz_normal",0,rate.damage,nullptr);
+	script_pushint(st,static_cast<int32>(now.mode));
+	return SCRIPT_CMD_SUCCESS;
+}
+
+// cz_instance_people(): for a script inside a dungeon, how many players are in this run. Always 0 without friends mode.
+BUILDIN_FUNC(cz_instance_people) {
+	const auto* nd = map_id2nd(st->oid);
+	script_pushint(st,nd ? cz_instance::people(nd->instance_id) : 0);
+	return SCRIPT_CMD_SUCCESS;
+}

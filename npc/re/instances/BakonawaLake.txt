@@ -279,10 +279,10 @@ OnStart:
 	enablenpc instance_npcname("#Bakonawan2");
 	set .@label$, instance_npcname("#Bakonawan2")+"::OnMyMobDead";
 	set .@map$, instance_mapname("1@ma_b");
-	monster .@map$,95,98,"Caldron",2328,1,.@label$;
-	monster .@map$,60,98,"Caldron",2328,1,.@label$;
-	monster .@map$,97,104,"Gong",2328,1,.@label$;
-	monster .@map$,58,104,"Gong",2328,1,.@label$;
+	monster .@map$,95,98,"大锅",2328,1,.@label$;
+	monster .@map$,60,98,"大锅",2328,1,.@label$;
+	monster .@map$,97,104,"铜锣",2328,1,.@label$;
+	monster .@map$,58,104,"铜锣",2328,1,.@label$;
 	donpcevent instance_npcname("#Bakonawan2-1")+"::OnStart";
 	initnpctimer;
 	end;

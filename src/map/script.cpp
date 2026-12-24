@@ -11305,6 +11305,7 @@ BUILDIN_FUNC(monster)
 	else
 		m = map_mapname2mapid(mapn);
 
+	str = cz_instance::monster_name(m, str);
 	TBL_MOB* md;
 
 	for(i = 0; i < amount; i++) { //not optimised
@@ -11428,6 +11429,7 @@ BUILDIN_FUNC(areamonster)
 	else
 		m = map_mapname2mapid(mapn);
 
+	str = cz_instance::monster_name(m, str);
 	TBL_MOB* md;
 
 	for(i = 0; i < amount; i++) { //not optimised
@@ -19110,8 +19112,8 @@ BUILDIN_FUNC(getunitdata)
 
 			getunitdata_sub(UMOB_SIZE, md->status.size);
 			getunitdata_sub(UMOB_LEVEL, md->level);
-			getunitdata_sub(UMOB_HP, md->status.hp);
-			getunitdata_sub(UMOB_MAXHP, md->status.max_hp);
+			getunitdata_sub(UMOB_HP, cz_instance::hp_to_script(st->oid, *md, md->status.hp));
+			getunitdata_sub(UMOB_MAXHP, cz_instance::hp_to_script(st->oid, *md, md->status.max_hp));
 			getunitdata_sub(UMOB_MASTERAID, md->master_id);
 			getunitdata_sub(UMOB_MAPID, md->m);
 			getunitdata_sub(UMOB_X, md->x);
@@ -19457,8 +19459,8 @@ BUILDIN_FUNC(setunitdata)
 		switch (type) {
 			case UMOB_SIZE: md->status.size = md->base_status->size = (unsigned char)value; break;
 			case UMOB_LEVEL: md->level = (uint16)value; clif_name_area(md); break;
-			case UMOB_HP: md->base_status->hp = (uint32)value; status_set_hp(bl, (uint32)value, 0); clif_name_area(md); break;
-			case UMOB_MAXHP: md->base_status->hp = md->base_status->max_hp = (uint32)value; status_set_maxhp(bl, (uint32)value, 0); clif_name_area(md); break;
+			case UMOB_HP: value = static_cast<int32>(cz_instance::hp_from_script(st->oid, *md, value)); md->base_status->hp = (uint32)value; status_set_hp(bl, (uint32)value, 0); clif_name_area(md); break;
+			case UMOB_MAXHP: value = static_cast<int32>(cz_instance::hp_from_script(st->oid, *md, value)); md->base_status->hp = md->base_status->max_hp = (uint32)value; status_set_maxhp(bl, (uint32)value, 0); clif_name_area(md); break;
 			case UMOB_MASTERAID: md->master_id = value; break;
 			case UMOB_MAPID: if (mapname) value = map_mapname2mapid(mapname); unit_warp(bl, (int16)value, 0, 0, CLR_TELEPORT); break;
 			case UMOB_X: if (!unit_walktoxy(bl, (int16)value, md->y, 2)) unit_movepos(bl, (int16)value, md->y, 0, 0); break;
@@ -21757,41 +21759,11 @@ BUILDIN_FUNC(instance_create)
 		}
 	}
 
-	script_pushint(st, instance_create(owner_id, script_getstr(st, 2), mode));
-	return SCRIPT_CMD_SUCCESS;
-}
+	const int32 instance_id = instance_create(owner_id, script_getstr(st, 2), mode);
 
-// No choice argument: check availability. 1/2: commit original/friends once.
-BUILDIN_FUNC(cz_instance_mode)
-{
-	map_session_data* sd;
-	if (!script_rid2sd(sd))
-		return SCRIPT_CMD_FAILURE;
-
-	const int32 instance_id = script_getnum(st, 2);
-	if (!script_hasdata(st, 3)) {
-		script_pushint(st, cz_instance::can_select(*sd, instance_id));
-	} else {
-		const int32 choice = script_getnum(st, 3);
-		script_pushint(st, (choice == 1 || choice == 2) && cz_instance::select_friends(*sd, instance_id, choice == 2));
-	}
-	return SCRIPT_CMD_SUCCESS;
-}
-
-// No player, instance or party ID arguments. Only expose the caller's last
-// confirmed stage, never a roster or a live recount of other participants.
-BUILDIN_FUNC(cz_instance_status)
-{
-	const auto* sd = map_id2sd(st->rid);
-	const auto result = sd ? cz_instance::report(*sd) : cz_instance::Report{};
-	if (result.state == cz_instance::Report::Locked) {
-		const auto rates = cz_instance::rates(result.members);
-		setd_sub_num(st, nullptr, ".@cz_stage", 0, result.stage, nullptr);
-		setd_sub_num(st, nullptr, ".@cz_members", 0, result.members, nullptr);
-		setd_sub_num(st, nullptr, ".@cz_hp", 0, rates.hp, nullptr);
-		setd_sub_num(st, nullptr, ".@cz_normal", 0, rates.damage, nullptr);
-	}
-	script_pushint(st, static_cast<int>(result.state));
+	script_pushint(st, instance_id);
+	if (instance_id > 0)
+		cz_instance::ask(st->rid, instance_id);
 	return SCRIPT_CMD_SUCCESS;
 }
 
@@ -21953,18 +21925,6 @@ BUILDIN_FUNC(cz_can_train)
 	if (!script_rid2sd(sd))
 		return SCRIPT_CMD_FAILURE;
 	script_pushint(st, pc_can_train(*sd));
-	return SCRIPT_CMD_SUCCESS;
-}
-
-BUILDIN_FUNC(cz_instance_legacy_members)
-{
-	map_session_data* sd;
-	if (!script_rid2sd(sd))
-		return SCRIPT_CMD_FAILURE;
-
-	const unsigned members = cz_instance::legacy_members(*sd);
-	cz_instance::expire_legacy(*sd, members);
-	script_pushint(st, members);
 	return SCRIPT_CMD_SUCCESS;
 }
 
@@ -28642,8 +28602,6 @@ struct script_function buildin_func[] = {
 
 	// Instancing
 	BUILDIN_DEF(instance_create,"s??"),
-	BUILDIN_DEF(cz_instance_mode,"i?"),
-	BUILDIN_DEF(cz_instance_status,""),
 	BUILDIN_DEF(cz_arena_duel,"ii"),
 	BUILDIN_DEF(cz_boss_credit,"ii"),
 	BUILDIN_DEF(cz_exp_routes,""),
@@ -28651,7 +28609,6 @@ struct script_function buildin_func[] = {
 	BUILDIN_DEF(cz_dummy_trial,"ii"),
 	BUILDIN_DEF(cz_dummy_result,"i"),
 	BUILDIN_DEF(cz_can_train,""),
-	BUILDIN_DEF(cz_instance_legacy_members,""),
 	BUILDIN_DEF(instance_destroy,"?"),
 	BUILDIN_DEF(instance_id,"?"),
 	BUILDIN_DEF(instance_enter,"s????"),

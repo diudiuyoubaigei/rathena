@@ -25,3 +25,6 @@
 	BUILDIN_DEF(cz_farm_care,"ii"),
 	BUILDIN_DEF(cz_farm_claim,"i"),
 	BUILDIN_DEF(cz_farm_harvest,""),
+	BUILDIN_DEF(cz_instance_mode,"i?"),
+	BUILDIN_DEF(cz_instance_status,""),
+	BUILDIN_DEF(cz_instance_people,""),

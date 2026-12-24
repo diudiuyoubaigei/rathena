@@ -936,9 +936,9 @@ OnMyMobDead:
 	end;
 OnStart:
 	if (rand(1,10) > 3)
-		areamonster 'xm_d_map$,13,144,121,248 ,"Antonio",2988,1, instance_npcname("#fac3ct3")+"::OnMyMobDead";// ANTONIO
+		areamonster 'xm_d_map$,13,144,121,248 ,"安东尼奥",2988,1, instance_npcname("#fac3ct3")+"::OnMyMobDead";// ANTONIO
 	else
-		areamonster 'xm_d_map$,159,215,241,247, "Antonio",2988,1, instance_npcname("#fac3ct3")+"::OnMyMobDead";
+		areamonster 'xm_d_map$,159,215,241,247, "安东尼奥",2988,1, instance_npcname("#fac3ct3")+"::OnMyMobDead";
 	end;
 
 OnMyMobDead:

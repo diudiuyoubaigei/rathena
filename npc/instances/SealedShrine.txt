@@ -109,7 +109,7 @@ monk_test,309,146,3	script	Friar Patrick#edq	412,{
 			//set .@ins_bapho_check2,checkquest(3045,PLAYTIME);
 
 			if (.@ins_bapho_check == -1) {
-				if (is_party_leader(.@party_id) == true && instance_check_party(.@party_id,2,75)) {
+				if (is_party_leader(.@party_id) == true && instance_check_party(.@party_id,1,75)) {
 					mes "[Friar Patrick]";
 					mes "Party name is "+getpartyname(.@party_id)+"...";
 					mes "Name of the leader is "+strcharinfo(0)+"...";
@@ -136,8 +136,8 @@ monk_test,309,146,3	script	Friar Patrick#edq	412,{
 					}
 				}
 				else {
-					mes "[Friar Patrick]";
-					mes "Umm... I recognize your courage, but... I can't permit anyone to enter this place. I can only permit the leader of a party to enter first.";
+					mes "[帕特里克修士]";
+					mes "先组一个队伍，由队长来找我。一个人建队也可以，在线队员都要满 75 级。";
 					next;
 					mes "[Friar Patrick]";
 					mes "Once the party leader is permitted, the rest of the party can enter. This is a rule of this monastery, so please understand.";
@@ -450,21 +450,21 @@ OnEnable:
 OnEnable:
 	set .@label$, instance_npcname("ins_baphomet_lotto3")+"::OnMyMobDead";
 	set .@map$, instance_mapname("1@cata");
-	monster .@map$,0,0,"Apostle of Baphomet",1869,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1291,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1869,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1291,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1869,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1291,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1869,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1132,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1117,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1132,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1117,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1132,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1291,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1117,1,.@label$;
-	monster .@map$,0,0,"Apostle of Baphomet",1869,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1869,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1291,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1869,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1291,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1869,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1291,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1869,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1132,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1117,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1132,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1117,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1132,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1291,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1117,1,.@label$;
+	monster .@map$,0,0,"巴风特的门徒",1869,1,.@label$;
 	end;
 
 OnDisable:
@@ -1012,22 +1012,22 @@ OnTimer18000:
 OnTouch_:
 	set .@map$, instance_mapname("2@cata");
 	mapannounce .@map$, "Apostle of Baphomet : Kill the humans! Don't let them interrupt the revival of our Master!",bc_map,"0xFFFF00";
-	monster .@map$,55,67,"Apostle of Baphomet",1869,1;
-	monster .@map$,51,67,"Apostle of Baphomet",1291,1;
-	monster .@map$,58,67,"Apostle of Baphomet",1292,1;
-	monster .@map$,53,67,"Apostle of Baphomet",1291,1;
-	monster .@map$,54,67,"Apostle of Baphomet",1869,1;
-	monster .@map$,55,67,"Apostle of Baphomet",1291,1;
-	monster .@map$,56,67,"Apostle of Baphomet",1117,1;
-	monster .@map$,58,66,"Apostle of Baphomet",1869,1;
-	monster .@map$,56,66,"Apostle of Baphomet",1117,1;
-	monster .@map$,60,66,"Apostle of Baphomet",1132,1;
-	monster .@map$,59,66,"Apostle of Baphomet",1117,1;
-	monster .@map$,54,66,"Apostle of Baphomet",1132,1;
-	monster .@map$,55,66,"Apostle of Baphomet",1292,1;
-	monster .@map$,56,66,"Apostle of Baphomet",1132,1;
-	monster .@map$,50,65,"Apostle of Baphomet",1867,1;
-	monster .@map$,61,65,"Apostle of Baphomet",1292,1;
+	monster .@map$,55,67,"巴风特的门徒",1869,1;
+	monster .@map$,51,67,"巴风特的门徒",1291,1;
+	monster .@map$,58,67,"巴风特的门徒",1292,1;
+	monster .@map$,53,67,"巴风特的门徒",1291,1;
+	monster .@map$,54,67,"巴风特的门徒",1869,1;
+	monster .@map$,55,67,"巴风特的门徒",1291,1;
+	monster .@map$,56,67,"巴风特的门徒",1117,1;
+	monster .@map$,58,66,"巴风特的门徒",1869,1;
+	monster .@map$,56,66,"巴风特的门徒",1117,1;
+	monster .@map$,60,66,"巴风特的门徒",1132,1;
+	monster .@map$,59,66,"巴风特的门徒",1117,1;
+	monster .@map$,54,66,"巴风特的门徒",1132,1;
+	monster .@map$,55,66,"巴风特的门徒",1292,1;
+	monster .@map$,56,66,"巴风特的门徒",1132,1;
+	monster .@map$,50,65,"巴风特的门徒",1867,1;
+	monster .@map$,61,65,"巴风特的门徒",1292,1;
 	disablenpc instance_npcname("slave_left");
 	end;
 }
@@ -1036,22 +1036,22 @@ OnTouch_:
 OnTouch_:
 	set .@map$, instance_mapname("2@cata");
 	mapannounce .@map$, "Apostle of Baphomet : Kill the humans! Don't let them interrupt the revival of our Master!",bc_map,"0xFFFF00";
-	monster .@map$,105,67,"Apostle of Baphomet",1869,1;
-	monster .@map$,104,67,"Apostle of Baphomet",1291,1;
-	monster .@map$,107,67,"Apostle of Baphomet",1869,1;
-	monster .@map$,106,67,"Apostle of Baphomet",1291,1;
-	monster .@map$,102,67,"Apostle of Baphomet",1869,1;
-	monster .@map$,103,67,"Apostle of Baphomet",1291,1;
-	monster .@map$,103,67,"Apostle of Baphomet",1117,1;
-	monster .@map$,109,66,"Apostle of Baphomet",1117,1;
-	monster .@map$,108,66,"Apostle of Baphomet",1132,1;
-	monster .@map$,101,66,"Apostle of Baphomet",1117,1;
-	monster .@map$,106,66,"Apostle of Baphomet",1292,1;
-	monster .@map$,102,66,"Apostle of Baphomet",1132,1;
-	monster .@map$,104,66,"Apostle of Baphomet",1292,1;
-	monster .@map$,103,66,"Apostle of Baphomet",1132,1;
-	monster .@map$,109,65,"Apostle of Baphomet",1867,1;
-	monster .@map$,108,65,"Apostle of Baphomet",1292,1;
+	monster .@map$,105,67,"巴风特的门徒",1869,1;
+	monster .@map$,104,67,"巴风特的门徒",1291,1;
+	monster .@map$,107,67,"巴风特的门徒",1869,1;
+	monster .@map$,106,67,"巴风特的门徒",1291,1;
+	monster .@map$,102,67,"巴风特的门徒",1869,1;
+	monster .@map$,103,67,"巴风特的门徒",1291,1;
+	monster .@map$,103,67,"巴风特的门徒",1117,1;
+	monster .@map$,109,66,"巴风特的门徒",1117,1;
+	monster .@map$,108,66,"巴风特的门徒",1132,1;
+	monster .@map$,101,66,"巴风特的门徒",1117,1;
+	monster .@map$,106,66,"巴风特的门徒",1292,1;
+	monster .@map$,102,66,"巴风特的门徒",1132,1;
+	monster .@map$,104,66,"巴风特的门徒",1292,1;
+	monster .@map$,103,66,"巴风特的门徒",1132,1;
+	monster .@map$,109,65,"巴风特的门徒",1867,1;
+	monster .@map$,108,65,"巴风特的门徒",1292,1;
 	disablenpc instance_npcname("slave_right");
 	end;
 }
@@ -1060,22 +1060,22 @@ OnTouch_:
 OnTouch_:
 	set .@map$, instance_mapname("2@cata");
 	mapannounce .@map$, "Apostle of Baphomet : Kill the humans! Don't let them interrupt the revival of our Master!",bc_map,"0xFFFF00";
-	monster .@map$,78,41,"Apostle of Baphomet",1869,1;
-	monster .@map$,79,42,"Apostle of Baphomet",1291,1;
-	monster .@map$,78,46,"Apostle of Baphomet",1869,1;
-	monster .@map$,81,41,"Apostle of Baphomet",1291,1;
-	monster .@map$,81,42,"Apostle of Baphomet",1869,1;
-	monster .@map$,79,43,"Apostle of Baphomet",1291,1;
-	monster .@map$,77,40,"Apostle of Baphomet",1117,1;
-	monster .@map$,79,41,"Apostle of Baphomet",1132,1;
-	monster .@map$,79,42,"Apostle of Baphomet",1117,1;
-	monster .@map$,79,43,"Apostle of Baphomet",1132,1;
-	monster .@map$,79,48,"Apostle of Baphomet",1117,1;
-	monster .@map$,78,49,"Apostle of Baphomet",1132,1;
-	monster .@map$,78,41,"Apostle of Baphomet",1292,1;
-	monster .@map$,74,42,"Apostle of Baphomet",1292,1;
-	monster .@map$,72,48,"Apostle of Baphomet",1867,1;
-	monster .@map$,72,38,"Apostle of Baphomet",1292,1;
+	monster .@map$,78,41,"巴风特的门徒",1869,1;
+	monster .@map$,79,42,"巴风特的门徒",1291,1;
+	monster .@map$,78,46,"巴风特的门徒",1869,1;
+	monster .@map$,81,41,"巴风特的门徒",1291,1;
+	monster .@map$,81,42,"巴风特的门徒",1869,1;
+	monster .@map$,79,43,"巴风特的门徒",1291,1;
+	monster .@map$,77,40,"巴风特的门徒",1117,1;
+	monster .@map$,79,41,"巴风特的门徒",1132,1;
+	monster .@map$,79,42,"巴风特的门徒",1117,1;
+	monster .@map$,79,43,"巴风特的门徒",1132,1;
+	monster .@map$,79,48,"巴风特的门徒",1117,1;
+	monster .@map$,78,49,"巴风特的门徒",1132,1;
+	monster .@map$,78,41,"巴风特的门徒",1292,1;
+	monster .@map$,74,42,"巴风特的门徒",1292,1;
+	monster .@map$,72,48,"巴风特的门徒",1867,1;
+	monster .@map$,72,38,"巴风特的门徒",1292,1;
 	disablenpc instance_npcname("slave_down");
 	end;
 }
@@ -1083,7 +1083,12 @@ OnTouch_:
 // Magical Seals
 //============================================================
 -	script	Magical Seal#SS	-1,{
+	// 亲友模式不超过 3 人时，封印只扣一半生命：没有人能轮流来开，也没人护着石化的人
+	.@people = cz_instance_people();
+	.@few = (.@people >= 1 && .@people <= 3);
 	set .@seal_check,checkquest(3041,PLAYTIME);
+	if (.@few)
+		.@seal_check = .@seal_check < 0 ? -1 : 2;
 	if (.@seal_check == 0 || .@seal_check == 1) {
 		specialeffect2 EF_SILENCEATTACK;
 		percentheal -50,0;
@@ -1101,10 +1106,14 @@ OnTouch_:
 	else if (strnpcinfo(2) == "8") areamobuseskill .@map$,35,21,10,1929,"NPC_INVINCIBLEOFF",1,0,0,ET_HELP,0;
 	else if (strnpcinfo(2) == "10") areamobuseskill .@map$,35,109,10,1929,"NPC_INVINCIBLEOFF",1,0,0,ET_HELP,0;
 	percentheal -50,0;
-	sc_start SC_Stone,20000,0;
-	setquest 3041;
+	if (!.@few) {
+		sc_start SC_Stone,20000,0;
+		setquest 3041;
+	}
 	mapannounce .@map$, "The seal activated by putting magical power into the altar.",bc_map,"0x87ceeb";
 	mes "I can feel the power of the altar came back by adding magical power.";
+	if (.@few)
+		close;
 	next;
 	mes "But you can't use your magic for 3 minutes because you used your SP on the altar.";
 	close;
@@ -1229,7 +1238,7 @@ OnDisable:
 OnEnable:
 	enablenpc instance_npcname("control_baphomet");
 	donpcevent instance_npcname("2f_callmon_pattern_c")+"::OnEnable";
-	monster instance_mapname("2@cata"),79,64,"Baphomet#",1929,1,instance_npcname("control_baphomet")+"::OnMyMobDead";
+	monster instance_mapname("2@cata"),79,64,"巴风特#",1929,1,instance_npcname("control_baphomet")+"::OnMyMobDead";
 	end;
 
 OnMyMobDead:

@@ -620,7 +620,7 @@ OnStart:
 	end;
 OnAddSeaweed:
 	set .@map$, instance_mapname("1@pump");
-	areamonster .@map$,55,99,61,105,"Contaminated Seaweed",2191,1,instance_npcname("Missing, the Cleaner#n")+"::OnMyMobDead";
+	areamonster .@map$,55,99,61,105,"被污染的海草",2191,1,instance_npcname("Missing, the Cleaner#n")+"::OnMyMobDead";
 	set .@mob_dead_num, mobcount(.@map$,instance_npcname("Missing, the Cleaner#n")+"::OnMyMobDead");
 	if (.@mob_dead_num >= 6)
 		donpcevent instance_npcname("Missing, the Cleaner#n")+"::OnFail";
@@ -903,7 +903,7 @@ OnStart:
 	end;
 OnAddSeaweed:
 	set .@map$, instance_mapname("2@pump");
-	areamonster .@map$,75,78,85,88,"Contaminated Seaweed",2191,1,instance_npcname("Missing, the Cleaner#h")+"::OnMyMobDead";
+	areamonster .@map$,75,78,85,88,"被污染的海草",2191,1,instance_npcname("Missing, the Cleaner#h")+"::OnMyMobDead";
 	set .@mob_dead_num, mobcount(.@map$,instance_npcname("Missing, the Cleaner#h")+"::OnMyMobDead");
 	if (.@mob_dead_num >= 6)
 		donpcevent instance_npcname("Missing, the Cleaner#h")+"::OnFail";

@@ -3907,6 +3907,7 @@ int32 mob_class_change (mob_data *md, int32 mob_id)
 	status_set_viewdata(md, mob_id);
 	clif_class_change( *md, md->vd->look[LOOK_BASE] );
 	status_calc_mob(md,SCO_FIRST);
+	cz_instance::on_recalc(*md);
 
 	if (battle_config.monster_class_change_recover) {
 		md->dmglog.clear();

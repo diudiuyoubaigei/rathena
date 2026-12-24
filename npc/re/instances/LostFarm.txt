@@ -1026,7 +1026,7 @@ OnTouch:
 		enablenpc instance_npcname("banghae#105");
 		donpcevent instance_npcname("Wooden Box#10") + "::OnStart";
 
-		monster 'map_lost$,38,257,"Big Meow",20662,1, instance_npcname("Wooden Box#10") + "::OnMobDead";
+		monster 'map_lost$,38,257,"大喵",20662,1, instance_npcname("Wooden Box#10") + "::OnMobDead";
 		end;
 	}
 	npctalk "Big Meow : *Sneeze*";
@@ -1131,7 +1131,7 @@ OnTouch:
 		enablenpc instance_npcname("banghae#205");
 		donpcevent instance_npcname("Wooden Box#10") + "::OnStart";
 
-		monster 'map_lost$,286,253,"Big Meow",20661,1, instance_npcname("Wooden Box#10") + "::OnMobDead";
+		monster 'map_lost$,286,253,"大喵",20661,1, instance_npcname("Wooden Box#10") + "::OnMobDead";
 		end;
 	}
 	npctalk "Big Meow : *Sneeze*";
@@ -1385,7 +1385,7 @@ OnMobDead:
 1@lost,1,1,0	script	#1_lost_boss	HIDDEN_WARP_NPC,{
 	end;
 OnBossSummon:
-	monster 'map_lost$,167,318,"Boss Meow",20659,1, instance_npcname("#1_lost_boss") + "::OnBossKill";
+	monster 'map_lost$,167,318,"喵老大",20659,1, instance_npcname("#1_lost_boss") + "::OnBossKill";
 	donpcevent instance_npcname("#1_lost_boss") + "::OnSlaveSummon";
 	enablenpc instance_npcname("bossbang#301");
 	enablenpc instance_npcname("bossbang#302");

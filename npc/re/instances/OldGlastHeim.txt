@@ -113,7 +113,6 @@ glast_01,204,273,5	script	Hugin	4_M_SAGE_C,{
 				mes "^0000ff" + .@md_name$ + "^000000 裂缝开启失败。";
 				close;
 			}
-			callfunc "F_CzInstanceMode", .@instance, 1;
 			mes "[修根]";
 			mes "裂缝开启后，请大家各自再和我说话。";
 			close;
@@ -186,9 +185,9 @@ glast_01,204,273,5	script	Hugin	4_M_SAGE_C,{
 	}
 	// If the instance has already been completed once, the player can skip sector 1,2,3 and starts from the 1st boss MG_CORRUPTION_ROOT
 	if (isbegin_quest(12321) == 2) {
-		mes "你已有通关记录，可以跳过部分剧情。要用已选的亲友模式，请选完整剧情。";
+		mes "你已有通关记录，可以跳过部分剧情。";
 		next;
-		if (select( "快速路线（原难度）", "完整剧情" ) == 1) {
+		if (select( "快速路线", "完整剧情" ) == 1) {
 			cutin "GL_BARMUND1.bmp",2;
 			mes "[巴尔蒙德]";
 			mes "我记得你，" + strcharinfo(0) + "。";

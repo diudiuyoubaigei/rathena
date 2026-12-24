@@ -839,7 +839,7 @@ OnEnable1:
 	enablenpc instance_npcname("#Summon Pillar");
 	donpcevent instance_npcname("#Boss Room Entry_time") + "::OnStopTimer";
 	donpcevent instance_npcname("#Summon Pillar_time") + "::OnEnable";
-	monster 'map_name$,131,157,"Pillar of Spirit",2327,1,instance_npcname("#Summon Pillar") + "::OnMyMobDead";
+	monster 'map_name$,131,157,"灵魂之柱",2327,1,instance_npcname("#Summon Pillar") + "::OnMyMobDead";
 	end;
 OnEnable3:
 	enablenpc instance_npcname("#Boss Room Exit");

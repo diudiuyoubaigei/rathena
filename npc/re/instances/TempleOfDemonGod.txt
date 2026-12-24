@@ -340,7 +340,7 @@ OnStart:
 	'apostle = 10;
 	enablenpc instance_npcname("#door_mobmaster");
 	.@label$ = instance_npcname("#door_mobmaster") + "::OnMyMobDead";
-	monster 'map_eom$,102,30, "Demon God's Apostle Ahat",3105,1, .@label$;	// MM_GB_MOROCC_1
+	monster 'map_eom$,102,30, "魔神使徒阿哈特",3105,1, .@label$;	// MM_GB_MOROCC_1
 	setunitdata $@mobid[0], UMOB_HP, 5000000;
 	monster 'map_eom$, 98,30, "Demon God Fragment",1918,1, .@label$;
 	monster 'map_eom$,100,30, "Demon God Fragment",1918,1, .@label$;
@@ -348,7 +348,7 @@ OnStart:
 	monster 'map_eom$,106,30, "Demon God Fragment",1918,1, .@label$;
 	sleep 2000;
 	mapannounce 'map_eom$, "Eliminate the Demon God's Apostles, Ahat and Shnaim, and collect their souls.", bc_map, 0x00ff00;
-	monster 'map_eom$,102,40, "Demon God's Apostle Shnaim",3106,1, .@label$;	// MM_GB_MOROCC_4
+	monster 'map_eom$,102,40, "魔神使徒修奈姆",3106,1, .@label$;	// MM_GB_MOROCC_4
 	setunitdata $@mobid[0], UMOB_HP, 5000000;
 	monster 'map_eom$, 98,40, "Demon God Fragment",1921,1, .@label$;
 	monster 'map_eom$,100,40, "Demon God Fragment",1921,1, .@label$;

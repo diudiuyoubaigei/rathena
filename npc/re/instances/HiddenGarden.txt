@@ -2100,12 +2100,12 @@ OnTouch:	// unknown effect
 1@herbs,1,1,0	script	#172_sec_boss	HIDDEN_WARP_NPC,{
 	end;
 OnSummon:
-	monster 'map_herbs$,169,79,"Kappa",20620,1, instance_npcname("#172_sec_boss") + "::OnBossKill";
+	monster 'map_herbs$,169,79,"卡帕",20620,1, instance_npcname("#172_sec_boss") + "::OnBossKill";
 	'boss_gid = $@mobid[0];
 	donpcevent instance_npcname("#172_sec_boss") + "::OnShield";
 	end;
 OnSummonHard:
-	monster 'map_herbs$,275,80,"Lambda",20621,1, instance_npcname("#172_sec_boss") + "::OnBossKill";
+	monster 'map_herbs$,275,80,"兰姆达",20621,1, instance_npcname("#172_sec_boss") + "::OnBossKill";
 	'boss_gid = $@mobid[0];
 	donpcevent instance_npcname("#172_sec_boss") + "::OnShield";
 	end;
