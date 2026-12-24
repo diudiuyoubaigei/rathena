@@ -41,3 +41,4 @@
 	BUILDIN_DEF(cz_achievement,"i"),
 	BUILDIN_DEF(cz_save,""),
 	BUILDIN_DEF(cz_track,"i"),
+	BUILDIN_DEF(cz_set_find,"si"),

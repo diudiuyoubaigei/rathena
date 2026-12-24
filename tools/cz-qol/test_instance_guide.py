@@ -210,7 +210,7 @@ class InstanceGuide(unittest.TestCase):
                 continue
             self.assertNotRegex(text, r'instance_check_party\([^,()]*(?:\([^()]*\))?,\s*(?:[2-9]|1\d)', path)  # one player may open it
             created |= {names[n] for n in re.findall(r'"([^"\n]+)"', text) if n in names}
-        self.assertEqual({i for i, d in GUIDE.items() if d['open'] and i != 900}, created - {900})
+        self.assertEqual({i for i, d in GUIDE.items() if d['open'] and i < 900}, created - {900, 901})
 
     def test_entrances_and_cooldowns_exist(self):
         spots = set()
@@ -223,7 +223,7 @@ class InstanceGuide(unittest.TestCase):
                 self.assertIn((e['map'], str(e['x']), str(e['y'])), spots, d['name'])
             if d.get('cooldown'):
                 self.assertIn(str(d['cooldown']['quest']), limits, d['name'])
-            if d['open'] and i != 900:
+            if d['open'] and i < 900:
                 self.assertTrue(d['entrances'] and d['party']['min'] == 1)
 
     def test_engine_connects_exactly_the_marked_ones(self):

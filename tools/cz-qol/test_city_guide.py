@@ -162,8 +162,7 @@ class CityGuide(unittest.TestCase):
         self.assertIn('候场时直接离开聊天室', BOOK)
 
     def test_local_references_and_optional_desks(self):
-        for hint in ('流派加点', '属性窗口', '亲自点「＋」', '装备衣柜', '本机参考', '手动换装',
-                     '试穿常用搭配', '常用光效', '带齐原件', '公会大厅', '亲友模式',
+        for hint in ('流派加点', '属性窗口', '亲自点「＋」', '流派衣柜（160,185）或 @czset', '公会大厅', '亲友模式',
                      '托管柜台（176,189）能寄售、拍卖和收购', '看同款', '家园接待员（158,189）或 @czhome'):
             self.assertIn(hint, BOOK)
 

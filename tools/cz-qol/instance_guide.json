@@ -77,5 +77,6 @@
 {"id": 77, "name": "飞空艇毁灭", "open": false, "kind": "未开放", "friends": false, "reason": "服务器里还没有这个副本的内容，进不去。"},
 {"id": 78, "name": "模拟战斗", "open": false, "kind": "未开放", "friends": false, "reason": "服务器里还没有这个副本的内容，进不去。"},
 {"id": 79, "name": "幽深森林", "open": true, "kind": "剧情", "friends": false, "entrances": [{"npc": "可疑的光", "map": "pay_fild09", "x": 108, "y": 346, "use": "开本、入场"}], "level": {"min": 0, "max": 0}, "cooldown": null, "party": {"min": 1, "leader_only": true}, "solo": true, "need": "多兰族转职魂灵师的任务", "reason": "一个人的转职剧情，怪物本来就按一个人设计，不用调难度。"},
-{"id": 900, "name": "我的小屋", "open": true, "kind": "小屋", "friends": false, "reason": "自己的房子，不打怪。"}
+{"id": 900, "name": "我的小屋", "open": true, "kind": "小屋", "friends": false, "reason": "自己的房子，不打怪。"},
+{"id": 901, "name": "公会大厅", "open": true, "kind": "大厅", "friends": false, "reason": "公会自己的地方，不打怪。"}
 ]
