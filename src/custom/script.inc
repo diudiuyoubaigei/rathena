@@ -173,3 +173,26 @@ BUILDIN_FUNC(cz_look) {
 	pc_set_costume_view(sd);
 	return SCRIPT_CMD_SUCCESS;
 }
+
+// cz_guild_tidy(): merge equal piles of the guild storage and put it in order. Returns the slots freed,
+// -1 somebody has it open, -2 it is being loaded: ask again in a moment.
+BUILDIN_FUNC(cz_guild_tidy) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	script_pushint(st,cz_guild::tidy_store(*sd));
+	return SCRIPT_CMD_SUCCESS;
+}
+// cz_guild_store(<level>): the player's guild gets the guild storage skill up to this level, free of skill points.
+BUILDIN_FUNC(cz_guild_store) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	if (sd->guild) cz_guild::grant_store(sd->status.guild_id,cap_value(script_getnum(st,2),1,5));
+	return SCRIPT_CMD_SUCCESS;
+}
+// cz_save(): save the character now. For payments whose other half is already in the database.
+BUILDIN_FUNC(cz_save) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	chrif_save(sd,CSAVE_INVENTORY|CSAVE_CART);
+	return SCRIPT_CMD_SUCCESS;
+}

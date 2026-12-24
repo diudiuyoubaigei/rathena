@@ -3,8 +3,12 @@
 
 #include "guild.hpp"
 
+#include <algorithm>
 #include <cstdlib>
+#include <cstring>
+#include <map>
 #include <memory>
+#include <vector>
 
 #include <common/cbasetypes.hpp>
 #include <common/database.hpp>
@@ -22,6 +26,7 @@
 #include "battle.hpp"
 #include "channel.hpp"
 #include "clif.hpp"
+#include "cz_guild.hpp"
 #include "instance.hpp"
 #include "intif.hpp"
 #include "log.hpp"
@@ -1297,6 +1302,7 @@ int32 guild_member_withdraw(int32 guild_id, uint32 account_id, uint32 char_id, i
 				pc_setpos_savepoint( *sd );
 			}
 		}
+		cz_guild::leave_hall(*sd);
 
 		clif_name_area(sd); //Update display name [Skotlex]
 		status_change_end(sd,SC_LEADERSHIP);
@@ -2161,6 +2167,7 @@ int32 guild_broken(int32 guild_id,int32 flag) {
 			sd->status.guild_id=0;
 			sd->guild = nullptr;
 			sd->state.gmaster_flag = 0;
+			cz_guild::leave_hall(*sd);
 			clif_guild_broken( *sd, 0 );
 			clif_name_area(sd); // [LuzZza]
 			status_change_end(sd,SC_LEADERSHIP);
@@ -2761,3 +2768,5 @@ void do_final_guild(void) {
 
 	aFree(guild_flags);/* never empty; created on boot */
 }
+
+#include "cz_guild.inc"

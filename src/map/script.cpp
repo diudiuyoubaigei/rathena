@@ -41,6 +41,7 @@
 #include "chrif.hpp"
 #include "clan.hpp"
 #include "clif.hpp"
+#include "cz_guild.hpp"
 #include "cz_instance.hpp"
 #include "date.hpp" // date type enum, date_get()
 #include "duel.hpp"

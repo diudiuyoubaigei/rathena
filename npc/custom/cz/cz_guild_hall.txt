@@ -1,0 +1,539 @@
+//===== cz 服务器 =============================================
+//= 公会大厅：每个公会一间，大家捐金币或材料，资金够了逐级开放里面的便利。
+//= 数据在 cz_guild、cz_guild_member、cz_guild_mark 三张表，公会解散时一起删除。
+//= 可用资金 = 所有人的捐献总和 - 升级花掉的。
+//= $@cz_gh_i<公会> 是开着的那一间；屋里没人 5 分钟后自动收起，下次进再开。
+//=============================================================
+job3_rune03	mapflag	town
+job3_rune03	mapflag	nobranch
+job3_rune03	mapflag	nosave	prontera,174,183
+
+-	script	cz_gh_data	-1,{
+	end;
+OnInit:
+	setarray .cost[1], 100000, 300000, 600000, 800000, 1200000;
+	setarray .perk$[1], "休息泉和公会仓库", "记录墙", "传送师", "公共工位", "仓库整理";
+	setarray .more$[1],
+		"休息泉免费回满并给祝福；公会仓库 200 格，大家共用。",
+		"记下公会打倒的首领、通过的副本和每位成员的成绩。",
+		"免费去各个城市和适合你等级的练级地。",
+		"精炼、免费修理和鉴定，打造、料理和制药材料随时买。",
+		"一键合并同类、按种类排好，公会仓库加到 400 格。";
+	// 能捐的材料和每个折算多少资金。店里能随便买到的不收。
+	setarray .item[0], 984, 985, 756, 757, 999, 998, 1003, 1002, 1019, 7053, 518, 514, 578, 510, 509, 508, 507, 511;
+	setarray .value[0], 2000, 2000, 400, 400, 1500, 200, 500, 100, 100, 800, 500, 200, 200, 200, 200, 100, 50, 50;
+	bindatcmd "czguild", strnpcinfo(3) + "::OnHall", 0, 100;
+	end;
+OnHall:
+	callfunc "F_CzHallGo";
+	end;
+// 公会成员带头打倒首领、公会有人在场时通过副本，由 src/map/cz_guild.inc 触发
+OnBoss:
+	query_sql("INSERT INTO `cz_guild_member` (`guild_id`,`char_id`,`bosses`) VALUES (" + getcharid(2) + "," + getcharid(0) + ",1) ON DUPLICATE KEY UPDATE `bosses`=`bosses`+1");
+	callfunc "F_CzGuildMark", 1, @cz_gh_kill, getmonsterinfo(@cz_gh_kill, MOB_NAME);
+	end;
+OnClear:
+	callfunc "F_CzGuildMark", 2, @cz_gh_clear, instance_live_info(ILI_NAME, @cz_gh_room);
+	end;
+}
+
+// 在记录墙上记一笔：1 首领，2 副本；编号；名字
+function	script	F_CzGuildMark	{
+	.@key$ = "`guild_id`=" + getcharid(2) + " AND `kind`=" + getarg(0) + " AND `ref`=" + getarg(1);
+	.@old = query_sql("SELECT `times` FROM `cz_guild_mark` WHERE " + .@key$, .@times);
+	query_sql("INSERT INTO `cz_guild_mark` (`guild_id`,`kind`,`ref`,`char_id`,`name`) VALUES (" + getcharid(2) + "," + getarg(0) + "," + getarg(1) + "," + getcharid(0) + ",'" + escape_sql(getarg(2)) + "') ON DUPLICATE KEY UPDATE `times`=`times`+1");
+	if (!.@old) callfunc "F_CzGuildTell", strcharinfo(0) + " 带头" + (getarg(0) == 1 ? "打倒了" : "通过了") + "「" + getarg(2) + "」，全公会第一次！已记到大厅的记录墙上。";
+	return;
+}
+
+// 告诉所有在线的公会成员
+function	script	F_CzGuildTell	{
+	getguildmember getcharid(2), 1, .@cid;
+	getguildmember getcharid(2), 2, .@aid;
+	for (.@i = 0; .@i < getarraysize(.@cid); .@i++)
+		if (isloggedin(.@aid[.@i], .@cid[.@i])) dispbottom "[公会大厅] " + getarg(0), 0xFFD700, .@cid[.@i];
+	return;
+}
+
+// callfunc("F_CzGuildMoney", <公会>, <级数变量>, <累计捐献变量>, <可用资金变量>)
+function	script	F_CzGuildMoney	{
+	query_sql("SELECT IFNULL(MAX(`level`),0), IFNULL(MAX(`spent`),0), (SELECT IFNULL(SUM(`gift`),0) FROM `cz_guild_member` WHERE `guild_id`=" + getarg(0) + ") FROM `cz_guild` WHERE `guild_id`=" + getarg(0), .@level, .@spent, .@total);
+	set getarg(1), .@level;
+	set getarg(2), .@total;
+	set getarg(3), .@total - .@spent;
+	return;
+}
+
+// 现有成员的角色编号，用逗号连好，给数据库查询用
+function	script	F_CzGuildCids	{
+	getguildmember getcharid(2), 1, .@cid;
+	.@list$ = "0";
+	for (.@i = 0; .@i < getarraysize(.@cid); .@i++) .@list$ += "," + .@cid[.@i];
+	return .@list$;
+}
+
+// 在外面就进自己公会的大厅，在大厅里就离开。走成了返回 1
+function	script	F_CzHallGo	{
+	.@g = getcharid(2);
+	if (!.@g) {
+		dispbottom "[公会大厅] 你还没有公会。加入或建立公会后就能进来。";
+		return 0;
+	}
+	.@id = getd("$@cz_gh_i" + .@g);
+	if (instance_live_info(ILI_OWNER, .@id) != .@g) .@id = 0;
+	getmapxy .@map$, .@x, .@y, BL_PC;
+	if (.@id) {
+		if (.@map$ == instance_mapname("job3_rune03", .@id)) {
+			callfunc "F_CzHallOut";
+			return 1;
+		}
+	}
+	if (!getmapflag(.@map$, mf_town) || Hp <= 0) {
+		dispbottom "[公会大厅] 请回到城里再进大厅。";
+		return 0;
+	}
+	if (!.@id) {
+		.@id = instance_create("CZ Guild Hall", IM_NONE, .@g);
+		if (.@id <= 0) {
+			dispbottom "[公会大厅] 大厅暂时进不去，请稍后再试。";
+			return 0;
+		}
+		setd "$@cz_gh_i" + .@g, .@id;
+		setinstancevar 'guild, .@g, .@id;
+	}
+	// 从别的房间过来的不记，那间房可能会收起
+	@cz_gh_from$ = strpos(.@map$, "#") < 0 ? .@map$ : "";
+	@cz_gh_x = .@x;
+	@cz_gh_y = .@y;
+	if (instance_enter("CZ Guild Hall", 39, 33, getcharid(0), .@id) == IE_OK) return 1;
+	dispbottom "[公会大厅] 大厅暂时进不去，请稍后再试。";
+	return 0;
+}
+
+function	script	F_CzHallOut	{
+	if (@cz_gh_from$ != "") warp @cz_gh_from$, @cz_gh_x, @cz_gh_y;
+	else warp "prontera", 174, 183;
+	return;
+}
+
+// 大厅里每样东西的第一步：是不是本公会的人，级数够不够。callfunc("F_CzHallOk", <要几级>, <谁在说话>)，返回级数
+function	script	F_CzHallOk	{
+	if (getcharid(2) != 'guild) {
+		dispbottom "[公会大厅] 这里只接待本公会的成员。";
+		callfunc "F_CzHallOut";
+		end;
+	}
+	callfunc "F_CzGuildMoney", 'guild, .@level, .@total, .@fund;
+	if (.@level < getarg(0)) {
+		mes "[" + getarg(1) + "]";
+		mes "大厅升到 " + getarg(0) + " 级才开放这里，现在是 " + .@level + " 级。";
+		mes "去找公会管家捐些金币或材料，资金够了就能升级。";
+		close;
+	}
+	return .@level;
+}
+
+job3_rune03,39,28,0	script	大门::cz_gh_door	45,1,1,{
+OnTouch:
+	callfunc "F_CzHallOut";
+	end;
+}
+
+job3_rune03,39,45,4	script	公会管家::cz_gh_keeper	4_M_JOB_KNIGHT1,{
+L_Main:
+	if (.@again) clear;
+	.@again = 1;
+	callfunc "F_CzHallOk", 0, "公会管家";
+	callfunc "F_CzGuildMoney", 'guild, .@level, .@total, .@fund;
+	copyarray .@cost[0], getvariableofnpc(.cost[0], "cz_gh_data"), 6;
+	copyarray .@perk$[0], getvariableofnpc(.perk$[0], "cz_gh_data"), 6;
+	copyarray .@more$[0], getvariableofnpc(.more$[0], "cz_gh_data"), 6;
+	.@next = .@level + 1;
+	mes "[公会管家]";
+	mes getguildname('guild) + "的大厅 " + .@level + " 级，公会资金 " + callfunc("F_InsertComma", .@fund) + " 金币。";
+	if (.@next > 5) mes "大厅已经升满了。再捐也会记在名次上。";
+	else {
+		mes "再升一级要 " + callfunc("F_InsertComma", .@cost[.@next]) + " 金币资金，开放「" + .@perk$[.@next] + "」。";
+		mes .@more$[.@next];
+	}
+	.@boss = is_guild_leader() || guild_has_permission(GUILD_PERM_EXPEL);
+	switch (select("捐金币:捐材料:捐献名次:" + (.@next <= 5 && .@boss ? "升级大厅" : "") + ":大厅每级有什么:离开")) {
+	case 1: goto L_Gold;
+	case 2: goto L_Items;
+	case 3: goto L_Rank;
+	case 4: goto L_Upgrade;
+	case 5:
+		clear;
+		for (.@i = 1; .@i <= 5; .@i++) mes .@i + " 级 " + .@perk$[.@i] + (.@i <= .@level ? "（已开放）" : "（" + callfunc("F_InsertComma", .@cost[.@i]) + "）") + "：" + .@more$[.@i];
+		mes "升级由会长，或职位能踢人的成员来点。大厅只给方便，不加战斗能力。";
+		next;
+		goto L_Main;
+	}
+	close;
+
+L_Gold:
+	clear;
+	mes "[公会管家]";
+	mes "你有 " + callfunc("F_InsertComma", Zeny) + " 金币，想捐多少？输入 0 返回。";
+	mes "捐给公会后不能退回。";
+	if (input(.@n, 0, Zeny) == 1) {
+		mes "你身上没有这么多金币。";
+		next;
+		goto L_Gold;
+	}
+	if (!.@n) goto L_Main;
+	if (select("捐 " + callfunc("F_InsertComma", .@n) + " 金币:返回") != 1) goto L_Main;
+	if (getcharid(2) != 'guild) goto L_Main;
+	if (Zeny < .@n) {
+		mes "你身上的金币不够了，没有捐。";
+		next;
+		goto L_Main;
+	}
+	if (!callsub(L_Record, .@n)) goto L_Failed;
+	Zeny -= .@n;
+	cz_save;
+	goto L_Thanks;
+
+L_Items:
+	clear;
+	copyarray .@item[0], getvariableofnpc(.item[0], "cz_gh_data"), getarraysize(getvariableofnpc(.item[0], "cz_gh_data"));
+	copyarray .@value[0], getvariableofnpc(.value[0], "cz_gh_data"), getarraysize(.@item);
+	deletearray .@row[0];
+	.@menu$ = "";
+	.@k = 0;
+	.@sum = 0;
+	for (.@i = 0; .@i < getarraysize(.@item); .@i++) {
+		.@have[.@i] = countitem(.@item[.@i]);
+		if (!.@have[.@i]) continue;
+		.@row[.@k] = .@i;
+		.@k++;
+		.@sum += .@have[.@i] * .@value[.@i];
+		.@menu$ += getitemname(.@item[.@i]) + " " + .@have[.@i] + " 个，每个算 " + .@value[.@i] + ":";
+	}
+	mes "[公会管家]";
+	if (!.@k) {
+		mes "你身上没有能捐的材料。收这些：";
+		for (.@i = 0; .@i < getarraysize(.@item); .@i++) .@list$ += (.@i ? "、" : "") + getitemname(.@item[.@i]);
+		mes .@list$ + "。";
+		.@list$ = "";
+		next;
+		goto L_Main;
+	}
+	mes "这些材料可以换成公会资金，捐出后不能退回。";
+	.@pick = select(.@menu$ + "全部捐出，共算 " + callfunc("F_InsertComma", .@sum) + ":返回") - 1;
+	if (.@pick > .@k) goto L_Main;
+	if (.@pick < .@k) {
+		.@i = .@row[.@pick];
+		.@k = 1;
+		.@row[0] = .@i;
+		mes "捐几个" + getitemname(.@item[.@i]) + "？你有 " + .@have[.@i] + " 个，输入 0 返回。";
+		if (input(.@n, 0, .@have[.@i]) == 1) {
+			mes "你没有这么多" + getitemname(.@item[.@i]) + "。";
+			next;
+			goto L_Items;
+		}
+		if (!.@n) goto L_Items;
+		.@have[.@i] = .@n;
+		.@sum = .@n * .@value[.@i];
+	}
+	if (select("捐出，算 " + callfunc("F_InsertComma", .@sum) + " 资金:返回") != 1) goto L_Items;
+	if (getcharid(2) != 'guild) goto L_Main;
+	for (.@j = 0; .@j < .@k; .@j++) {
+		if (countitem(.@item[.@row[.@j]]) >= .@have[.@row[.@j]]) continue;
+		mes "你身上的材料变少了，没有捐。请重新选。";
+		next;
+		goto L_Items;
+	}
+	if (!callsub(L_Record, .@sum)) goto L_Failed;
+	for (.@j = 0; .@j < .@k; .@j++) delitem .@item[.@row[.@j]], .@have[.@row[.@j]];
+	cz_save;
+	.@n = .@sum;
+	goto L_Thanks;
+
+L_Record:
+	return query_sql("INSERT INTO `cz_guild_member` (`guild_id`,`char_id`,`gift`) VALUES (" + 'guild + "," + getcharid(0) + "," + getarg(0) + ") ON DUPLICATE KEY UPDATE `gift`=`gift`+" + getarg(0)) >= 0;
+
+L_Thanks:
+	specialeffect2 EF_COIN;
+	if (.@n >= 10000) callfunc "F_CzGuildTell", strcharinfo(0) + " 给公会捐了 " + callfunc("F_InsertComma", .@n) + " 资金。";
+	else dispbottom "[公会大厅] 你给公会捐了 " + .@n + " 资金。";
+	goto L_Main;
+
+L_Failed:
+	mes "账本暂时记不上，没有收你的东西。请稍后再试。";
+	next;
+	goto L_Main;
+
+L_Rank:
+	clear;
+	.@n = query_sql("SELECT c.`name`, m.`gift` FROM `cz_guild_member` m JOIN `char` c ON c.`char_id`=m.`char_id` WHERE m.`guild_id`=" + 'guild + " AND m.`gift`>0 AND m.`char_id` IN (" + callfunc("F_CzGuildCids") + ") ORDER BY m.`gift` DESC, m.`char_id` LIMIT 15", .@name$, .@gift);
+	mes "[捐献名次]";
+	if (.@n <= 0) mes "还没有人捐过。";
+	for (.@i = 0; .@i < .@n; .@i++) mes "第 " + (.@i + 1) + " 名 " + .@name$[.@i] + "：" + callfunc("F_InsertComma", .@gift[.@i]);
+	mes "累计收到 " + callfunc("F_InsertComma", .@total) + "，还没花的 " + callfunc("F_InsertComma", .@fund) + "。";
+	next;
+	goto L_Main;
+
+L_Upgrade:
+	clear;
+	mes "[公会管家]";
+	if (.@fund < .@cost[.@next]) {
+		mes "资金还差 " + callfunc("F_InsertComma", .@cost[.@next] - .@fund) + " 金币，大家再捐一些吧。";
+		next;
+		goto L_Main;
+	}
+	mes "花 " + callfunc("F_InsertComma", .@cost[.@next]) + " 公会资金升到 " + .@next + " 级，开放「" + .@perk$[.@next] + "」？";
+	if (select("升级:再想想") != 1) goto L_Main;
+	if (getcharid(2) != 'guild || !(is_guild_leader() || guild_has_permission(GUILD_PERM_EXPEL))) goto L_Main;
+	// 可能有人同时在升级
+	callfunc "F_CzGuildMoney", 'guild, .@now, .@total, .@fund;
+	if (.@now != .@level || .@fund < .@cost[.@next]) goto L_Main;
+	if (query_sql("INSERT INTO `cz_guild` (`guild_id`,`level`,`spent`) VALUES (" + 'guild + ",1," + .@cost[.@next] + ") ON DUPLICATE KEY UPDATE `level`=`level`+1, `spent`=`spent`+" + .@cost[.@next]) < 0) goto L_Failed;
+	if (.@next == 1) cz_guild_store 1;
+	if (.@next == 5) cz_guild_store 3;
+	specialeffect2 EF_ANGEL;
+	callfunc "F_CzGuildTell", "大厅升到 " + .@next + " 级，开放「" + .@perk$[.@next] + "」！输入 @czguild 进去看看。";
+	goto L_Main;
+}
+
+job3_rune03,49,38,4	script	休息泉::cz_gh_spring	4_ENERGY_BLUE,{
+	callfunc "F_CzHallOk", 1, "休息泉";
+	percentheal 100, 100;
+	sc_end SC_POISON;
+	sc_end SC_CURSE;
+	sc_end SC_SILENCE;
+	sc_end SC_BLIND;
+	sc_end SC_CONFUSION;
+	sc_end SC_BLEEDING;
+	sc_start SC_BLESSING, 240000, 10;
+	sc_start SC_INCREASEAGI, 240000, 10;
+	specialeffect2 EF_HEAL2;
+	specialeffect2 EF_BLESSING;
+	dispbottom "[休息泉] 生命和魔力回满，祝福和加速持续 4 分钟。";
+	end;
+}
+
+job3_rune03,52,43,4	script	公会仓库员::cz_gh_store	4_F_KAFRA1,{
+	.@level = callfunc("F_CzHallOk", 1, "公会仓库员");
+	.@want = .@level >= 5 ? 3 : 1;
+	if (getgdskilllv('guild, "GD_GUILD_STORAGE") < .@want) {
+		cz_guild_store .@want;
+		mes "[公会仓库员]";
+		mes "仓库正在布置，过几秒再来找我。";
+		close;
+	}
+	if (!guild_has_permission(GUILD_PERM_STORAGE)) {
+		mes "[公会仓库员]";
+		mes "你的职位还不能用公会仓库。";
+		mes "请会长打开公会窗口的职位页，给你的职位勾上仓库权限。";
+		close;
+	}
+	switch (select("打开公会仓库:" + (.@level >= 5 ? "整理仓库" : "整理仓库（大厅 5 级开放）") + ":最近谁存取了什么:离开")) {
+	case 1: goto L_Open;
+	case 2:
+		break;
+	case 3: goto L_Log;
+	default: end;
+	}
+	mes "[公会仓库员]";
+	if (.@level < 5) {
+		mes "大厅升到 5 级，我就能帮大家整理。";
+		close;
+	}
+	// 仓库还没读进来时要等一下
+	for (.@i = 0; .@i < 15; .@i++) {
+		if (getcharid(2) != 'guild) end;
+		if (!guild_has_permission(GUILD_PERM_STORAGE)) end;
+		.@freed = cz_guild_tidy();
+		if (.@freed != -2) break;
+		sleep2 300;
+	}
+	if (.@freed < 0) {
+		mes .@freed == -1 ? "有人正开着公会仓库，等他关上再整理。" : "仓库一时没拿到，请稍后再试。";
+		close;
+	}
+	mes "整理好了：" + (.@freed ? "合并同类，腾出 " + .@freed + " 格，" : "没有可以合并的，") + "已按药品、装备、卡片、材料排好。";
+	if (select("打开看看:离开") != 1) close;
+	close2;
+L_Open:
+	if (getcharid(2) != 'guild) end;
+	switch (guildopenstorage()) {
+	case GSTORAGE_OPEN: end;
+	case GSTORAGE_NO_PERMISSION:
+		dispbottom "[公会仓库] 你的职位不能用公会仓库。";
+		end;
+	default: dispbottom "[公会仓库] 有人正在用，等他关上再开。";
+	}
+	end;
+
+L_Log:
+	mes "[最近存取]";
+	.@n = query_sql("SELECT DATE_FORMAT(`time`,'%m-%d %H:%i'), `name`, `nameid`, `amount` FROM `guild_storage_log` WHERE `guild_id`=" + 'guild + " ORDER BY `id` DESC LIMIT 15", .@time$, .@name$, .@id, .@amount);
+	if (.@n <= 0) mes "还没有人存取过。";
+	for (.@i = 0; .@i < .@n; .@i++) mes .@time$[.@i] + " " + .@name$[.@i] + (.@amount[.@i] < 0 ? " 取出 " : " 存入 ") + getitemname(.@id[.@i]) + " " + max(.@amount[.@i], -.@amount[.@i]) + " 个";
+	close;
+}
+
+job3_rune03,45,45,4	script	记录墙::cz_gh_wall	4_BOARD3,{
+	callfunc "F_CzHallOk", 2, "记录墙";
+L_Main:
+	if (.@again) clear;
+	.@again = 1;
+	mes "[" + getguildname('guild) + "的记录墙]";
+	mes "公会每一次漂亮仗都写在这里。";
+	.@kind = select("打倒的首领:通过的副本:成员风采:离开");
+	if (.@kind == 3) goto L_Members;
+	if (.@kind > 2) close;
+	.@n = query_sql("SELECT m.`ref`, m.`name`, m.`times`, DATE_FORMAT(m.`first_at`,'%Y-%m-%d'), IFNULL(c.`name`,'已离开的成员') FROM `cz_guild_mark` m LEFT JOIN `char` c ON c.`char_id`=m.`char_id` WHERE m.`guild_id`=" + 'guild + " AND m.`kind`=" + .@kind + " ORDER BY m.`first_at` DESC, m.`ref` LIMIT 200", .@ref, .@name$, .@times, .@day$, .@who$);
+	if (.@n <= 0) {
+		clear;
+		mes .@kind == 1 ? "还没有打倒过首领。下次记得叫上大家！" : "还没有通过副本。组队去闯一个吧！";
+		next;
+		goto L_Main;
+	}
+	.@p = 0;
+L_Page:
+	clear;
+	mes "[" + (.@kind == 1 ? "打倒的首领" : "通过的副本") + "] 共 " + .@n + " 个";
+	for (.@i = .@p; .@i < min(.@n, .@p + 8); .@i++)
+		mes .@name$[.@i] + "，" + .@times[.@i] + " 次。首次 " + .@day$[.@i] + "，" + .@who$[.@i] + " 带头。";
+	switch (select((.@p + 8 < .@n ? "下一页" : "") + ":" + (.@p ? "上一页" : "") + ":返回")) {
+	case 1:
+		.@p += 8;
+		goto L_Page;
+	case 2:
+		.@p -= 8;
+		goto L_Page;
+	}
+	goto L_Main;
+
+L_Members:
+	.@n = query_sql("SELECT c.`name`, c.`base_level`, c.`class`, IFNULL(m.`bosses`,0), IFNULL(m.`gift`,0), (SELECT COUNT(*) FROM `achievement` a WHERE a.`char_id`=c.`char_id` AND a.`completed`>'2000-01-01') FROM `char` c LEFT JOIN `cz_guild_member` m ON m.`char_id`=c.`char_id` AND m.`guild_id`=" + 'guild + " WHERE c.`char_id` IN (" + callfunc("F_CzGuildCids") + ") ORDER BY c.`base_level` DESC, c.`char_id` LIMIT 80", .@name$, .@lv, .@class, .@bosses, .@gift, .@feats);
+	.@p = 0;
+L_MemberPage:
+	clear;
+	mes "[成员风采] 共 " + .@n + " 人";
+	for (.@i = .@p; .@i < min(.@n, .@p + 6); .@i++) {
+		mes "^0000FF" + .@name$[.@i] + "^000000 " + .@lv[.@i] + " 级 " + jobname(.@class[.@i]);
+		mes "带头打倒首领 " + .@bosses[.@i] + " 次，成就 " + .@feats[.@i] + " 个，捐献 " + callfunc("F_InsertComma", .@gift[.@i]) + "。";
+	}
+	switch (select((.@p + 6 < .@n ? "下一页" : "") + ":" + (.@p ? "上一页" : "") + ":返回")) {
+	case 1:
+		.@p += 6;
+		goto L_MemberPage;
+	case 2:
+		.@p -= 6;
+		goto L_MemberPage;
+	}
+	goto L_Main;
+}
+
+job3_rune03,33,45,4	script	传送师::cz_gh_warp	4_F_TELEPORTER,{
+	callfunc "F_CzHallOk", 3, "传送师";
+	switch (select("适合我等级的练级地:去城市:" + (lastwarp$ != "" ? "上次去的地方" : "") + ":全部地点（野外、地下城、副本门口）:离开")) {
+	case 1: goto L_Train;
+	case 2: break;
+	case 3:
+		.@map$ = lastwarp$;
+		.@x = lastwarpx;
+		.@y = lastwarpy;
+		goto L_Go;
+	case 4:
+		if (getcharid(2) == 'guild) doevent "Warper::OnGuildHall";
+	default: end;
+	}
+	.@pick = select(implode(.city$, ":") + ":离开") - 1;
+	if (.@pick >= getarraysize(.city$)) end;
+	.@map$ = .cmap$[.@pick];
+	.@x = .cx[.@pick];
+	.@y = .cy[.@pick];
+	goto L_Go;
+
+L_Train:
+	// 地点按怪物等级从低到高排，取自己等级附近的 7 个
+	.@size = getarraysize(.map$);
+	for (.@n = 0; .@n < .@size && .lv[.@n] <= BaseLevel; .@n++);
+	.@from = max(0, min(.@size - 7, .@n - 5));
+	.@to = .@from + 7;
+L_List:
+	.@menu$ = "";
+	for (.@i = .@from; .@i < .@to; .@i++) .@menu$ += .name$[.@i] + "（怪物 " + .lv[.@i] + " 级起）:";
+	mes "[传送师]";
+	mes "你现在 " + BaseLevel + " 级。去哪里练？";
+	.@pick = select(.@menu$ + "离开" + (.@to - .@from < .@size ? ":列出全部" : "")) - 1;
+	if (.@pick == .@to - .@from + 1) {
+		.@from = 0;
+		.@to = .@size;
+		clear;
+		goto L_List;
+	}
+	if (.@pick >= .@to - .@from) close;
+	.@pick += .@from;
+	.@map$ = .map$[.@pick];
+	.@x = .x[.@pick];
+	.@y = .y[.@pick];
+L_Go:
+	if (getcharid(2) != 'guild) end;
+	lastwarp$ = .@map$;
+	lastwarpx = .@x;
+	lastwarpy = .@y;
+	warp .@map$, .@x, .@y;
+	end;
+OnInit:
+	setarray .city$[0], "普隆德拉", "伊斯鲁得", "吉芬", "斐扬", "梦罗克", "艾尔贝塔", "艾尔帕兰", "朱诺", "克魔岛", "里希塔乐镇", "艾音布罗克", "毁葛", "拉赫", "维恩斯", "汶巴拉", "马兰岛", "艾尔迪卡斯特斯", "摩拉", "洛阳", "天津", "昆仑", "圣诞村";
+	setarray .cmap$[0], "prontera", "izlude", "geffen", "payon", "morocc", "alberta", "aldebaran", "yuno", "comodo", "lighthalzen", "einbroch", "hugel", "rachel", "veins", "umbala", "malangdo", "dicastes01", "mora", "louyang", "amatsu", "gonryun", "xmas";
+	setarray .cx[0], 155, 128, 119, 179, 156, 28, 140, 157, 209, 158, 64, 96, 130, 216, 97, 140, 198, 55, 217, 198, 160, 147;
+	setarray .cy[0], 183, 146, 59, 100, 93, 234, 131, 51, 143, 92, 200, 145, 110, 123, 153, 114, 187, 146, 100, 84, 120, 134;
+	// 普隆德拉传送师的落点；等级是当地常见怪物的最低等级
+	setarray .map$[0], "prt_fild08", "gef_fild00", "pay_fild01", "prt_fild00", "pay_dun00", "pay_fild08", "pay_fild07", "pay_fild09", "gef_fild02", "iz_dun00";
+	setarray .map$[10], "gef_fild03", "iz_dun01", "iz_dun02", "orcsdun01", "orcsdun02", "moc_pryd03", "pay_dun02", "pay_dun03", "um_fild02", "um_fild01";
+	setarray .map$[20], "um_fild03", "gl_church", "ein_fild08", "gef_fild06", "ein_dun01", "ein_dun02", "gl_chyard", "gl_sew03", "mag_dun02", "rockrdg1";
+	setarray .map$[30], "juperos_01", "gl_knt01", "juperos_02", "dic_dun01", "dic_dun02", "thor_v03", "rockmi1", "gl_cas02_", "sp_rudus2", "ver_eju";
+	setarray .map$[40], "mag_dun03", "sp_rudus3", "gl_cas01_", "ein_dun03", "nif_dun01", "sp_rudus4", "amicitia1", "amicitia2", "nif_dun02";
+	setarray .name$[0], "普隆德拉南门", "吉芬原野 0", "斐扬森林 1", "普隆德拉原野 0", "斐扬洞窟一层", "斐扬森林 8", "斐扬森林 7", "斐扬森林 9";
+	setarray .name$[8], "吉芬原野 2", "海底洞窟一层", "吉芬原野 3", "海底洞窟二层", "海底洞窟三层", "兽人洞窟一层", "兽人洞窟二层", "金字塔三层";
+	setarray .name$[16], "斐扬洞窟三层", "斐扬洞窟四层", "汶巴拉原野 2", "汶巴拉原野 1", "汶巴拉原野 3", "古城修道院", "艾音布罗克原野 8", "吉芬原野 6";
+	setarray .name$[24], "艾音矿山一层", "艾音矿山二层", "古城墓地", "古城下水道三层", "熔岩洞窟二层", "基瓦瓦沙漠 1", "尤佩罗斯一层", "古城骑士团一层";
+	setarray .name$[32], "尤佩罗斯二层", "甲虫洞穴一层", "甲虫洞穴二层", "托尔火山三层", "岩石山矿场", "噩梦古城二层", "鲁杜斯二层", "尤佩罗斯东部遗迹";
+	setarray .name$[40], "熔岩洞窟三层", "鲁杜斯三层", "古城深渊一层", "艾音矿山三层", "尼芙菲姆一层", "鲁杜斯四层", "阿米西提亚一层", "阿米西提亚二层";
+	setarray .name$[48], "尼芙菲姆二层";
+	setarray .lv[0], 1, 5, 8, 13, 17, 18, 29, 32, 38, 40, 45, 45, 48, 51, 54, 55, 58, 64, 67, 68, 76, 80, 81, 86, 90;
+	setarray .lv[25], 96, 98, 104, 105, 110, 113, 115, 121, 130, 136, 138, 141, 151, 164, 165, 174, 176, 184, 188, 213, 213, 227, 243, 253;
+	setarray .x[0], 187, 46, 158, 208, 21, 137, 200, 201, 195, 168, 257, 253, 236, 32, 21, 100, 19, 155, 223, 217, 237, 156, 173, 248, 22;
+	setarray .x[25], 292, 147, 171, 47, 38, 53, 150, 37, 364, 101, 34, 247, 104, 185, 146, 118, 366, 199, 269, 145, 378, 253, 145, 150;
+	setarray .y[0], 218, 199, 206, 227, 183, 189, 177, 224, 212, 168, 192, 252, 204, 170, 185, 92, 63, 159, 221, 206, 215, 7, 214, 158, 14;
+	setarray .y[25], 290, 15, 283, 30, 246, 247, 15, 63, 44, 141, 272, 19, 31, 258, 215, 113, 207, 29, 279, 90, 178, 244, 278, 20;
+	end;
+}
+
+job3_rune03,27,43,4	script	精炼师::cz_gh_refine	4_M_DWARF,{
+	callfunc "F_CzHallOk", 4, "精炼师";
+	refineui();
+	end;
+}
+
+job3_rune03,27,38,4	script	修理匠::cz_gh_repair	4_M_REPAIR,{
+	callfunc "F_CzHallOk", 4, "修理匠";
+	while (getbrokenid(.@broken + 1)) .@broken++;
+	.@unknown = identifyall(0);
+	mes "[修理匠]";
+	if (!.@broken && !.@unknown) {
+		mes "你的装备都好好的，也没有要鉴定的东西。";
+		close;
+	}
+	mes "坏了 " + .@broken + " 件，没鉴定 " + .@unknown + " 件。公会成员免费，都弄好了。";
+	if (.@broken) repairall;
+	if (.@unknown) identifyall;
+	close;
+}
+
+job3_rune03,30,40,4	script	材料商::cz_gh_shop	4_F_JOB_BLACKSMITH,{
+	callfunc "F_CzHallOk", 4, "材料商";
+	.@pick = select("买打造材料:买料理和制药材料:离开");
+	if (.@pick > 2 || getcharid(2) != 'guild) end;
+	callshop .@pick == 1 ? "cz_gh_forge" : "cz_gh_kitchen", 1;
+	end;
+}
+// 只卖别处店里本来就有、价钱一样的东西
+-	shop	cz_gh_forge	-1,612:-1,613:-1,614:-1,615:-1,986:-1,987:-1,988:-1,1010:-1,1011:-1
+-	shop	cz_gh_kitchen	-1,512:-1,513:-1,515:-1,516:-1,535:-1,517:-1,519:-1,579:-1,713:-1,1092:-1,1093:-1,7134:-1

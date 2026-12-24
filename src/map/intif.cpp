@@ -18,6 +18,7 @@
 #include "chrif.hpp"
 #include "clan.hpp"
 #include "clif.hpp"
+#include "cz_guild.hpp"
 #include "elemental.hpp"
 #include "guild.hpp"
 #include "homunculus.hpp"
@@ -1505,7 +1506,7 @@ int32 intif_parse_LoadGuildStorage(int32 fd)
 	int32 guild_id, flag;
 
 	guild_id = RFIFOL(fd,8);
-	flag = RFIFOL(fd,12);
+	flag = RFIFOB(fd,12);
 	if (guild_id <= 0)
 		return 0;
 
@@ -1536,6 +1537,7 @@ int32 intif_parse_LoadGuildStorage(int32 fd)
 	}
 
 	memcpy(gstor,RFIFOP(fd,13),sizeof(struct s_storage));
+	cz_guild::sort_store(*gstor);
 	if( flag )
 		storage_guild_storageopen(sd);
 
@@ -1549,6 +1551,10 @@ int32 intif_parse_LoadGuildStorage(int32 fd)
  */
 int32 intif_parse_SaveGuildStorage(int32 fd)
 {
+	if (RFIFOB(fd,10)) { // Not written: keep it dirty, so the next save tries again
+		if (auto* gstor = guild2storage2(RFIFOL(fd,6))) gstor->dirty = true;
+		return 1;
+	}
 	storage_guild_storagesaved(/*RFIFOL(fd,2), */RFIFOL(fd,6));
 	return 1;
 }

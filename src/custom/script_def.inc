@@ -25,3 +25,6 @@
 	BUILDIN_DEF(cz_farm_care,"ii"),
 	BUILDIN_DEF(cz_farm_claim,"i"),
 	BUILDIN_DEF(cz_farm_harvest,""),
+	BUILDIN_DEF(cz_guild_tidy,""),
+	BUILDIN_DEF(cz_guild_store,"i"),
+	BUILDIN_DEF(cz_save,""),
