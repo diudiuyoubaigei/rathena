@@ -66,14 +66,14 @@ cz_save::Result cz_char::market_payout(const Transaction& tx, Image& image, int3
 	if (p.trade.kind)
 		result = cz_market::stage_trade(*sql_handle,k,p,parties,bag,wallet,image.status.zeny,
 			schema_config.char_db,schema_config.inventory_db,gate == 1);
-	else if (p.item_id) result = cz_market::stage_material(*sql_handle,k,p,bag,schema_config.inventory_db);
+	else if (p.goods.nameid) result = cz_market::stage_goods(*sql_handle,k,p,bag,schema_config.inventory_db);
 	else result = cz_market::stage_payout(*sql_handle,k,p,wallet,image.status.zeny,schema_config.char_db);
 	if (result != Result::committed) return result;
 	return !changes_pack(p) || bump(k,inv) ? Result::committed : Result::retry;
 }
 
 namespace cz_desk {
-static Status conduct(int32 fd, const Request& q, Reply& out) {
+static Status conduct(int32 fd, const Request& q, const std::vector<t_itemid>& names, Reply& out) {
 	if (!valid(q)) return Status::stale;
 	cz_char::Transaction tx;
 	cz_char::Fence fence;
@@ -93,20 +93,23 @@ static Status conduct(int32 fd, const Request& q, Reply& out) {
 	Status status;
 	if (q.mode == Mode::cancel) status = release_order(*sql_handle,viewer,q);
 	else if (q.mode == Mode::receipt) status = receipt(*sql_handle,viewer,q);
-	else status = browse(*sql_handle,viewer,q,out);
+	else status = browse(*sql_handle,viewer,q,names,out);
 	if (status != Status::ok && status != Status::released && status != Status::not_released) return status;
 	if (!tx.commit()) return release_mode(q.mode) ? Status::uncertain : Status::unavailable;
 	return status;
 }
 
 static bool receive(int32 fd) {
-	if (RFIFOREST(fd) < 4 || RFIFOW(fd,0) != request || RFIFOW(fd,2) != 4+sizeof(Request) ||
-		RFIFOREST(fd) < 4+sizeof(Request)) return false;
+	if (RFIFOREST(fd) < 4+sizeof(Request) || RFIFOW(fd,0) != request) return false;
 	Request q{};
 	std::memcpy(&q,RFIFOP(fd,4),sizeof(q));
+	const size_t len = 4+sizeof(q)+q.names*sizeof(t_itemid);
+	if (RFIFOW(fd,2) != len || RFIFOREST(fd) < len) return false;
+	std::vector<t_itemid> names(q.names);
+	if (q.names) std::memcpy(names.data(),RFIFOP(fd,4+sizeof(q)),names.size()*sizeof(t_itemid));
 	Reply out{};
 	Status status;
-	try { status = conduct(fd,q,out); }
+	try { status = conduct(fd,q,names,out); }
 	catch (...) { status = release_mode(q.mode) ? Status::uncertain : Status::unavailable; }
 	if (status != Status::ok) out = {};
 	out.query = q;

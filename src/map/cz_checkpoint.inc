@@ -84,8 +84,8 @@ static bool transmit(Pending& p, bool check);
 #include "cz_move.inc"
 #include "cz_web_request.inc"
 #include "cz_life_farm.inc"
+#include "cz_market_goods.inc"
 #include "cz_market_desk.inc"
-#include "cz_market_material.inc"
 #include "cz_market_payout.inc"
 #include "cz_home_desk.inc"
 #include "cz_home_change.inc"
@@ -112,7 +112,7 @@ static bool store_received(int32 fd) {
 	if (!valid_store(req.key,req.target,snapshot,true) || snapshot.dirty || snapshot.status || dest.dirty || dest.status ||
 		snapshot.state.get != bool(req.mode & STOR_MODE_GET) || snapshot.state.put != bool(req.mode & STOR_MODE_PUT)) { hold(*sd); return true; }
 	if (state.payout) {
-		if (state.payout->housing() || !material_apply(*sd,i,response,snapshot)) hold(*sd);
+		if (state.payout->housing() || !goods_apply(*sd,i,response,snapshot)) hold(*sd);
 		else payout_finish(*sd,1);
 		return true;
 	}

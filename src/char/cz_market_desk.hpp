@@ -10,10 +10,10 @@ using cz_market::Result;
 
 // Called only inside the caller's pinned transaction, after authenticating the
 // actor from the live fence. The extra row is only a next-page sentinel.
-inline Status browse(Sql& db, Party viewer, const Request& q, Reply& out) {
+inline Status browse(Sql& db, Party viewer, const Request& q, const std::vector<t_itemid>& names, Reply& out) {
 	static_assert(page_size + 1 <= cz_market::max_page);
-	if (!valid(q) || release_mode(q.mode) || viewer.account_id != q.key.aid || viewer.char_id != q.key.cid)
-		return Status::stale;
+	if (!valid(q) || release_mode(q.mode) || viewer.account_id != q.key.aid || viewer.char_id != q.key.cid ||
+		names.size() != q.names) return Status::stale;
 	Reply page{};
 	page.query = q;
 	if (q.mode == Mode::claims) {
@@ -21,20 +21,24 @@ inline Status browse(Sql& db, Party viewer, const Request& q, Reply& out) {
 		if (cz_market::list_claims(db,viewer,claims,q.after,page_size+1) != Result::ok) return Status::unavailable;
 		for (const auto& c : claims) {
 			if (page.count == page_size) { page.more = 1; break; }
-			page.rows[page.count++] = {c.ref.id,c.ref.version,c.order_id,0,c.goods.nameid,c.balance,0,0,0,
-				static_cast<uint8>(c.reason),0,0,static_cast<uint8>(c.plain)};
+			page.rows[page.count++] = {c.ref.id,c.ref.version,c.order_id,0,c.balance,0,0,0,0,
+				static_cast<uint8>(c.reason),0,0,0,cz_save::identity(c.goods)};
 		}
 	} else {
 		const auto scope = q.mode == Mode::all ? cz_market::Scope::all :
 			q.mode == Mode::mine ? cz_market::Scope::mine : cz_market::Scope::leading;
+		constexpr uint8 sale = 1 << uint8(cz_market::Kind::fixed) | 1 << uint8(cz_market::Kind::auction);
+		const cz_market::Filter filter{static_cast<uint8>(q.side == Side::sale ? sale :
+			q.side == Side::wanted ? 1 << uint8(cz_market::Kind::request) : 0),q.group,names};
 		std::vector<cz_market::Listing> orders;
-		if (cz_market::list_orders(db,viewer,orders,q.after,page_size+1,scope,q.filter) != Result::ok)
+		if (cz_market::list_orders(db,viewer,orders,q.after,page_size+1,scope,filter) != Result::ok ||
+			(q.names == 1 && cz_market::prices(db,names[0],page.sales,page.lowest,page.wanted) != Result::ok))
 			return Status::unavailable;
 		for (const auto& o : orders) {
 			if (page.count == page_size) { page.more = 1; break; }
-			page.rows[page.count++] = {o.ref.id,o.ref.version,o.ref.id,o.expires_at,o.goods.nameid,
-				static_cast<uint32>(o.goods.amount),o.price,o.high_bid,o.bid_step,static_cast<uint8>(o.kind),o.mine,o.leading,
-				static_cast<uint8>(q.mode == Mode::all && o.eligible),o.gross};
+			page.rows[page.count++] = {o.ref.id,o.ref.version,o.ref.id,o.expires_at,
+				static_cast<uint32>(o.goods.amount),o.price,o.high_bid,o.bid_step,o.gross,static_cast<uint8>(o.kind),o.mine,
+				o.leading,o.open,cz_save::identity(o.goods)};
 		}
 	}
 	if (!matches(page,q)) return Status::unavailable;

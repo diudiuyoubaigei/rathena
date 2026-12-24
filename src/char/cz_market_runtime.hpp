@@ -29,10 +29,10 @@ inline Tables tables() {
 		return Tables::invalid;
 	if (!market) return Tables::absent;
 	// Resolve the complete column sets without fetching any orders or claims.
-	if (market != 2 || Sql_Query(sql_handle, "SELECT %s,%s,created_at,kind,state,price,bid_step,held_zeny,"
+	if (market != 2 || Sql_Query(sql_handle, "SELECT %s,%s,created_at,kind,category,state,price,bid_step,held_zeny,"
 		"gross_zeny,fee_zeny,remaining FROM cz_market_orders LIMIT 0", cz_market::detail::party_columns,
 		cz_market::detail::item_columns) != SQL_SUCCESS || Sql_QueryStr(sql_handle,
-		"SELECT claim_id,version,order_id,source_version,account_id,char_id,reason,balance,created_at "
+		"SELECT claim_id,version,order_id,source_version,account_id,char_id,reason,amount,balance,created_at "
 		"FROM cz_market_claims LIMIT 0") != SQL_SUCCESS) return Tables::invalid;
 	// A claim is the durable receipt for one (order, pre-transition version, reason).
 	if (Sql_QueryStr(sql_handle, "SELECT CONCAT(TABLE_NAME,':',INDEX_NAME,':',GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX)) AS key_spec "

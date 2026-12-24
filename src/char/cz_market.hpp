@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include <common/cz_market_material.hpp>
+#include <common/cz_checkpoint.hpp>
 #include <common/sql.hpp>
 
 namespace cz_market {
@@ -45,15 +45,9 @@ struct Participants {
 	uint64 expires_at = 0;
 };
 
-struct Policy {
-	item_types type = IT_UNKNOWN;
-	bool tradable = false, stackable = false;
-};
-
+// Trade rules, weight and stackability live in the map server's item database; the map
+// has checked them for this very instance before the checkpoint got here.
 struct Hooks {
-	// Trusted server item DB, never request flags. Check availability, trade and
-	// auction restrictions on both the item and its cards, without GM overrides.
-	std::function<Policy(const item&)> policy;
 	// Debit exactly quantity from the locked slot/key, returning the COMPLETE
 	// original row before subtraction. Never reconstruct it from a client packet.
 	std::function<Result(Sql&, Party, uint32 source, uint32 quantity, item& before)> take_item;
@@ -73,6 +67,8 @@ struct Tx {
 struct Post {
 	Kind kind = Kind::fixed;
 	t_itemid nameid = 0;
+	uint8 group = 0; // shelf 1..4
+	bool stacks = false;
 	uint32 source = 0, quantity = 0, hours = 0;
 	uint64 price = 0, bid_step = 0; // whole lot for fixed/auction, per unit for request
 };
@@ -83,8 +79,14 @@ struct Listing {
 	item goods; // amount = remaining; no inventory/creator identifiers
 	uint32 price, bid_step, high_bid;
 	uint64 expires_at;
-	bool mine, leading, eligible;
+	bool mine, leading, open; // open: neither side of the order is on the viewer's account
 	uint32 gross;
+};
+
+struct Filter {
+	uint8 kinds = 0; // bit per kind, 0 = all
+	uint8 group = 0;
+	std::vector<t_itemid> names; // empty = any item
 };
 
 struct Claim {
@@ -93,8 +95,7 @@ struct Claim {
 	Reason reason;
 	uint32 balance; // units for purchase/returned, otherwise Zeny
 	bool splittable;
-	item goods;
-	bool plain{}; // derived before the public preview removes unique and favourite markers
+	item goods; // complete, it is the viewer's own
 };
 
 inline constexpr uint32 max_active = 20, max_page = 50;
@@ -167,51 +168,20 @@ inline bool overlaps(Party a, Party b) {
 }
 
 inline bool allowed(const item& i) {
-	// No rental (even if not yet expired), binding, equipped/switch gear or pet marker.
-	return i.nameid && i.amount > 0 && i.amount <= MAX_AMOUNT && !i.expire_time &&
-		!i.bound && !i.equip && !i.equipSwitch && i.card[0] != 0x0100;
+	return cz_save::free_item(i) && i.amount > 0 && i.amount <= MAX_AMOUNT;
 }
 
-inline bool plain_material(const item& i) {
-	if (!material(i.nameid) || i.identify != 1 || i.refine || i.attribute || i.enchantgrade ||
-		i.favorite || i.unique_id)
-		return false;
-	for (int j = 0; j < MAX_SLOTS; ++j)
-		if (i.card[j])
-			return false;
-	for (int j = 0; j < MAX_ITEM_RDM_OPT; ++j)
-		if (i.option[j].id || i.option[j].value || i.option[j].param)
-			return false;
-	return true;
-}
-
-inline bool permitted(const Hooks& hooks, const item& i, Kind kind, bool& split) {
-	if (!hooks.policy || !allowed(i))
-		return false;
-	const Policy p = hooks.policy(i);
-	if (!p.tradable)
-		return false;
-	switch (p.type) {
-		case IT_HEALING: case IT_USABLE: case IT_ETC: case IT_CARD: case IT_DELAYCONSUME:
-			break;
-		default: // unknown, equipment, pet eggs/armor, cash items
-			return false;
-	}
-	split = p.stackable && !i.unique_id;
-	if (kind == Kind::request)
-		return p.type == IT_ETC && split && plain_material(i);
-	return split || i.amount == 1;
-}
-
-inline Result escrow_item(const Tx& tx, Kind kind, t_itemid nameid, uint32 source,
-	uint32 quantity, item& goods, bool& split) {
-	if (!tx.hooks.take_item || !tx.hooks.policy)
+// Anything that does not stack, or carries a serial number, moves as one whole slot.
+inline Result escrow_item(const Tx& tx, t_itemid nameid, uint32 source,
+	uint32 quantity, bool stacks, item& goods, bool& split) {
+	if (!tx.hooks.take_item)
 		return Result::denied;
 	Result r = tx.hooks.take_item(tx.db, tx.actor, source, quantity, goods);
 	if (r != Result::ok)
 		return r;
-	if (goods.nameid != nameid || !permitted(tx.hooks, goods, kind, split) ||
-		quantity > static_cast<uint32>(goods.amount))
+	split = stacks && !goods.unique_id;
+	if (goods.nameid != nameid || !allowed(goods) || quantity > static_cast<uint32>(goods.amount) ||
+		(!split && quantity != static_cast<uint32>(goods.amount)))
 		return Result::denied;
 	goods.id = 0; // never reuse the source inventory primary key
 	goods.amount = static_cast<int16>(quantity);
@@ -229,13 +199,15 @@ inline item preview(item i) {
 
 // equip, equip_switch, expire_time and bound must be zero at admission; the
 // zero-initialized item restores them. The database row id is not item identity.
-inline constexpr char item_columns[] =
-	"quantity,splittable,nameid,identify,refine,attribute,favorite,enchantgrade,unique_id,"
-	"card0,card1,card2,card3,option_id0,option_val0,option_parm0,option_id1,option_val1,option_parm1,"
-	"option_id2,option_val2,option_parm2,option_id3,option_val3,option_parm3,option_id4,option_val4,option_parm4";
+#define CZ_INSTANCE_COLUMNS "nameid,identify,refine,attribute,favorite,enchantgrade,unique_id," \
+	"card0,card1,card2,card3,option_id0,option_val0,option_parm0,option_id1,option_val1,option_parm1," \
+	"option_id2,option_val2,option_parm2,option_id3,option_val3,option_parm3,option_id4,option_val4,option_parm4"
+inline constexpr char instance_columns[] = CZ_INSTANCE_COLUMNS; // the same names in the inventory table
+inline constexpr char item_columns[] = "quantity,splittable," CZ_INSTANCE_COLUMNS;
+#undef CZ_INSTANCE_COLUMNS
 
-inline std::string item_values(const item& i, bool split) {
-	std::string values = to_string(i.amount) + "," + to_string(split) + "," + to_string(i.nameid) + "," +
+inline std::string instance_values(const item& i) {
+	std::string values = to_string(i.nameid) + "," +
 		to_string(static_cast<uint8>(i.identify)) + "," + to_string(static_cast<uint8>(i.refine)) + "," +
 		to_string(static_cast<uint8>(i.attribute)) + "," + to_string(static_cast<uint8>(i.favorite)) + "," +
 		to_string(i.enchantgrade) + "," + to_string(i.unique_id);
@@ -245,6 +217,10 @@ inline std::string item_values(const item& i, bool split) {
 		values += "," + to_string(i.option[j].id) + "," + to_string(i.option[j].value) +
 			"," + to_string(static_cast<int8>(i.option[j].param));
 	return values;
+}
+
+inline std::string item_values(const item& i, bool split) {
+	return to_string(i.amount) + "," + to_string(split) + "," + instance_values(i);
 }
 
 inline bool read_item(Row& row, item& i, bool& split) {
@@ -266,7 +242,7 @@ inline bool read_item(Row& row, item& i, bool& split) {
 		i.option[j].value = row.get<int16>();
 		i.option[j].param = static_cast<char>(row.get<int8>());
 	}
-	return row.ok && allowed(i) && flag <= 1 && (split ? !i.unique_id : i.amount == 1);
+	return row.ok && allowed(i) && flag <= 1 && (split ? !i.unique_id : i.amount == 1 || i.unique_id);
 }
 
 inline constexpr char party_columns[] =
@@ -303,7 +279,7 @@ inline bool read_order(Row& row, Order& o) {
 		return false;
 	const uint64 quantity = o.goods.amount;
 	if (o.kind == Kind::request)
-		return !o.step && !o.leader.valid() && o.split && plain_material(o.goods) &&
+		return !o.step && !o.leader.valid() && o.split && cz_save::plain_material(o.goods) &&
 			quantity * o.price <= MAX_ZENY && o.held == uint64(o.remaining) * o.price &&
 			o.gross == (quantity - o.remaining) * o.price && o.fee == o.gross / 50;
 	if (o.remaining != quantity || o.gross || o.fee)
@@ -338,10 +314,7 @@ inline Result trade_order(const Tx& tx, Ref expected, Kind kind, Order& o) {
 	Result r = lock(tx.db, expected, o);
 	if (r != Result::ok)
 		return r;
-	bool split = false;
-	if (o.kind != kind || overlaps(tx.actor, o.owner) || !permitted(tx.hooks, o.goods, kind, split) || split != o.split)
-		return Result::denied;
-	return Result::ok;
+	return o.kind != kind || overlaps(tx.actor, o.owner) ? Result::denied : Result::ok;
 }
 
 // The guarded write rechecks database time after any lock wait or asset callback.
@@ -357,9 +330,9 @@ inline Result advance(Sql& db, const Order& o, State state) {
 inline Result deliver(Sql& db, const Order& o, Party to, Reason reason, uint32 amount) {
 	if (!to.valid() || !amount || amount > MAX_ZENY)
 		return Result::invalid;
-	return change(db, "INSERT INTO cz_market_claims (order_id,source_version,account_id,char_id,reason,balance,created_at) VALUES (" +
+	return change(db, "INSERT INTO cz_market_claims (order_id,source_version,account_id,char_id,reason,amount,balance,created_at) VALUES (" +
 		to_string(o.ref.id) + "," + to_string(o.ref.version) + "," + to_string(to.account_id) + "," +
-		to_string(to.char_id) + "," + to_string(static_cast<uint8>(reason)) + "," + to_string(amount) + ",UNIX_TIMESTAMP())");
+		to_string(to.char_id) + "," + to_string(static_cast<uint8>(reason)) + "," + to_string(amount) + "," + to_string(amount) + ",UNIX_TIMESTAMP())");
 }
 
 // Fee = floor(cumulative executed Zeny * 2 / 100). Charge only the delta on
@@ -409,7 +382,6 @@ inline bool read_claim(Row& row, Claim& c) {
 		if (c.balance > static_cast<uint32>(c.goods.amount))
 			return false;
 		c.goods.amount = static_cast<int16>(c.balance);
-		c.plain = c.splittable && allowed(c.goods) && plain_material(c.goods);
 	} else if (c.reason == Reason::refund || c.reason == Reason::proceeds) {
 		c.goods = {};
 		c.splittable = true;
@@ -440,12 +412,12 @@ inline bool read_claim(Row& row, Claim& c) {
 	created = {};
 	if (!tx.enabled)
 		return Result::disabled;
-	if (!tx.actor.valid() || !p.nameid || !p.quantity || p.quantity > MAX_AMOUNT ||
+	if (!tx.actor.valid() || !p.nameid || p.group < 1 || p.group > 4 || !p.quantity || p.quantity > MAX_AMOUNT ||
 		(p.hours != 24 && p.hours != 72) || !p.price || p.price > MAX_ZENY ||
 		(p.kind != Kind::fixed && p.kind != Kind::request && p.kind != Kind::auction) ||
 		(p.kind == Kind::auction ? (!p.bid_step || p.bid_step > MAX_ZENY) : p.bid_step != 0))
 		return Result::invalid;
-	if (p.kind == Kind::request && (!material(p.nameid) || p.price * p.quantity > MAX_ZENY))
+	if (p.kind == Kind::request && (!p.stacks || p.price * p.quantity > MAX_ZENY))
 		return Result::invalid;
 
 	// Current read, not a repeatable-read snapshot. The caller's account lock
@@ -464,21 +436,21 @@ inline bool read_claim(Row& row, Claim& c) {
 	bool split = false;
 	uint32 held = 0;
 	if (p.kind == Kind::request) {
-		goods.nameid = p.nameid;
+		goods = cz_save::bare(p.nameid);
 		goods.amount = static_cast<int16>(p.quantity);
-		goods.identify = 1;
-		if (!tx.hooks.take_zeny || !detail::permitted(tx.hooks, goods, p.kind, split))
+		split = true;
+		if (!tx.hooks.take_zeny)
 			return Result::denied;
 		held = static_cast<uint32>(p.price * p.quantity);
 		r = tx.hooks.take_zeny(tx.db, tx.actor, held);
 	} else {
-		r = detail::escrow_item(tx, p.kind, p.nameid, p.source, p.quantity, goods, split);
+		r = detail::escrow_item(tx, p.nameid, p.source, p.quantity, p.stacks, goods, split);
 	}
 	if (r != Result::ok)
 		return r;
-	r = detail::change(tx.db, std::string("INSERT INTO cz_market_orders (kind,account_id,char_id,created_at,expires_at,") +
+	r = detail::change(tx.db, std::string("INSERT INTO cz_market_orders (kind,category,account_id,char_id,created_at,expires_at,") +
 		"price,bid_step,held_zeny,remaining," + detail::item_columns + ") VALUES (" + to_string(static_cast<uint8>(p.kind)) +
-		"," + to_string(tx.actor.account_id) + "," + to_string(tx.actor.char_id) + ",UNIX_TIMESTAMP(),UNIX_TIMESTAMP()+" +
+		"," + to_string(p.group) + "," + to_string(tx.actor.account_id) + "," + to_string(tx.actor.char_id) + ",UNIX_TIMESTAMP(),UNIX_TIMESTAMP()+" +
 		to_string(p.hours * 3600u) + "," + to_string(p.price) + "," + to_string(p.bid_step) + "," + to_string(held) +
 		"," + to_string(p.quantity) + "," + detail::item_values(goods, split) + ")");
 	if (r != Result::ok)
@@ -507,10 +479,11 @@ inline bool read_claim(Row& row, Claim& c) {
 		return Result::invalid;
 	item supplied{};
 	bool split = false;
-	r = detail::escrow_item(tx, o.kind, o.goods.nameid, source, quantity, supplied, split);
+	r = detail::escrow_item(tx, o.goods.nameid, source, quantity, o.split, supplied, split);
 	if (r != Result::ok)
 		return r;
-	// Both snapshots are canonical plain_material, so the order template is exact.
+	if (!cz_save::identical(supplied, o.goods))
+		return Result::denied; // the buyer receives a copy of the order's template
 	const uint64 gross = uint64(quantity) * o.price;
 	if (gross > o.held)
 		return Result::invalid;
@@ -579,10 +552,9 @@ inline bool read_claim(Row& row, Claim& c) {
 
 // Explicit exact amount. On insufficient capacity the handler rolls back and
 // the same claim/version remains available for a smaller request or later retry.
-// The counter may take only an entire unchanged row. Other callers keep
-// the existing explicit-quantity contract. Check under the very same row lock.
-struct WholeClaim { uint64 order; Reason reason; t_itemid material_id = 0; };
-[[nodiscard]] inline Result claim(const Tx& tx, Ref expected, uint64 amount, const WholeClaim* whole = nullptr) {
+// Check the row the character was shown under the very same row lock.
+struct Shown { uint64 order; Reason reason; item goods; };
+[[nodiscard]] inline Result claim(const Tx& tx, Ref expected, uint64 amount, const Shown& shown) {
 	if (!tx.actor.valid() || !expected.id || !expected.version || expected.version == UINT64_MAX || !amount)
 		return Result::invalid;
 	using std::to_string;
@@ -595,13 +567,8 @@ struct WholeClaim { uint64 order; Reason reason; t_itemid material_id = 0; };
 		return Result::not_found;
 	if (c.ref.id != expected.id || c.ref.version != expected.version)
 		return Result::stale;
-	if (whole) {
-		if (c.order_id != whole->order || c.reason != whole->reason || c.balance != amount ||
-			c.goods.nameid != whole->material_id) return Result::stale;
-		if (whole->material_id) {
-			if (!c.plain || (c.reason != Reason::purchase && c.reason != Reason::returned)) return Result::stale;
-		} else if (c.reason != Reason::proceeds && c.reason != Reason::refund) return Result::stale;
-	}
+	if (c.order_id != shown.order || c.reason != shown.reason || !cz_save::identical(c.goods, shown.goods))
+		return Result::stale;
 	if (amount > c.balance || (!c.splittable && amount != c.balance))
 		return Result::invalid;
 	if (c.goods.nameid) {
@@ -612,7 +579,7 @@ struct WholeClaim { uint64 order; Reason reason; t_itemid material_id = 0; };
 	} else {
 		if (!tx.hooks.give_zeny)
 			return Result::denied;
-		r = tx.hooks.give_zeny(tx.db, tx.actor, whole ? c.balance : static_cast<uint32>(amount));
+		r = tx.hooks.give_zeny(tx.db, tx.actor, static_cast<uint32>(amount));
 	}
 	if (r != Result::ok)
 		return r;
@@ -643,31 +610,54 @@ struct WholeClaim { uint64 order; Reason reason; t_itemid material_id = 0; };
 	return Result::ok;
 }
 
-// Keyset pagination, after_id=0 for the first page. Discard output on non-ok.
-[[nodiscard]] inline Result list_orders(Sql& db, Party viewer, std::vector<Listing>& out, uint64 after_id = 0,
-	uint32 limit = max_page, Scope scope = Scope::all, t_itemid nameid = 0) {
+// Newest first; a search goes item by item, the best price first. Skip the rows already seen.
+[[nodiscard]] inline Result list_orders(Sql& db, Party viewer, std::vector<Listing>& out, uint64 skip = 0,
+	uint32 limit = max_page, Scope scope = Scope::all, const Filter& filter = {}) {
 	out.clear();
 	if (!viewer.valid() || !limit || limit > max_page)
 		return Result::invalid;
 	using std::to_string;
-	std::string query = detail::order_query() + " AND expires_at>UNIX_TIMESTAMP() AND order_id>" + to_string(after_id);
+	std::string query = detail::order_query() + " AND expires_at>UNIX_TIMESTAMP()";
 	if (scope == Scope::mine)
 		query += " AND account_id=" + to_string(viewer.account_id) + " AND char_id=" + to_string(viewer.char_id);
 	else if (scope == Scope::leading)
 		query += " AND bid_account_id=" + to_string(viewer.account_id) + " AND bid_char_id=" + to_string(viewer.char_id);
 	else if (scope != Scope::all)
 		return Result::invalid;
-	if (nameid)
-		query += " AND nameid=" + to_string(nameid);
-	return detail::rows(db, query + " ORDER BY order_id LIMIT " + to_string(limit), [&](detail::Row& row) {
+	if (filter.kinds)
+		query += " AND (" + to_string(filter.kinds) + ">>kind)&1";
+	if (filter.group)
+		query += " AND category=" + to_string(filter.group);
+	if (!filter.names.empty()) {
+		query += " AND nameid IN (";
+		for (const auto id : filter.names)
+			query += to_string(id) + ",";
+		query.back() = ')';
+	}
+	query += " ORDER BY ";
+	if (!filter.names.empty())
+		query += "nameid,FIELD(kind,1,3,2),IF(kind=2,-price,GREATEST(price,held_zeny)/quantity),";
+	query += "order_id DESC LIMIT " + to_string(skip) + "," + to_string(limit);
+	return detail::rows(db, query, [&](detail::Row& row) {
 		detail::Order o;
 		if (!detail::read_order(row, o))
 			return false;
 		o.goods.amount = static_cast<int16>(o.remaining);
 		out.push_back({o.ref, o.kind, detail::preview(o.goods), o.price, o.step, o.leader.valid() ? o.held : 0,
 			o.expires_at, detail::same(viewer, o.owner), detail::same(viewer, o.leader),
-			!detail::overlaps(viewer,o.owner) && !detail::overlaps(viewer,o.leader) &&
-			o.split && detail::allowed(o.goods) && detail::plain_material(o.goods), o.gross});
+			!detail::overlaps(viewer,o.owner) && !detail::overlaps(viewer,o.leader), o.gross});
+		return true;
+	});
+}
+
+// The market of one item, see cz_desk::Reply.
+[[nodiscard]] inline Result prices(Sql& db, t_itemid nameid, uint32& sales, uint64& lowest, uint32& wanted) {
+	return detail::rows(db, "SELECT COUNT(IF(kind=1,1,NULL)),IFNULL(MIN(IF(kind=1,price*100 DIV quantity,NULL)),0),"
+		"IFNULL(MAX(IF(kind=2,price,NULL)),0) FROM cz_market_orders WHERE state=0 AND expires_at>UNIX_TIMESTAMP() AND nameid=" +
+		std::to_string(nameid), [&](detail::Row& row) {
+		sales = row.get<uint32>();
+		lowest = row.get<uint64>();
+		wanted = row.get<uint32>();
 		return true;
 	});
 }
@@ -682,7 +672,6 @@ struct WholeClaim { uint64 order; Reason reason; t_itemid material_id = 0; };
 		Claim c{};
 		if (!detail::read_claim(row, c))
 			return false;
-		c.goods = detail::preview(c.goods);
 		out.push_back(c);
 		return true;
 	});

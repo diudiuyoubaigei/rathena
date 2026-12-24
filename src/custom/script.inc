@@ -33,9 +33,9 @@ BUILDIN_FUNC(cz_home_do) {
 		script_getnum64(st,4),script_getnum64(st,5)));
 }
 
-// One numeric filter and a page action, never an actor/character or an order ID.
-BUILDIN_FUNC(cz_market_page) {
-	const auto code = cz_map::desk_call(*st, script_getnum64(st,2), script_getnum64(st,3), script_getnum64(st,4));
+// The market counter (cz_market_desk.txt). A page or a deal answers after the char server
+// did; the script line simply runs again then.
+static int32 cz_market_result(script_state* st, int32 code) {
 	if (code == cz_map::desk_wait) st->state = RERUNLINE;
 	else {
 		st->state = RUN;
@@ -43,7 +43,22 @@ BUILDIN_FUNC(cz_market_page) {
 	}
 	return SCRIPT_CMD_SUCCESS;
 }
-
+// cz_market_page(<mode>, <action>, <side>, <group>, <item id>, "<part of a name>")
+BUILDIN_FUNC(cz_market_page) {
+	return cz_market_result(st,cz_map::desk_call(*st,script_getnum64(st,2),script_getnum64(st,3),
+		script_getnum64(st,4),script_getnum64(st,5),script_getnum64(st,6),script_getstr(st,7)));
+}
+// cz_market_bag(<group>, <page>, "<part of a name>"): what the visitor can sell (group 5: by name), or with group 0 cannot
+BUILDIN_FUNC(cz_market_bag) {
+	script_pushint(st,cz_map::market_bag(*st,script_getnum64(st,2),script_getnum64(st,3),script_getstr(st,4)));
+	return SCRIPT_CMD_SUCCESS;
+}
+// cz_market_find("<part of a name>", <page>): what a buy request can ask for
+BUILDIN_FUNC(cz_market_find) {
+	script_pushint(st,cz_map::market_find(*st,script_getstr(st,2),script_getnum64(st,3)));
+	return SCRIPT_CMD_SUCCESS;
+}
+// cz_market_quote(<kind>, <row>, <bag slot or item id>, <amount>, <price>, <step>, <hours>)
 // The preview is read-only; confirm consumes the server-held quote and takes no price or row.
 BUILDIN_FUNC(cz_market_quote) {
 	script_pushint(st,cz_map::market_quote(*st,script_getnum64(st,2),script_getnum64(st,3),script_getnum64(st,4),
@@ -51,35 +66,11 @@ BUILDIN_FUNC(cz_market_quote) {
 	return SCRIPT_CMD_SUCCESS;
 }
 BUILDIN_FUNC(cz_market_confirm) {
-	const auto code = cz_map::market_confirm(*st);
-	if (code == cz_map::desk_wait) st->state = RERUNLINE;
-	else {
-		st->state = RUN;
-		script_pushint(st,code);
-	}
-	return SCRIPT_CMD_SUCCESS;
+	return cz_market_result(st,cz_map::market_confirm(*st));
 }
-
-// The last two arguments echo the displayed terms, never an amount to award.
-BUILDIN_FUNC(cz_market_payout) {
-	const auto code = cz_map::payout_call(*st, script_getnum64(st,2), script_getnum64(st,3), script_getnum64(st,4));
-	if (code == cz_map::desk_wait) st->state = RERUNLINE;
-	else {
-		st->state = RUN;
-		script_pushint(st,code);
-	}
-	return SCRIPT_CMD_SUCCESS;
-}
-
-BUILDIN_FUNC(cz_market_material) {
-	const auto id = script_getnum64(st,5);
-	const auto code = id > 0 ? cz_map::payout_call(*st,script_getnum64(st,2),script_getnum64(st,3),script_getnum64(st,4),id) : -3;
-	if (code == cz_map::desk_wait) st->state = RERUNLINE;
-	else {
-		st->state = RUN;
-		script_pushint(st,code);
-	}
-	return SCRIPT_CMD_SUCCESS;
+// cz_market_claim(<row>, <amount>)
+BUILDIN_FUNC(cz_market_claim) {
+	return cz_market_result(st,cz_map::market_claim(*st,script_getnum64(st,2),script_getnum64(st,3)));
 }
 
 // Check full-width script arguments before narrowing them to the wire format.

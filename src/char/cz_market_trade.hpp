@@ -25,12 +25,8 @@ inline cz_save::Result stage_trade(Sql& db, const cz_save::Key& k, const cz_save
 	const bool supply = cz_save::sends_goods(p);
 	const item* stack = nullptr;
 	if (supply) {
-		for (const auto& it : bag) {
-			if (it.nameid != p.item_id) continue;
-			if (stack || it.id <= 0 || it.amount != p.before || !detail::allowed(it) || !detail::plain_material(it))
-				return Save::changed;
-			stack = &it;
-		}
+		for (const auto& it : bag)
+			if (it.id > 0 && it.amount == p.before && cz_save::identical(it,p.goods)) { stack = &it; break; }
 		if (!stack) return Save::changed;
 	}
 	if (!t.hours) {
@@ -44,17 +40,11 @@ inline cz_save::Result stage_trade(Sql& db, const cz_save::Key& k, const cz_save
 		if (got != Result::ok || o.ref.id != ref.id || !detail::same(o.owner,parties.owner) ||
 			!detail::same(o.leader,parties.leader) || o.expires_at != parties.expires_at || o.kind != kind ||
 			o.price != t.listed || o.remaining != t.remaining || o.step != t.step || o.gross != t.gross ||
-			(o.leader.valid() ? o.held : 0u) != t.high || o.goods.nameid != p.item_id ||
-			!o.split || !detail::allowed(o.goods) || !detail::plain_material(o.goods)) return Save::changed;
+			(o.leader.valid() ? o.held : 0u) != t.high ||
+			!cz_save::identical(detail::preview(o.goods),p.goods)) return Save::changed;
 	}
 	bool debited = false;
 	Hooks hooks{};
-	// The map has checked the live Renewal DB for this exact material, twice.
-	// Never certify a substitute or an item made plain only for display.
-	hooks.policy = [&](const item& it) {
-		return it.nameid == p.item_id && detail::allowed(it) && detail::plain_material(it)
-			? Policy{IT_ETC,true,true} : Policy{};
-	};
 	if (stack) {
 		hooks.take_item = [&](Sql& conn, Party owner, uint32 source, uint32 qty, item& original) {
 			if (&conn != &db || debited || !detail::same(actor,owner) || source != uint32(stack->id) ||
@@ -64,7 +54,7 @@ inline cz_save::Result stage_trade(Sql& db, const cz_save::Key& k, const cz_save
 			const auto statement = qty == p.before ? "DELETE FROM " + name :
 				"UPDATE " + name + " SET amount=" + to_string(p.before-qty);
 			const auto result = detail::change(conn,statement + " WHERE char_id=" + to_string(k.cid) +
-				" AND id=" + to_string(stack->id) + " AND nameid=" + to_string(p.item_id) +
+				" AND id=" + to_string(stack->id) + " AND nameid=" + to_string(p.goods.nameid) +
 				" AND amount=" + to_string(p.before) + " LIMIT 1");
 			debited = result == Result::ok;
 			return result;
@@ -84,7 +74,7 @@ inline cz_save::Result stage_trade(Sql& db, const cz_save::Key& k, const cz_save
 	Result result;
 	if (t.hours) {
 		Ref created;
-		result = publish(tx,{kind,p.item_id,source,p.balance,t.hours,t.price,t.step},created);
+		result = publish(tx,{kind,p.goods.nameid,p.group,p.stacks != 0,source,p.balance,t.hours,t.price,t.step},created);
 	} else if (kind == Kind::fixed) result = buy(tx,ref);
 	else if (kind == Kind::request) result = fill(tx,ref,source,p.balance);
 	else result = bid(tx,ref,t.price);
