@@ -6,6 +6,7 @@
 
 #include <common/cbasetypes.hpp>
 
+#include "cz_mercenary.hpp"
 #include "status.hpp" // struct status_data, struct status_change
 #include "unit.hpp" // struct unit_data
 
@@ -54,6 +55,7 @@ struct s_mercenary_data : public block_list {
 	int32 contract_timer;
 
 	unsigned devotion_flag : 1;
+	cz_merc::State cz; // only used by the mercenaries of the city guide
 };
 
 struct view_data * mercenary_get_viewdata(uint16 class_);

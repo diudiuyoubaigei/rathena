@@ -10935,7 +10935,7 @@ void clif_parse_LoadEndAck(int32 fd,map_session_data *sd)
 			skill_unit_move(sd->hd,gettick(),1); // apply land skills immediately
 	}
 
-	if( sd->md ) {
+	if( sd->md && !cz_merc::absent(*sd->md) ) {
 		if(map_addblock(sd->md))
 			return;
 		clif_spawn(sd->md);
@@ -15755,8 +15755,11 @@ void clif_parse_HomMoveToMaster(int32 fd, map_session_data *sd){
 	block_list *bl = nullptr;
 	struct unit_data *ud = nullptr;
 
-	if( sd->md && sd->md->id == id )
+	if( sd->md && sd->md->id == id ) {
+		if( cz_merc::command(*sd->md, 0, 0, 0) )
+			return;
 		bl = sd->md;
+	}
 	else if( hom_is_active(sd->hd) && sd->hd->id == id )
 		bl = sd->hd; // Moving Homunculus
 	else
@@ -15778,8 +15781,11 @@ void clif_parse_HomMoveTo(int32 fd, map_session_data *sd){
 
 	RBUFPOS( p->PosDir, 0, &x, &y, nullptr );
 
-	if( sd->md && sd->md->id == p->GID )
+	if( sd->md && sd->md->id == p->GID ) {
+		if( cz_merc::command(*sd->md, 0, x, y) )
+			return;
 		bl = sd->md; // Moving Mercenary
+	}
 	else if( hom_is_active(sd->hd) && sd->hd->id == p->GID )
 		bl = sd->hd; // Moving Homunculus
 	else
@@ -15807,8 +15813,11 @@ void clif_parse_HomAttack(int32 fd,map_session_data *sd)
 
 	if( hom_is_active(sd->hd) && sd->hd->id == id )
 		bl = sd->hd;
-	else if( sd->md && sd->md->id == id )
+	else if( sd->md && sd->md->id == id ) {
+		if( cz_merc::command(*sd->md, target_id, 0, 0) )
+			return;
 		bl = sd->md;
+	}
 	else return;
 
 	unit_attack(bl, target_id, action_type != 0);

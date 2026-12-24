@@ -1308,6 +1308,7 @@ void party_record_damage(block_list& src, block_list& target)
 	}
 	if (src.type == BL_PC && target.type == BL_MOB) {
 		auto& sd = static_cast<map_session_data&>(src);
+		cz_merc::focus(sd, target.id);
 		if (sd.status.party_id && mob_is_training_target(static_cast<mob_data&>(target)))
 			party_record_participation(sd, nullptr);
 	} else if (src.type == BL_MOB && target.type == BL_PC) {

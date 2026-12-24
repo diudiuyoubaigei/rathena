@@ -25,3 +25,7 @@
 	BUILDIN_DEF(cz_farm_care,"ii"),
 	BUILDIN_DEF(cz_farm_claim,"i"),
 	BUILDIN_DEF(cz_farm_harvest,""),
+	BUILDIN_DEF(cz_merc_hire,"iiii"),
+	BUILDIN_DEF(cz_merc_extend,"ii"),
+	BUILDIN_DEF(cz_merc_order,"i"),
+	BUILDIN_DEF(cz_merc_info,"i"),

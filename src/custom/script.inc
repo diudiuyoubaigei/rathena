@@ -173,3 +173,33 @@ BUILDIN_FUNC(cz_look) {
 	pc_set_costume_view(sd);
 	return SCRIPT_CMD_SUCCESS;
 }
+
+// Mercenaries of the city guide, see src/map/cz_mercenary.hpp for the numbers.
+// cz_merc_hire(<role>,<grade>,<minutes>,<zeny>): the price is taken when the contract arrives.
+BUILDIN_FUNC(cz_merc_hire) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	script_pushint(st,cz_merc::hire(*sd,script_getnum(st,2),script_getnum(st,3),script_getnum(st,4),script_getnum(st,5)));
+	return SCRIPT_CMD_SUCCESS;
+}
+// cz_merc_extend(<minutes>,<zeny>)
+BUILDIN_FUNC(cz_merc_extend) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	script_pushint(st,cz_merc::extend(*sd,script_getnum(st,2),script_getnum(st,3)));
+	return SCRIPT_CMD_SUCCESS;
+}
+// cz_merc_order(<1 assist, 2 guard, 3 stay>)
+BUILDIN_FUNC(cz_merc_order) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	script_pushint(st,cz_merc::set_tactic(*sd,script_getnum(st,2)));
+	return SCRIPT_CMD_SUCCESS;
+}
+// cz_merc_info(<0 role, 1 grade, 2 tactic, 3 why it is away, 4 seconds until it is back, 5 HP%, 6 SP%>)
+BUILDIN_FUNC(cz_merc_info) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	script_pushint(st,cz_merc::info(*sd,script_getnum(st,2)));
+	return SCRIPT_CMD_SUCCESS;
+}

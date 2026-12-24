@@ -22,6 +22,7 @@
 #include "chrif.hpp"
 #include "clif.hpp"
 #include "cz_instance.hpp"
+#include "cz_mercenary.hpp"
 #include "elemental.hpp"
 #include "guild.hpp"
 #include "homunculus.hpp"
@@ -2068,6 +2069,11 @@ int64 battle_calc_damage(block_list *src,block_list *bl,struct Damage *d,int64 d
 	if (sd && src->type == BL_MOB && !skill_id && !skill_lv && !d->isspdamage &&
 		(flag & (BF_WEAPONMASK | BF_SKILLMASK)) == (BF_WEAPON | BF_NORMAL))
 		damage = cz_instance::normal_damage(*static_cast<const mob_data*>(src), damage);
+
+	if (src->type == BL_MER)
+		damage = cz_merc::strike(*src, *bl, damage, skill_id);
+	else if (sd && src->type == BL_MOB && damage > 0)
+		damage = cz_merc::share(*sd, *src, damage);
 
 	return damage;
 }

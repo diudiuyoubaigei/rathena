@@ -3,9 +3,11 @@
 
 #include "mercenary.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <vector>
 
 #include <common/cbasetypes.hpp>
 #include <common/malloc.hpp>
@@ -13,15 +15,20 @@
 #include <common/nullpo.hpp>
 #include <common/random.hpp>
 #include <common/showmsg.hpp>
+#include <common/socket.hpp> // last_tick
 #include <common/strlib.hpp>
 #include <common/timer.hpp>
 #include <common/utilities.hpp>
 #include <common/utils.hpp>
 
+#include "battle.hpp"
 #include "clif.hpp"
+#include "duel.hpp"
 #include "intif.hpp"
 #include "itemdb.hpp"
 #include "log.hpp"
+#include "map.hpp"
+#include "mob.hpp"
 #include "npc.hpp"
 #include "party.hpp"
 #include "pc.hpp"
@@ -317,6 +324,8 @@ int32 mercenary_delete(s_mercenary_data *md, int32 reply) {
 			break; 
 	}
 
+	if( md->prev == nullptr ) // Not on the map right now, so unit_remove_map would not free it
+		return unit_free(md, CLR_OUTSIGHT);
 	return unit_remove_map(md, CLR_OUTSIGHT);
 }
 
@@ -360,8 +369,11 @@ bool mercenary_recv_data(s_mercenary *merc, bool flag)
 
 	if( !flag || !db ){ // Not created - loaded - DB info
 		sd->status.mer_id = 0;
+		sd->cz_merc_order = {};
 		return false;
 	}
+	if( !cz_merc::deliver(*sd, *merc, db) )
+		return false;
 
 	s_mercenary_data *md;
 
@@ -377,6 +389,7 @@ bool mercenary_recv_data(s_mercenary *merc, bool flag)
 		md->db = db;
 		memcpy(&md->mercenary, merc, sizeof(s_mercenary));
 		status_set_viewdata(md, md->mercenary.class_);
+		cz_merc::equip(*md);
 		unit_dataset(md);
 		md->ud.dir = sd->ud.dir;
 
@@ -405,7 +418,7 @@ bool mercenary_recv_data(s_mercenary *merc, bool flag)
 		mercenary_set_calls(md, 1);
 	sd->status.mer_id = merc->mercenary_id;
 
-	if( md && md->prev == nullptr && sd->prev != nullptr ) {
+	if( md && md->prev == nullptr && sd->prev != nullptr && !cz_merc::absent(*md) ) {
 		if(map_addblock(md))
 			return false;
 		clif_spawn(md);
@@ -442,6 +455,8 @@ void mercenary_heal(s_mercenary_data *md, int32 hp, int32 sp) {
  * @return false for status_damage
  */
 bool mercenary_dead(s_mercenary_data *md) {
+	if( cz_merc::fall(*md) )
+		return false;
 	mercenary_delete(md, 1);
 	return false;
 }
@@ -945,6 +960,7 @@ void do_init_mercenary(void){
 	mercenary_db.load();
 
 	add_timer_func_list(merc_contract_end, "merc_contract_end");
+	cz_merc::init();
 }
 
 /**
@@ -953,3 +969,5 @@ void do_init_mercenary(void){
 void do_final_mercenary(void){
 	mercenary_db.clear();
 }
+
+#include "cz_mercenary.inc"
