@@ -124,7 +124,7 @@ L_Page:
 	.@menu$ = "";
 	for (.@i = .@from; .@i < .@from + 12; .@i++)
 		.@menu$ += (.@i < .@total ? .@line$[.@i] : "") + ":";
-	.@k = select(.@menu$ + (.@total > 12 ? "看下一页" : "") + ":离开");
+	.@k = select(.@menu$ + (.@total <= 12 ? "" : (.@from + 12 < .@total ? "看下一页" : "回第一页")) + ":离开");
 	if (.@k == 13) {
 		.@from = .@from + 12 < .@total ? .@from + 12 : 0;
 		clear;
@@ -240,8 +240,10 @@ function	script	F_CzTreStage	{
 
 // 线索：先说哪张地图的哪一边，走近后圈出 30 格、10 格、5 格的范围，并标在小地图上
 function	script	F_CzTreClue	{
-	if (cz_tre_map$ == "")
-		return "手上没有打开的藏宝图。打怪会掉，普隆德拉 (170,189) 的寻宝人也卖，双击就能开始找。";
+	if (cz_tre_map$ == "") {
+		if (countitem(7962)) return "还没打开藏宝图。包里有 " + countitem(7962) + " 张，双击就能开始找。";
+		return "手上没有藏宝图。打怪会掉，普隆德拉 (170,189) 的寻宝人也卖，双击就能开始找。";
+	}
 	// 改版前的图没有定过宝物；走不到的地点换一处，宝物不变
 	if (!cz_tre_gift) callfunc "F_CzTreGift";
 	if (!checkcell(cz_tre_map$, cz_tre_x, cz_tre_y, cell_chkpass)) {
@@ -452,6 +454,8 @@ OnPCLoginEvent:
 	}
 	if (cz_petexp_end > gettimetick(2))
 		addtimer (cz_petexp_end - gettimetick(2)) * 1000 + 1000, strnpcinfo(3) + "::OnPetHome";
+	else if (!cz_petexp_end && cz_petexp_egg[1])
+		dispbottom "[宠物远征] " + callfunc("F_CzPetStatus");
 	end;
 
 OnPetHome:

@@ -27,10 +27,10 @@ static bool pet_ready(const map_session_data& sd) {
 std::vector<std::pair<int32,uint8>> pet_list(map_session_data& sd) {
 	std::vector<std::pair<int32,uint8>> found;
 	if (!sd.checkpoint.initialised()) return found;
-	const int32 out = sd.pd && sd.status.pet_id > 0 ? sd.pd->pet.pet_id : 0;
-	if (out) found.emplace_back(out,pet_walking);
+	if (sd.pd && sd.status.pet_id > 0) found.emplace_back(sd.status.pet_id,pet_walking);
+	// The egg of a pet that is out stays in the bag, hidden
 	for (const auto& it : sd.inventory.u.items_inventory)
-		if (const int32 id = egg_pet(it); id && id != out && !it.attribute) found.emplace_back(id,pet_bag);
+		if (const int32 id = egg_pet(it); id && id != sd.status.pet_id) found.emplace_back(id,pet_bag);
 	for (const auto& it : sd.storage.u.items_storage)
 		if (const int32 id = egg_pet(it)) found.emplace_back(id,pet_warehouse);
 	std::string query;

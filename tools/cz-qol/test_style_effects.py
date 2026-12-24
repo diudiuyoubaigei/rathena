@@ -6,7 +6,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CLIENT = ROOT.parent / '.ro-mobile-build/touch-src/src/DB/Effects'
+BUILD = '.ro-mobile-build/touch-src/src/DB/Effects'
+# Next to the main checkout; a worktree sits a few directories deeper.
+CLIENT = next((p / BUILD for p in ROOT.parents if (p / BUILD).is_dir()), ROOT.parent / BUILD)
 SOURCE = (ROOT / 'npc/custom/cz/cz_style.txt').read_text(encoding='utf-8')
 EFFECTS = (
     ('花叶', 'EF_FLOWERLEAF', 699, 'STR', 'flower_leaf'),
