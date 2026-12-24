@@ -146,7 +146,6 @@ class CityGuide(unittest.TestCase):
         self.assertIn('权重不是单项概率', TOP[2])
         self.assertIn('周章预计经验', TOP[16])
         self.assertIn('只盖章', TOP[16])
-        self.assertIn('单笔空间不足', PAGES[7])
         for section in (TOP[10], PAGES[3]):
             self.assertRegex(section, r'@czdummy [^"\n]*累计伤害')
             self.assertRegex(section, r'第 5 项[^"\n]*独立分段')
@@ -165,7 +164,7 @@ class CityGuide(unittest.TestCase):
     def test_local_references_and_optional_desks(self):
         for hint in ('流派加点', '属性窗口', '亲自点「＋」', '装备衣柜', '本机参考', '手动换装',
                      '试穿常用搭配', '常用光效', '带齐原件', '标出集合旗', '亲友选项以实际开放为准',
-                     '开放时，托管柜台', '本页比价', '仅比本页同款', '家园接待员（158,189）或 @czhome'):
+                     '托管柜台（176,189）能寄售、拍卖和收购', '看同款', '家园接待员（158,189）或 @czhome'):
             self.assertIn(hint, BOOK)
 
 
@@ -314,13 +313,11 @@ class CityGuide(unittest.TestCase):
             self.assertIn(label, TOP[18])
 
     def test_city_guide_sync_reminders(self):
-        # Quote/confirm, arena wait, market 30s window, and single-plot farm confirm.
+        # Quote/confirm, arena wait and single-plot farm confirm.
         self.assertRegex(TOP[1], r'报价会列办理后余额或差额[^"\n]*'
                                 r'确认时会重核具体目标[^"\n]*变化则不扣费')
         self.assertRegex(PAGES[5], r'在 NPC 处等待可看真实剩余秒数[^"\n]*'
                                    r'过期或信息变化不会代你继续应邀[^"\n]*不自动退房')
-        self.assertRegex(PAGES[7], r'托管订单页、本页比价和读取订单后的交易预览，30 秒自最近一次查询起计时[^"\n]*'
-                                   r'新发布在预览前重新查询并从那时起算')
         self.assertRegex(TOP[7], r'播种前会先确认单块种子费和当前余额，'
                                  r'确认后只种选中的一块[^"\n]*不扣款')
         self.assertIn('浇过水的地收成更好。', TOP[7])

@@ -1,6 +1,6 @@
 // Copyright (c) rAthena Dev Teams - Licensed under GNU GPL
-// Offline map-side home dialogue and checkpoint continuation. Compile like
-// test_market_payout_map.cpp (-lz). No server, real sockets, SQL or script VM.
+// Offline map-side home dialogue and checkpoint continuation (link with -lz).
+// No server, real sockets, SQL or script VM.
 #ifdef NDEBUG
 #error This fixture requires assertions
 #endif
