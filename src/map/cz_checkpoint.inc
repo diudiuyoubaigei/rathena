@@ -80,9 +80,13 @@ static bool has_read(const State& state) {
 }
 static void advance(map_session_data& sd);
 static bool transmit(Pending& p, bool check);
+static script_state* fetch_waiter(map_session_data& sd);
+static void fetch_reply(map_session_data& sd, Reason reason);
+constexpr uint32 fetch_nonce = UINT32_MAX; // a dialogue's own request; browsers count up from 1
 #include "cz_warehouse.inc"
 #include "cz_move.inc"
 #include "cz_web_request.inc"
+#include "cz_fetch.inc"
 #include "cz_life_farm.inc"
 #include "cz_market_desk.inc"
 #include "cz_market_material.inc"

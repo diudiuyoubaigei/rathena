@@ -27,6 +27,7 @@ static void finish_web(map_session_data& sd, Reason reason, uint32 total = 0, co
 	w->searching = {};
 	w->opening = {};
 	if (!rows || reason != Reason::ok) w->found = {};
+	if (w->current.nonce == fetch_nonce) { fetch_reply(sd,reason); return; }
 	const WebReply reply{w->current.nonce,w->found.page,total,w->current.action,reason,
 		static_cast<uint8>(w->found.cursor.row != 0),static_cast<uint8>(rows ? rows->size() : 0)};
 	w->response.clear();
@@ -54,6 +55,7 @@ void cancel_view(map_session_data& sd) {
 	w->searching = w->opening = {};
 	w->map = -1;
 	w->response.clear(); // Keep nonce high water across even a same-map warp.
+	fetch_reply(sd,Reason::scene);
 }
 static Reason environment(map_session_data& sd, bool inside = false) {
 	const auto& state = sd.checkpoint;
@@ -67,7 +69,7 @@ static Reason environment(map_session_data& sd, bool inside = false) {
 		!(pc_has_permission(&sd,PC_PERM_TRADE) || pc_has_permission(&sd,PC_PERM_TRADE_UNCONDITIONAL))) return Reason::scene;
 	if (sd.ud.attacktimer != INVALID_TIMER || (!map->getMapFlag(MF_TOWN) && state.combat_tick &&
 		DIFF_TICK(gettick(),state.combat_tick) < 10000)) return Reason::fighting;
-	if (pc_cant_act_without_storage(&sd) || (!inside && sd.state.storage_flag) || sd.st || sd.npc_id || sd.chatID ||
+	if (pc_cant_act_without_storage(&sd) || (!inside && sd.state.storage_flag) || (!fetch_waiter(sd) && (sd.st || sd.npc_id)) || sd.chatID ||
 		sd.state.menu_or_input || sd.trade_partner.id || sd.state.callshop || sd.state.banking || sd.state.mail_writing ||
 		sd.mail.pending_slots || sd.mail.pending_weight || sd.mail.pending_zeny || sd.state.cashshop_open ||
 		sd.state.workinprogress || sd.menuskill_id || sd.skillitem || sd.ud.skilltimer != INVALID_TIMER ||

@@ -1,6 +1,9 @@
 //===== cz 服务器 =============================================
-//= 流派衣柜：流派方案（属性、技能）5 套，整套装备 5 套，
-//=           固定外观（幻化）和光环。全部免费，城里随时可换。
+//= 流派衣柜：流派方案（属性、技能）5 套，整套装备 5 套（缺的能从仓库取回），
+//=           固定外观（幻化）、整套外观 5 套和光环。全部免费，城里随时可换。
+//= cz_lk[]：固定外观的物品编号。0-3 头顶、脸部、嘴部、披肩，4 盾牌，
+//=         10+武器类型 右手武器，40+武器类型 左手武器（src/map/cz_look.inc 也读它）。
+//= cz_ls1[]…cz_ls5[]：整套外观，同样排列，另加 5 光环、6 发色+1、7 衣色+1。
 //=============================================================
 function	script	F_CzSets	{
 L_Main:
@@ -8,9 +11,13 @@ L_Main:
 		mes "[流派衣柜] 请在城里、活着的时候再换。";
 		close;
 	}
+	if (getarg(0, 0) && !.@open) {
+		.@open = 1;
+		goto L_Looks;
+	}
 	mes "[流派衣柜]";
 	mes "流派方案记住你的加点和技能，装备衣柜记住整套穿戴，各能存 5 套，随时换回来。";
-	mes "固定外观让喜欢的头饰和披肩一直显示，不管实际穿什么。都不收费。";
+	mes "固定外观让喜欢的头饰、披肩、武器和盾牌一直显示，不管实际穿什么。都不收费。";
 	switch (select("流派方案（加点和技能）:装备衣柜（整套穿戴）:固定外观:光环:离开")) {
 	case 1: goto L_Builds;
 	case 2: goto L_Wears;
@@ -121,7 +128,7 @@ L_UseBuild:
 L_Wears:
 	clear;
 	mes "[装备衣柜]";
-	mes "记的是你手里那几件原件，换之前请把它们放在背包里。";
+	mes "记的就是你手里这几件装备。放进仓库或手推车也行，换的时候帮你取回来。";
 	.@menu$ = "";
 	for (.@i = 1; .@i <= 5; .@i++)
 		.@menu$ += .@i + ". " + (cz_wd_name$[.@i] != "" ? cz_wd_name$[.@i] + "（" + getarraysize(getd("cz_wd" + .@i + "_p$")) + " 件）" : "空位") + ":";
@@ -134,33 +141,95 @@ L_Wears:
 		if (select("保存:返回") != 1) goto L_Wears;
 		goto L_SaveWear;
 	}
+L_WearPage:
+	.@size = getarraysize(getd(.@key$));
+	.@ok = cz_set_find(implode(getd(.@key$), ","), 0);
 	mes "[" + .@n + ". " + cz_wd_name$[.@n] + "]";
-	getinventorylist;
-	.@lost = 0;
-	for (.@i = 0; .@i < getarraysize(getd(.@key$)); .@i++) {
+	deletearray .@need[0];
+	deletearray .@one[0];
+	.@lost = .@back = .@heavy = 0;
+	for (.@i = 0; .@i < .@size; .@i++) {
+		.@line$ = callsub(S_Piece, getd(.@key$ + "[" + .@i + "]"), .@cz_refine[.@i]);
+		if (.@cz_at[.@i] > 100) {
+			mes .@line$ + (.@cz_at[.@i] == 102 ? "（穿着）" : "");
+			continue;
+		}
+		.@lost++;
+		if (.@cz_at[.@i] < 0) {
+			mes "^FF0000" + (.@ok ? "没找到：" : "不在背包：") + .@line$ + "^000000";
+			continue;
+		}
+		mes "^0055FF在" + (.@cz_at[.@i] == 100 ? "手推车" : " " + .@cz_at[.@i] + " 号仓库") + "：" + .@line$ + "^000000";
 		explode(.@part$, getd(.@key$ + "[" + .@i + "]"), ":");
-		.@row = .@part$[0] == "0" ? inarray(@inventorylist_id, atoi(.@part$[2])) : inarray(@inventorylist_uniqueid$, .@part$[0]);
-		if (.@row < 0 || .@row >= @inventorylist_count) {
-			mes "^FF0000不在背包：" + getitemname(atoi(.@part$[2])) + "^000000";
-			.@lost++;
-		} else
-			mes (@inventorylist_refine[.@row] ? "+" + @inventorylist_refine[.@row] + " " : "") + getitemname(atoi(.@part$[2])) + (@inventorylist_equip[.@row] ? "（穿着）" : "");
+		.@need[.@back] = atoi(.@part$[2]);
+		.@one[.@back] = 1;
+		.@heavy += getiteminfo(.@need[.@back], ITEMINFO_WEIGHT);
+		.@back++;
 	}
-	if (.@lost) mes "有 " + .@lost + " 件不在背包，先从仓库取出来再换。";
-	switch (select((.@lost ? "" : "换上这套") + ":用现在穿的覆盖:改名:删除:返回")) {
-	case 1: goto L_UseWear;
-	case 2:
+	if (!.@ok) mes "仓库暂时查不了，过一会儿再来看。";
+	else if (.@lost > .@back) mes "没找到的可能在别的角色身上、公会仓库或托管柜台里，也可能已经没了。";
+	switch (select((.@lost ? "" : "换上这套") + ":" + (.@back ? "取回这 " + .@back + " 件" + (.@lost == .@back ? "，换上整套" : "") : "") + ":" +
+		(.@lost && .@lost < .@size ? "先换上手边有的，缺的部位空着" : "") + ":用现在穿的覆盖:改名:删除:返回")) {
+	case 1:
+	case 3:
+		goto L_UseWear;
+	case 2: goto L_Fetch;
+	case 4:
 		if (select("不换了:确认覆盖第 " + .@n + " 套") != 2) goto L_Wears;
 		goto L_SaveWear;
-	case 3:
+	case 5:
 		.@name$ = callsub(S_Name);
 		if (.@name$ != "") cz_wd_name$[.@n] = .@name$;
 		goto L_Wears;
-	case 4:
+	case 6:
 		if (select("不删了:确认删除第 " + .@n + " 套") != 2) goto L_Wears;
 		cz_wd_name$[.@n] = "";
 		deletearray getd(.@key$ + "[0]");
 	}
+	goto L_Wears;
+
+L_Fetch:
+	clear;
+	if (!checkweight2(.@need, .@one)) {
+		getinventorylist;
+		mes "背包放不下，一件都没取。先存点东西再来。";
+		mes "这些要 " + .@back + " 个空格、" + (.@heavy + 9) / 10 + " 负重。现在有 " + (MAX_INVENTORY - @inventorylist_count) + " 个空格，还能背 " + max(0, MaxWeight - Weight) / 10 + "。";
+		next;
+		clear;
+		goto L_WearPage;
+	}
+	copyarray .@from[0], .@cz_at[0], .@size;
+	.@ok = cz_set_find(implode(getd(.@key$), ","), 1);
+	.@lost = 0;
+	for (.@i = 0; .@i < .@size; .@i++) {
+		if (.@cz_at[.@i] < 101) .@lost++;
+		if (.@from[.@i] < 0 || .@from[.@i] > 100) continue;
+		.@line$ = callsub(S_Piece, getd(.@key$ + "[" + .@i + "]"), .@cz_refine[.@i]);
+		if (.@cz_at[.@i] > 100) mes "已取回：" + .@line$;
+		else mes "^FF0000没取回：" + .@line$ + (.@cz_why[.@i] == 9 ? "（负重不够）" : (.@cz_why[.@i] == 10 ? "（背包满了）" : "（现在取不出来）")) + "^000000";
+	}
+	if (!.@ok) mes "仓库暂时没有回应，过一会儿再试。";
+	next;
+	clear;
+	if (.@lost) goto L_WearPage;
+
+L_UseWear:
+	deletearray .@wear$[0];
+	.@c = 0;
+	for (.@i = 0; .@i < .@size; .@i++) {
+		if (.@cz_at[.@i] < 101) continue;
+		.@wear$[.@c] = getd(.@key$ + "[" + .@i + "]");
+		.@c++;
+	}
+	.@r = cz_wear(implode(.@wear$, ","));
+	clear;
+	if (.@r == 1) mes "已换上 " + cz_wd_name$[.@n] + (.@lost ? "，缺的 " + .@lost + " 件空着" : "") + "。";
+	else if (.@r <= -100) {
+		explode(.@part$, .@wear$[-.@r - 100], ":");
+		mes getitemname(atoi(.@part$[2])) + "现在穿不了（职业、等级不符或已损坏），整套都没有换。";
+	} else if (.@r < 0) mes "有装备刚刚离开了背包，整套都没有换。";
+	else mes "没能全部换好，请看一下身上的装备再试。";
+	next;
 	goto L_Wears;
 
 L_SaveWear:
@@ -187,74 +256,147 @@ L_SaveWear:
 	next;
 	goto L_Wears;
 
-L_UseWear:
-	.@r = cz_wear(implode(getd(.@key$), ","));
-	clear;
-	if (.@r == 1) mes "已换上 " + cz_wd_name$[.@n] + "。";
-	else if (.@r <= -100) {
-		explode(.@part$, getd(.@key$ + "[" + (-.@r - 100) + "]"), ":");
-		mes getitemname(atoi(.@part$[2])) + "现在穿不了（职业、等级不符或已损坏），整套都没有换。";
-	} else if (.@r < 0) mes "有装备刚刚离开了背包，整套都没有换。";
-	else mes "没能全部换好，请看一下身上的装备再试。";
-	next;
-	goto L_Wears;
-
 //---------------- 固定外观 ----------------
 L_Looks:
 	clear;
-	setarray .@slot$[0], "头顶", "脸部", "嘴部", "披肩";
-	setarray .@look[0], LOOK_HEAD_TOP, LOOK_HEAD_MID, LOOK_HEAD_BOTTOM, LOOK_ROBE;
-	setarray .@gear[0], EQI_HEAD_TOP, EQI_HEAD_MID, EQI_HEAD_LOW, EQI_GARMENT;
-	setarray .@cost[0], EQI_COSTUME_HEAD_TOP, EQI_COSTUME_HEAD_MID, EQI_COSTUME_HEAD_LOW, EQI_COSTUME_GARMENT;
+	callsub S_OldLooks;
+	setarray .@w$[1], "短剑", "单手剑", "双手剑", "单手矛", "双手矛", "单手斧", "双手斧", "钝器", "双手钝器", "法杖", "弓", "拳套",
+		"乐器", "鞭子", "书", "拳刃", "左轮枪", "来福枪", "格林机关枪", "霰弹枪", "榴弹枪", "风魔飞镖", "双手杖";
+	.@right = callsub(S_Hand, EQI_HAND_R);
+	.@left = callsub(S_Hand, EQI_HAND_L);
+	setarray .@slot$[0], "头顶", "脸部", "嘴部", "披肩", (.@left ? "右手武器" : "武器") + (.@right ? "（" + .@w$[.@right] + "）" : ""),
+		(.@left ? "左手武器（" + .@w$[.@left] + "）" : "盾牌");
+	setarray .@at[0], 0, 1, 2, 3, 10 + .@right, (.@left ? 40 + .@left : 4);
 	mes "[固定外观]";
-	mes "先穿上喜欢的头饰或披肩登记一次，以后不穿也能一直显示它的样子。只改外观，不改属性。登记过的款式同账号角色都能用。";
+	mes "选好后不管实际穿什么都显示它的样子，只好看，不改属性。背包里有的都能选，选过的同账号角色一直能用。";
+	mes "武器按类型分开记：拿短剑显示短剑的，换成弓就显示弓的。盾牌要拿着盾才显示。";
 	.@menu$ = "";
-	for (.@i = 0; .@i < 4; .@i++)
-		.@menu$ += .@slot$[.@i] + "：" + (cz_lk[.@i] ? callfunc("F_CzItemName", cz_lk[.@i]) : "跟随装备") + ":";
-	.@k = select(.@menu$ + "返回") - 1;
+	for (.@i = 0; .@i < 6; .@i++)
+		.@menu$ += .@slot$[.@i] + "：" + (.@at[.@i] == 10 ? "手上没有武器" : (cz_lk[.@at[.@i]] ? callsub(S_ItemName, cz_lk[.@at[.@i]]) : "跟随装备")) + ":";
+	.@k = select(.@menu$ + "整套外观（存 5 套，一键换）:全部跟随装备:返回") - 1;
 	clear;
-	if (.@k > 3) goto L_Main;
-	.@from = 0;
-L_LookList:
-	.@list$ = "#cz_lk" + .@k;
+	switch (.@k) {
+	case 4:
+		if (.@right) break;
+		mes "先把武器拿在手上，再来选它的外观。";
+		next;
+		goto L_Looks;
+	case 6: goto L_Suits;
+	case 7:
+		deletearray cz_lk[0];
+		callsub S_Show;
+		goto L_Looks;
+	case 8: goto L_Main;
+	}
+	.@at = .@at[.@k];
+	.@type = .@k == 4 ? .@right : (.@k == 5 ? .@left : 0);
+	.@list$ = "#cz_lk" + (.@k < 4 ? .@k : (.@type ? 4 : 5));
+	// 能选的：以前选过的，加上背包里现有的
+	deletearray .@c[0];
+	.@m = .@from = 0;
 	.@size = getarraysize(getd(.@list$));
-	.@worn = getequipid(.@cost[.@k]);
-	if (.@worn <= 0) .@worn = getequipid(.@gear[.@k]);
-	if (.@worn <= 0) .@worn = 0;
-	else if (!getiteminfo(.@worn, ITEMINFO_VIEW) || inarray(getd(.@list$), .@worn) >= 0) .@worn = 0;
-	mes "[" + .@slot$[.@k] + "外观] 已登记 " + .@size + " 款。";
-	.@menu$ = "跟随装备:" + (.@worn && .@size < 120 ? "登记并使用身上的" + callfunc("F_CzItemName", .@worn) : "") + ":" + (.@from + 8 < .@size ? "下一页" : "") + ":" + (.@from ? "上一页" : "") + ":返回";
-	for (.@i = .@from; .@i < .@size && .@i < .@from + 8; .@i++)
-		.@menu$ += ":" + getitemname(getd(.@list$ + "[" + .@i + "]"));
-	.@pick = select(.@menu$);
+	freeloop 1;
+	for (.@i = 0; .@i < .@size; .@i++) {
+		.@id = getd(.@list$ + "[" + .@i + "]");
+		if (.@type && getiteminfo(.@id, ITEMINFO_SUBTYPE) != .@type) continue;
+		.@c[.@m] = .@id;
+		.@m++;
+	}
+	getinventorylist;
+	for (.@i = 0; .@i < @inventorylist_count; .@i++) {
+		.@id = @inventorylist_id[.@i];
+		if (!@inventorylist_identify[.@i] || !callsub(S_Fits, .@id, .@k, .@type) || inarray(.@c, .@id) >= 0) continue;
+		.@c[.@m] = .@id;
+		.@m++;
+	}
+	freeloop 0;
+L_LookPage:
+	mes "[" + .@slot$[.@k] + "] " + (.@m ? "有 " + .@m + " 款可选，点一下就换。" : "还没有可选的。把喜欢的放进背包再来。");
+	.@menu$ = "跟随装备" + (cz_lk[.@at] ? "" : "（在用）");
+	for (.@i = .@from; .@i < .@from + 8; .@i++) {
+		.@menu$ += ":";
+		if (.@i < .@m) .@menu$ += callsub(S_ItemName, .@c[.@i]) + (.@c[.@i] == cz_lk[.@at] ? "（在用）" : "");
+	}
+	.@pick = select(.@menu$ + ":" + (.@from + 8 < .@m ? "下一页" : "") + ":" + (.@from ? "上一页" : "") + ":返回");
 	clear;
-	switch (.@pick) {
-	case 1:
-		.@id = 0;
-		break;
-	case 2:
-		.@id = getequipid(.@cost[.@k]);
-		if (.@id != .@worn) .@id = getequipid(.@gear[.@k]);
-		if (.@id != .@worn || .@size >= 120) goto L_LookList;
-		setd .@list$ + "[" + .@size + "]", .@id;
-		break;
-	case 3: .@from += 8; goto L_LookList;
-	case 4: .@from -= 8; goto L_LookList;
-	case 5: goto L_Looks;
-	default:
-		.@id = getd(.@list$ + "[" + (.@from + .@pick - 6) + "]");
-		if (.@id <= 0) goto L_LookList;
+	if (.@pick == 12) goto L_Looks;
+	if (.@pick == 10 || .@pick == 11) {
+		.@from += .@pick == 10 ? 8 : -8;
+		goto L_LookPage;
 	}
-	cz_lk[.@k] = .@id;
-	if (.@id) {
-		cz_look .@look[.@k], getiteminfo(.@id, ITEMINFO_VIEW);
-		mes .@slot$[.@k] + "固定显示" + getitemname(.@id) + "。";
-	} else {
-		cz_look .@look[.@k], 0;
-		mes .@slot$[.@k] + "改回显示实际装备。";
+	.@id = 0;
+	if (.@pick > 1) {
+		.@id = .@c[.@from + .@pick - 2];
+		if (inarray(getd(.@list$), .@id) < 0) {
+			if (!countitem(.@id)) {
+				mes "背包里已经没有这件了。";
+				next;
+				goto L_Looks;
+			}
+			if (.@size < 200) setd .@list$ + "[" + .@size + "]", .@id;
+		}
 	}
-	next;
+	cz_lk[.@at] = .@id;
+	callsub S_Show;
 	goto L_Looks;
+
+//---------------- 整套外观 ----------------
+L_Suits:
+	clear;
+	mes "[整套外观] 把固定外观、光环、发色和衣色一起记下来，点一下整套换。";
+	.@menu$ = "";
+	for (.@i = 1; .@i <= 5; .@i++)
+		.@menu$ += .@i + ". " + (cz_ls_name$[.@i] != "" ? cz_ls_name$[.@i] : "空位") + ":";
+	.@n = select(.@menu$ + "返回");
+	clear;
+	if (.@n > 5) goto L_Looks;
+	.@key$ = "cz_ls" + .@n;
+	if (cz_ls_name$[.@n] == "") {
+		mes "把现在的整套外观存到第 " + .@n + " 套？";
+		if (select("保存:返回") != 1) goto L_Suits;
+		goto L_SaveSuit;
+	}
+	mes "[" + .@n + ". " + cz_ls_name$[.@n] + "]";
+	callsub S_ShowSuit, .@key$;
+	switch (select("换成这套:用现在的外观覆盖:改名:删除:返回")) {
+	case 1:
+		deletearray cz_lk[0];
+		copyarray cz_lk[0], getd(.@key$ + "[0]"), 64;
+		cz_lk[5] = cz_lk[6] = cz_lk[7] = 0;
+		callsub S_Show;
+		if (cz_halo != getd(.@key$ + "[5]")) {
+			if (cz_halo) hateffect cz_halo, false;
+			cz_halo = getd(.@key$ + "[5]");
+			if (cz_halo) hateffect cz_halo, true;
+		}
+		if (getd(.@key$ + "[6]")) setlook LOOK_HAIR_COLOR, getd(.@key$ + "[6]") - 1;
+		if (getd(.@key$ + "[7]")) setlook LOOK_CLOTHES_COLOR, getd(.@key$ + "[7]") - 1;
+		mes "已换成 " + cz_ls_name$[.@n] + "。";
+		next;
+		break;
+	case 2: goto L_SaveSuit;
+	case 3:
+		.@name$ = callsub(S_Name);
+		if (.@name$ != "") cz_ls_name$[.@n] = .@name$;
+		break;
+	case 4:
+		if (select("不删了:确认删除第 " + .@n + " 套") != 2) break;
+		cz_ls_name$[.@n] = "";
+		deletearray getd(.@key$ + "[0]");
+	}
+	goto L_Suits;
+
+L_SaveSuit:
+	.@old$ = cz_ls_name$[.@n];
+	.@name$ = callsub(S_Name);
+	if (.@name$ == "") .@name$ = .@old$ != "" ? .@old$ : "外观" + .@n;
+	deletearray getd(.@key$ + "[0]");
+	copyarray getd(.@key$ + "[0]"), cz_lk[0], 64;
+	setd .@key$ + "[5]", cz_halo;
+	setd .@key$ + "[6]", getlook(LOOK_HAIR_COLOR) + 1;
+	setd .@key$ + "[7]", getlook(LOOK_CLOTHES_COLOR) + 1;
+	cz_ls_name$[.@n] = .@name$;
+	goto L_Suits;
 
 //---------------- 光环 ----------------
 L_Halo:
@@ -279,6 +421,83 @@ L_HaloPage:
 	goto L_HaloPage;
 
 //---------------- 小工具 ----------------
+S_ItemName:
+	if (!getarg(0)) return "";
+	return replacestr(getitemname(getarg(0)), ":", "：") + (getitemslots(getarg(0)) ? "[" + getitemslots(getarg(0)) + "]" : "");
+
+// 衣柜里的一条记录（唯一号:部位:物品），显示成带精炼的名字
+S_Piece:
+	explode(.@part$, getarg(0), ":");
+	return (getarg(1) ? "+" + getarg(1) + " " : "") + getitemname(atoi(.@part$[2]));
+
+// 这只手拿的武器类型。空手、盾牌、双手武器占着的左手都是 0。
+S_Hand:
+	.@id = getequipid(getarg(0));
+	if (.@id <= 0) return 0;
+	if (getiteminfo(.@id, ITEMINFO_TYPE) != IT_WEAPON) return 0;
+	if (getarg(0) == EQI_HAND_L && getiteminfo(.@id, ITEMINFO_LOCATIONS) == (EQP_HAND_L | EQP_HAND_R)) return 0;
+	return getiteminfo(.@id, ITEMINFO_SUBTYPE);
+
+// 这件能不能当第 k 个部位的外观。占多个部位的头饰只算在最上面那格，和实际显示一致。
+S_Fits:
+	.@k = getarg(1);
+	.@kind = getiteminfo(getarg(0), ITEMINFO_TYPE);
+	if (getarg(2)) return .@kind == IT_WEAPON && getiteminfo(getarg(0), ITEMINFO_SUBTYPE) == getarg(2);
+	if (.@kind != IT_ARMOR) return 0;
+	.@loc = getiteminfo(getarg(0), ITEMINFO_LOCATIONS);
+	if (.@k == 5) return .@loc & EQP_HAND_L;
+	if (getiteminfo(getarg(0), ITEMINFO_VIEW) <= 0) return 0;
+	setarray .@mask[0], EQP_HEAD_TOP | EQP_COSTUME_HEAD_TOP, EQP_HEAD_MID | EQP_COSTUME_HEAD_MID,
+		EQP_HEAD_LOW | EQP_COSTUME_HEAD_LOW, EQP_GARMENT | EQP_COSTUME_GARMENT;
+	if (!(.@loc & .@mask[.@k])) return 0;
+	if (.@k == 1) return !(.@loc & .@mask[0]);
+	if (.@k == 2) return !(.@loc & (.@mask[0] | .@mask[1]));
+	return 1;
+
+// 按 cz_lk[] 把外观重新画一遍
+S_Show:
+	setarray .@look[0], LOOK_HEAD_TOP, LOOK_HEAD_MID, LOOK_HEAD_BOTTOM, LOOK_ROBE;
+	for (.@i = 0; .@i < 4; .@i++) {
+		if (cz_lk[.@i]) cz_look .@look[.@i], getiteminfo(cz_lk[.@i], ITEMINFO_VIEW);
+		else cz_look .@look[.@i], 0;
+	}
+	cz_look LOOK_WEAPON, 0;
+	return;
+
+S_ShowSuit:
+	setarray .@slot$[0], "头顶", "脸部", "嘴部", "披肩", "盾牌";
+	for (.@i = 0; .@i < 64; .@i++) {
+		.@id = getd(getarg(0) + "[" + .@i + "]");
+		if (!.@id || (.@i > 4 && .@i < 10)) continue;
+		mes (.@i < 5 ? .@slot$[.@i] : (.@i < 40 ? "武器" : "左手武器")) + "：" + getitemname(.@id);
+	}
+	if (getd(getarg(0) + "[5]")) mes "带光环";
+	mes "发色 " + (getd(getarg(0) + "[6]") - 1) + " 号，衣色 " + (getd(getarg(0) + "[7]") - 1) + " 号";
+	return;
+
+// 试衣镜以前的“我的搭配”搬进整套外观，只搬一次
+S_OldLooks:
+	.@size = getarraysize(cz_style_sets$);
+	for (.@i = 0; .@i < .@size && .@i < 5; .@i++) {
+		.@n = .@i + 1;
+		if (cz_style_sets$[.@i] == "" || cz_ls_name$[.@n] != "") continue;
+		explode(.@part$, cz_style_sets$[.@i], ":");
+		setd "cz_ls" + .@n + "[6]", atoi(.@part$[2]) + 1;
+		setd "cz_ls" + .@n + "[7]", atoi(.@part$[3]) + 1;
+		for (.@p = 0; .@p < 4; .@p++) {
+			if (.@part$[4 + .@p] == "-" || .@part$[4 + .@p] == "") continue;
+			explode(.@item$, .@part$[4 + .@p], ",");
+			.@id = atoi(.@item$[1]);
+			setd "cz_ls" + .@n + "[" + .@p + "]", .@id;
+			if (inarray(getd("#cz_lk" + .@p), .@id) < 0) setd "#cz_lk" + .@p + "[" + getarraysize(getd("#cz_lk" + .@p)) + "]", .@id;
+		}
+		cz_ls_name$[.@n] = "旧搭配" + .@n;
+	}
+	if (!.@size) return;
+	deletearray cz_style_sets$[0];
+	cz_style_fav = cz_style_fx = 0;
+	return;
+
 S_Name:
 	mes "起个名字（最多 8 个字）。直接确定就用原名。";
 	if (input(.@s$, 0, 16) != 0) return "";
@@ -369,9 +588,13 @@ OnInit:
 		HAT_EF_MAGICCIRCLERAINBOW, HAT_EF_MANYSTARS, HAT_EF_C_SHINING_ANGEL_WING, HAT_EF_C_POPPING_PORING_AURA, HAT_EF_MAPLE_FALLS,
 		HAT_EF_GIFT_OF_SNOW, HAT_EF_C_ROMANCE_ROSE_TW, HAT_EF_RABBIT_AURA, HAT_EF_C_MELODY_WING, HAT_EF_GHOST_FIRE, HAT_EF_WINTERNIGHTBELLS;
 	bindatcmd "czset", strnpcinfo(3) + "::OnOpen", 0, 100;
+	bindatcmd "czstyle", strnpcinfo(3) + "::OnLooks", 0, 100;
 	end;
 OnOpen:
 	callfunc "F_CzSets";
+	end;
+OnLooks:
+	callfunc "F_CzSets", 1;
 	end;
 OnPCLoginEvent:
 	setarray .@look[0], LOOK_HEAD_TOP, LOOK_HEAD_MID, LOOK_HEAD_BOTTOM, LOOK_ROBE;

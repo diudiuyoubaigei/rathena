@@ -44,6 +44,27 @@ struct Web {
 	t_tick sent{};
 	bool pending{};
 };
+// One wardrobe dialogue looking for the pieces of a saved set (cz_fetch.inc).
+struct SetPiece { uint64 uid{}; int32 mask{}; t_itemid id{}; };
+constexpr int16 at_nowhere = -1, at_cart = 100, at_bag = 101, at_worn = 102; // 0..15 is a warehouse
+struct Fetch {
+	struct Piece {
+		uint64 uid{};
+		t_itemid id{};
+		int16 at{at_nowhere};
+		uint8 refine{};
+		cz_save::Reason why{};
+		bool tried{};
+	};
+	std::vector<Piece> pieces;
+	uint32 script_id{};
+	int32 pos{}, result{1};
+	t_tick started{};
+	size_t taking{};
+	cz_save::Action asked{}; // zero before the first request
+	cz_save::Reason reply{};
+	bool take{}, asking{}, done{};
+};
 struct Moving {
 	cz_save::Movement action{};
 	std::vector<cz_save::MoveLine> lines;
@@ -108,6 +129,7 @@ struct State {
 	std::unique_ptr<HomePage> home;
 	std::unique_ptr<Payout> payout;
 	std::unique_ptr<Moving> moving;
+	std::unique_ptr<Fetch> fetch;
 	std::unique_ptr<FarmPending> farm;
 	std::array<uint64, cz_save::caches> version{};
 	std::array<Read, cz_save::caches> reads{};
@@ -131,6 +153,8 @@ bool save(map_session_data& sd, int32 flags);
 bool bank(map_session_data& sd, int32 amount);
 void warehouse(int32 fd, map_session_data* sd);
 void cancel_view(map_session_data& sd);
+bool read_set(const char* text, std::vector<SetPiece>& set);
+int32 fetch_set(script_state& st, const char* text, bool take);
 bool storage_access(map_session_data& sd);
 void recover(map_session_data& sd, bool reconnect);
 void recover_online(bool reconnect);

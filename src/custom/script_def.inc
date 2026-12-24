@@ -25,3 +25,4 @@
 	BUILDIN_DEF(cz_farm_care,"ii"),
 	BUILDIN_DEF(cz_farm_claim,"i"),
 	BUILDIN_DEF(cz_farm_harvest,""),
+	BUILDIN_DEF(cz_set_find,"si"),

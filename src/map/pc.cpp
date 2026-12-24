@@ -621,6 +621,8 @@ void PenaltyDatabase::loadingFinished(){
 
 PenaltyDatabase penalty_db;
 
+#include "cz_look.inc"
+
 void map_session_data::update_look( _look look ){
 	int32 val = this->vd.look[look];
 
@@ -633,7 +635,7 @@ void map_session_data::update_look( _look look ){
 				enum equip_index eqi = EQI_HAND_R;
 
 				if( this->equip_index[eqi] >= 0 && this->inventory_data[this->equip_index[eqi]] != nullptr ){
-					const item_data& id = *this->inventory_data[this->equip_index[eqi]];
+					const item_data& id = cz_fixed_look( *this, *this->inventory_data[this->equip_index[eqi]], false );
 
 					if( id.view_id != 0 ){
 						val = id.view_id;
@@ -661,7 +663,7 @@ void map_session_data::update_look( _look look ){
 						break;
 					}
 
-					const item_data& id = *this->inventory_data[this->equip_index[eqi]];
+					const item_data& id = cz_fixed_look( *this, *this->inventory_data[this->equip_index[eqi]], true );
 
 					if( id.view_id != 0 ){
 						val = id.view_id;
@@ -15762,13 +15764,14 @@ void pc_set_costume_view(map_session_data *sd) {
 	if (sd->setlook_robe)
 		sd->status.robe = sd->setlook_robe;
 
-	if (head_low != sd->status.head_bottom)
+	// The wearer's own client draws the real piece on every equip or unequip: send a fixed look again.
+	if (head_low != sd->status.head_bottom || sd->setlook_head_bottom)
 		clif_changelook(sd, LOOK_HEAD_BOTTOM, sd->status.head_bottom);
-	if (head_mid != sd->status.head_mid)
+	if (head_mid != sd->status.head_mid || sd->setlook_head_mid)
 		clif_changelook(sd, LOOK_HEAD_MID, sd->status.head_mid);
-	if (head_top != sd->status.head_top)
+	if (head_top != sd->status.head_top || sd->setlook_head_top)
 		clif_changelook(sd, LOOK_HEAD_TOP, sd->status.head_top);
-	if (robe != sd->status.robe)
+	if (robe != sd->status.robe || sd->setlook_robe)
 		clif_changelook(sd, LOOK_ROBE, sd->status.robe);
 }
 
