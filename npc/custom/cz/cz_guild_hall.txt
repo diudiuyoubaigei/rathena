@@ -12,12 +12,12 @@ job3_rune03	mapflag	nosave	prontera,174,183
 	end;
 OnInit:
 	setarray .cost[1], 100000, 300000, 600000, 800000, 1200000;
-	setarray .perk$[1], "休息泉和公会仓库", "记录墙", "传送师", "公共工位", "仓库整理";
+	setarray .perk$[1], "休息泉和公会仓库", "记录墙", "传送师", "精炼、修理和材料店", "整理仓库";
 	setarray .more$[1],
 		"休息泉免费回满并给祝福；公会仓库 200 格，大家共用。",
 		"记下公会打倒的首领、通过的副本和每位成员的成绩。",
 		"免费去各个城市和适合你等级的练级地。",
-		"精炼、免费修理和鉴定，打造、料理和制药材料随时买。",
+		"免费修理和鉴定，就地精炼，打造、料理和制药材料随时买。",
 		"一键合并同类、按种类排好，公会仓库加到 400 格。";
 	// 能捐的材料和每个折算多少资金。店里能随便买到的不收。
 	setarray .item[0], 984, 985, 756, 757, 999, 998, 1003, 1002, 1019, 7053, 518, 514, 578, 510, 509, 508, 507, 511;
@@ -150,10 +150,10 @@ L_Main:
 	copyarray .@more$[0], getvariableofnpc(.more$[0], "cz_gh_data"), 6;
 	.@next = .@level + 1;
 	mes "[公会管家]";
-	mes getguildname('guild) + "的大厅 " + .@level + " 级，公会资金 " + callfunc("F_InsertComma", .@fund) + " 金币。";
+	mes getguildname('guild) + "的大厅 " + .@level + " 级，公会资金 " + callfunc("F_InsertComma", .@fund) + "。";
 	if (.@next > 5) mes "大厅已经升满了。再捐也会记在名次上。";
 	else {
-		mes "再升一级要 " + callfunc("F_InsertComma", .@cost[.@next]) + " 金币资金，开放「" + .@perk$[.@next] + "」。";
+		mes "升到 " + .@next + " 级要花 " + callfunc("F_InsertComma", .@cost[.@next]) + " 资金，开放「" + .@perk$[.@next] + "」。";
 		mes .@more$[.@next];
 	}
 	.@boss = is_guild_leader() || guild_has_permission(GUILD_PERM_EXPEL);
@@ -278,7 +278,7 @@ L_Upgrade:
 	clear;
 	mes "[公会管家]";
 	if (.@fund < .@cost[.@next]) {
-		mes "资金还差 " + callfunc("F_InsertComma", .@cost[.@next] - .@fund) + " 金币，大家再捐一些吧。";
+		mes "资金还差 " + callfunc("F_InsertComma", .@cost[.@next] - .@fund) + "，大家再捐一些吧。";
 		next;
 		goto L_Main;
 	}
@@ -370,7 +370,7 @@ L_Log:
 	mes "[最近存取]";
 	.@n = query_sql("SELECT DATE_FORMAT(`time`,'%m-%d %H:%i'), `name`, `nameid`, `amount` FROM `guild_storage_log` WHERE `guild_id`=" + 'guild + " ORDER BY `id` DESC LIMIT 15", .@time$, .@name$, .@id, .@amount);
 	if (.@n <= 0) mes "还没有人存取过。";
-	for (.@i = 0; .@i < .@n; .@i++) mes .@time$[.@i] + " " + .@name$[.@i] + (.@amount[.@i] < 0 ? " 取出 " : " 存入 ") + getitemname(.@id[.@i]) + " " + max(.@amount[.@i], -.@amount[.@i]) + " 个";
+	for (.@i = 0; .@i < .@n; .@i++) mes .@time$[.@i] + " " + .@name$[.@i] + (.@amount[.@i] < 0 ? " 取出 " : " 存入 ") + getitemname(.@id[.@i]) + " " + (.@amount[.@i] < 0 ? -.@amount[.@i] : .@amount[.@i]) + " 个";
 	close;
 }
 
@@ -381,9 +381,10 @@ L_Main:
 	.@again = 1;
 	mes "[" + getguildname('guild) + "的记录墙]";
 	mes "公会每一次漂亮仗都写在这里。";
-	.@kind = select("打倒的首领:通过的副本:成员风采:离开");
-	if (.@kind == 3) goto L_Members;
-	if (.@kind > 2) close;
+	.@kind = select("打倒的首领:通过的副本:大家的成就:成员风采:离开");
+	if (.@kind == 3) goto L_Feats;
+	if (.@kind == 4) goto L_Members;
+	if (.@kind > 4) close;
 	.@n = query_sql("SELECT m.`ref`, m.`name`, m.`times`, DATE_FORMAT(m.`first_at`,'%Y-%m-%d'), IFNULL(c.`name`,'已离开的成员') FROM `cz_guild_mark` m LEFT JOIN `char` c ON c.`char_id`=m.`char_id` WHERE m.`guild_id`=" + 'guild + " AND m.`kind`=" + .@kind + " ORDER BY m.`first_at` DESC, m.`ref` LIMIT 200", .@ref, .@name$, .@times, .@day$, .@who$);
 	if (.@n <= 0) {
 		clear;
@@ -404,6 +405,30 @@ L_Page:
 	case 2:
 		.@p -= 8;
 		goto L_Page;
+	}
+	goto L_Main;
+
+L_Feats:
+	// 240000 起是成就等级本身，不列
+	.@n = query_sql("SELECT c.`name`, a.`id`, DATE_FORMAT(a.`completed`,'%Y-%m-%d') FROM `achievement` a JOIN `char` c ON c.`char_id`=a.`char_id` WHERE a.`char_id` IN (" + callfunc("F_CzGuildCids") + ") AND a.`id`<240000 AND a.`completed`>'2000-01-01' ORDER BY a.`completed` DESC, a.`id` DESC LIMIT 100", .@name$, .@id, .@day$);
+	if (.@n <= 0) {
+		clear;
+		mes "还没有人达成过成就。";
+		next;
+		goto L_Main;
+	}
+	.@p = 0;
+L_FeatPage:
+	clear;
+	mes "[大家的成就] 最近 " + .@n + " 个";
+	for (.@i = .@p; .@i < min(.@n, .@p + 10); .@i++) mes .@day$[.@i] + " ^0000FF" + .@name$[.@i] + "^000000「" + cz_achievement(.@id[.@i]) + "」";
+	switch (select((.@p + 10 < .@n ? "下一页" : "") + ":" + (.@p ? "上一页" : "") + ":返回")) {
+	case 1:
+		.@p += 10;
+		goto L_FeatPage;
+	case 2:
+		.@p -= 10;
+		goto L_FeatPage;
 	}
 	goto L_Main;
 

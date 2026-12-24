@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Guild hall and rally: the numbers and lists in the scripts against the game data."""
 from pathlib import Path
+import json
 import re
 import unittest
 import zlib
@@ -88,6 +89,9 @@ class GuildHall(unittest.TestCase):
         rooms = {row['Id'] for row in data('db/re/instance_db.yml')}
         mobs = {row['Id'] for row in data('db/re/mob_db.yml')}
         finals = [(int(a), int(b)) for a, b in re.findall(r'\{(\d+),(\d+)\}', CODE.split('finals[] = {')[1].split('};')[0])]
+        lab = (ROOT / 'npc/re/instances/CentralLaboratory.txt').read_text(encoding='utf-8')
+        self.assertIn('"#npc_con10"', CODE)
+        self.assertIn('instance_npcname("#npc_con10") + "::OnMyMobDead";', lab)
         self.assertGreater(len(finals), 40)
         self.assertEqual(len(finals), len(set(finals)))
         for room, mob in finals:
@@ -102,6 +106,13 @@ class GuildHall(unittest.TestCase):
         gone = (ROOT / 'src/char/int_guild.cpp').read_text(encoding='utf-8').split('int32 mapif_parse_BreakGuild(')[1].split('\n}')[0]
         for table in tables:
             self.assertIn(f'"{table}"', gone)
+
+    def test_every_achievement_has_a_chinese_name(self):
+        names = json.loads((ROOT / 'tools/cz-i18n/data/achievement_zh.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(map(int, names)), {row['Id'] for row in data('db/re/achievement_db.yml')})
+        for name in names.values():
+            self.assertEqual(name.encode('gbk').decode('gbk'), name)
+            self.assertRegex(name, '[\u4e00-\u9fff]')
 
     def test_text_fits_the_client(self):
         for text in (HALL, RALLY):

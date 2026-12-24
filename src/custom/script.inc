@@ -189,6 +189,12 @@ BUILDIN_FUNC(cz_guild_store) {
 	if (sd->guild) cz_guild::grant_store(sd->status.guild_id,cap_value(script_getnum(st,2),1,5));
 	return SCRIPT_CMD_SUCCESS;
 }
+// cz_achievement(<id>): the name of an achievement, empty when there is none.
+BUILDIN_FUNC(cz_achievement) {
+	const auto entry = achievement_db.find(script_getnum(st,2));
+	script_pushstrcopy(st,entry ? entry->name.c_str() : "");
+	return SCRIPT_CMD_SUCCESS;
+}
 // cz_save(): save the character now. For payments whose other half is already in the database.
 BUILDIN_FUNC(cz_save) {
 	map_session_data* sd;

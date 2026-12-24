@@ -41,7 +41,7 @@ function	script	F_CzRally	{
 	mes .@mine$;
 	mes .@gates$;
 	next;
-	switch (select((.@dest && .@at != .@dest ? "带我去集合旗" : "") + ":" + (.@dest && .@at == .@dest ? "在这里报到" : "") + ":" + (.@signed >= 2 ? "直达城门" : "") + ":" + (is_guild_leader() ? "发起或取消集合" : "") + ":离开")) {
+	switch (select((.@dest && .@at != .@dest ? "带我去集合旗" : "") + ":" + (.@dest && .@at == .@dest && #cz_rally_day < .@today ? "在这里报到" : "") + ":" + (.@signed >= 2 ? "直达城门" : "") + ":" + (is_guild_leader() ? "发起或取消集合" : "") + ":离开")) {
 	case 1:
 		.@now = callsub(L_Dest, .@g);
 		if (.@now != .@dest || strcharinfo(3) != "prontera") goto L_Changed;

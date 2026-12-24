@@ -134,11 +134,14 @@ bool mapif_load_guild_storage(int32 fd,uint32 account_id,int32 guild_id, char fl
 		WFIFOL(fd,4) = account_id;
 		WFIFOL(fd,8) = guild_id;
 		WFIFOB(fd,12) = flag; //1 open storage, 0 don't open
-		guild_storage_fromsql(guild_id, (struct s_storage*)WFIFOP(fd,13));
-		WFIFOSET(fd, WFIFOW(fd,2));
-		return true;
+		if (guild_storage_fromsql(guild_id, (struct s_storage*)WFIFOP(fd,13))) {
+			WFIFOSET(fd, WFIFOW(fd,2));
+			return true;
+		}
+		// Never hand out half of it or an empty one: the next save would delete the rest
+		ShowError("Guild storage %d could not be read.\n", guild_id);
 	}
-	// guild does not exist
+	// guild does not exist, or its storage could not be read
 	Sql_FreeResult(sql_handle);
 	WFIFOHEAD(fd, 12);
 	WFIFOW(fd,0) = 0x3818;

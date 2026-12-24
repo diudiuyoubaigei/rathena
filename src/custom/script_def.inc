@@ -27,4 +27,5 @@
 	BUILDIN_DEF(cz_farm_harvest,""),
 	BUILDIN_DEF(cz_guild_tidy,""),
 	BUILDIN_DEF(cz_guild_store,"i"),
+	BUILDIN_DEF(cz_achievement,"i"),
 	BUILDIN_DEF(cz_save,""),

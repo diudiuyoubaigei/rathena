@@ -1508,6 +1508,7 @@ int32 guild_memberposition_changed(struct mmo_guild &g,int32 idx,int32 pos) {
 	// Update char position in client [LuzZza]
 	if(g.member[idx].sd != nullptr)
 		clif_guild_position_selected(*g.member[idx].sd);
+	cz_guild::check_store(g.member[idx].sd);
 	return 0;
 }
 
@@ -1537,8 +1538,10 @@ int32 guild_position_changed(int32 guild_id,int32 idx,struct guild_position *p) 
 
 	// Update char name in client [LuzZza]
 	for(i=0;i<g->guild.max_member;i++)
-		if(g->guild.member[i].position == idx && g->guild.member[i].sd != nullptr)
+		if(g->guild.member[i].position == idx && g->guild.member[i].sd != nullptr) {
 			clif_guild_position_selected(*g->guild.member[i].sd);
+			cz_guild::check_store(g->guild.member[i].sd);
+		}
 	return 0;
 }
 
@@ -2256,6 +2259,7 @@ int32 guild_gm_changed(int32 guild_id, uint32 account_id, uint32 char_id, time_t
 	g->guild.member[pos].position = g->guild.member[0].position;
 	g->guild.member[0].position = 0; //Position 0: guild Master.
 	strcpy(g->guild.master, g->guild.member[0].name);
+	cz_guild::check_store(g->guild.member[pos].sd);
 
 	if (g->guild.member[pos].sd && g->guild.member[pos].sd->fd) {
 		clif_displaymessage(g->guild.member[pos].sd->fd, msg_txt(g->guild.member[pos].sd,678)); //"You no longer are the Guild Master."

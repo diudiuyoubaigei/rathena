@@ -1506,11 +1506,13 @@ int32 intif_parse_LoadGuildStorage(int32 fd)
 	int32 guild_id, flag;
 
 	guild_id = RFIFOL(fd,8);
-	flag = RFIFOB(fd,12);
-	if (guild_id <= 0)
-		return 0;
-
 	sd = map_id2sd( RFIFOL(fd,4) );
+	if (guild_id <= 0) { // Not read
+		if (sd != nullptr)
+			clif_displaymessage(sd->fd, "\xb9\xab\xbb\xe1\xb2\xd6\xbf\xe2\xd2\xbb\xca\xb1\xb4\xf2\xb2\xbb\xbf\xaa\xa3\xac\xc7\xeb\xc9\xd4\xba\xf3\xd4\xd9\xca\xd4\xa1\xa3");
+		return 0;
+	}
+	flag = RFIFOB(fd,12);
 	if (flag){ //If flag != 0, we attach a player and open the storage
 		if(sd == nullptr){
 			ShowError("intif_parse_LoadGuildStorage: user not found (AID: %d)\n",RFIFOL(fd,4));
@@ -1551,8 +1553,8 @@ int32 intif_parse_LoadGuildStorage(int32 fd)
  */
 int32 intif_parse_SaveGuildStorage(int32 fd)
 {
-	if (RFIFOB(fd,10)) { // Not written: keep it dirty, so the next save tries again
-		if (auto* gstor = guild2storage2(RFIFOL(fd,6))) gstor->dirty = true;
+	if (RFIFOB(fd,10)) {
+		cz_guild::store_failed(RFIFOL(fd,6));
 		return 1;
 	}
 	storage_guild_storagesaved(/*RFIFOL(fd,2), */RFIFOL(fd,6));

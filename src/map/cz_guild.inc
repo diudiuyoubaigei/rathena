@@ -17,8 +17,16 @@ static constexpr Final finals[] = {
 	{11,2237}, {11,2238}, {11,2239}, {11,2240}, {11,2241}, {12,2476}, {14,2542}, {16,2996}, {17,2529}, {17,2532},
 	{18,2961}, {19,2942}, {20,3181}, {21,3190}, {24,3073}, {25,3029}, {26,3000}, {27,3097}, {29,3254}, {30,3124},
 	{33,3473}, {34,3628}, {35,3628}, {36,3621}, {37,3621}, {44,3526}, {47,3810}, {55,20659}, {56,20667}, {57,20668},
-	{59,20620}, {60,20621}, {71,21315}, {72,21317}, {73,21361},
+	{46,3658}, {46,3659}, {59,20620}, {60,20621}, {71,21315}, {72,21317}, {73,21361},
 };
+static bool is_final(int32 instance, const mob_data& md) {
+	if (instance == 28) { // Central Laboratory: any of 20 monsters, called by the third machine
+		const auto* npc = npc_name2id(std::string(md.npc_event,strcspn(md.npc_event,":")).c_str());
+		const auto* source = npc ? map_id2nd(npc->src_id) : nullptr;
+		return source && !strcmp(source->exname,"#npc_con10");
+	}
+	return std::any_of(std::begin(finals),std::end(finals),[&](const Final& f) { return f.instance == instance && f.mob == md.mob_id; });
+}
 
 void on_kill(const mob_data& md, map_session_data* mvp) {
 	if (mvp && mvp->guild && md.get_bosstype() == BOSSTYPE_MVP) {
@@ -28,7 +36,7 @@ void on_kill(const mob_data& md, map_session_data* mvp) {
 	const auto* map = map_getmapdata(md.m);
 	if (!map || !map->instance_id) return;
 	const auto data = util::umap_find(instances,map->instance_id);
-	if (!data || std::none_of(std::begin(finals),std::end(finals),[&](const Final& f) { return f.instance == data->id && f.mob == md.mob_id; })) return;
+	if (!data || !is_final(data->id,md)) return;
 	// Once for each guild that has somebody in there
 	std::vector<std::pair<int32,int32>> guilds;
 	auto* iter = mapit_getallusers();
@@ -117,6 +125,21 @@ int32 tidy_store(map_session_data& sd) {
 	*store = next;
 	if (store->dirty) storage_guild_storagesave(sd.status.account_id,sd.status.guild_id,0);
 	return freed;
+}
+
+void check_store(map_session_data* sd) {
+	if (sd && sd->state.storage_flag == 2 && !guild_has_permission(*sd,GUILD_PERM_STORAGE)) storage_guild_storageclose(sd);
+}
+
+static TIMER_FUNC(save_store) {
+	storage_guild_storagesave(0,id,0); // Does nothing when it has been saved since
+	return 0;
+}
+void store_failed(int32 guild_id) {
+	auto* store = guild2storage2(guild_id);
+	if (!store) return;
+	store->dirty = true;
+	add_timer(gettick()+10000,save_store,guild_id,0);
 }
 
 void grant_store(int32 guild_id, int32 level) {
