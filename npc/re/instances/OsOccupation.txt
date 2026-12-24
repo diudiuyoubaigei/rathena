@@ -303,7 +303,7 @@ OnMobSpawn:
 	.@event$ = instance_npcname(strnpcinfo(0)) + "::OnMobKill";
 	setarray .@xy,63,214,20349,63,230,20349,63,218,20350,63,222,20350,63,226,20350,63,234,20350,63,238,20350,63,242,20350;
 	for (.@i = 0; .@i < getarraysize(.@xy); .@i += 3)
-		monster 'map$,.@xy[.@i],.@xy[.@i+1],"Incomplete " + getmonsterinfo(.@xy[.@i+2],MOB_NAME),.@xy[.@i+2],1,.@event$;
+		monster 'map$,.@xy[.@i],.@xy[.@i+1],"残缺的" + getmonsterinfo(.@xy[.@i+2],MOB_NAME),.@xy[.@i+2],1,.@event$;
 	end;
 
 OnSummon:
@@ -314,7 +314,7 @@ OnSummon:
 		case 2: setarray .@xy,151,243,20348,144,216,20349,141,213,20349,137,210,20349,132,207,20349,139,200,20349,146,199,20349,139,196,20349,146,216,20350,141,213,20350,135,213,20350,137,212,20350,143,203,20350,139,209,20350,134,199,20350;
 	}
 	for (.@i = 0; .@i < getarraysize(.@xy); .@i += 3)
-		monster 'map$,.@xy[.@i],.@xy[.@i+1],"Incomplete " + getmonsterinfo(.@xy[.@i+2],MOB_NAME),.@xy[.@i+2],1,.@event$;
+		monster 'map$,.@xy[.@i],.@xy[.@i+1],"残缺的" + getmonsterinfo(.@xy[.@i+2],MOB_NAME),.@xy[.@i+2],1,.@event$;
 	end;
 
 OnMobKill:
@@ -505,7 +505,7 @@ OnSummonStory01:
 	setarray .@mob,20348,20349,20350;
 	for (.@i = 0; .@i < 12; .@i++) { //Summons max 12 mobs randomly
 		.@id = .@mob[rand(3)];
-		areamonster 'map$,26,349,37,357,"Incomplete " + getmonsterinfo(.@id,MOB_NAME),.@id,1,instance_npcname(strnpcinfo(0))+"::OnStoryKill";
+		areamonster 'map$,26,349,37,357,"残缺的" + getmonsterinfo(.@id,MOB_NAME),.@id,1,instance_npcname(strnpcinfo(0))+"::OnStoryKill";
 		sleep 10000;
 	}
 	end;

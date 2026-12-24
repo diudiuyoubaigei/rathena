@@ -200,14 +200,14 @@ OnTouch:
 	disablenpc instance_npcname("Suspicious Creature#8");
 	.@eclmap$ = instance_mapname("1@ecl");
 	.@sndmaster$ = instance_npcname("#sndmaster");
-	monster .@eclmap$,42,80,"Subordinate of the King of Demons",2376,1,.@sndmaster$+"::OnMyMobDead";
-	monster .@eclmap$,48,86,"Subordinate of the King of Demons",2376,1,.@sndmaster$+"::OnMyMobDead";
-	monster .@eclmap$,59,82,"Subordinate of the King of Demons",2376,1,.@sndmaster$+"::OnMyMobDead";
-	monster .@eclmap$,56,88,"Subordinate of the King of Demons",2376,1,.@sndmaster$+"::OnMyMobDead";
-	monster .@eclmap$,39,72,"Subordinate of the King of Demons",2376,1,.@sndmaster$+"::OnMyMobDead";
-	monster .@eclmap$,42,69,"Subordinate of the King of Demons",2376,1,.@sndmaster$+"::OnMyMobDead";
-	monster .@eclmap$,47,64,"Subordinate of the King of Demons",2376,1,.@sndmaster$+"::OnMyMobDead";
-	monster .@eclmap$,50,60,"Subordinate of the King of Demons",2376,1,.@sndmaster$+"::OnMyMobDead";
+	monster .@eclmap$,42,80,"恶魔王的手下",2376,1,.@sndmaster$+"::OnMyMobDead";
+	monster .@eclmap$,48,86,"恶魔王的手下",2376,1,.@sndmaster$+"::OnMyMobDead";
+	monster .@eclmap$,59,82,"恶魔王的手下",2376,1,.@sndmaster$+"::OnMyMobDead";
+	monster .@eclmap$,56,88,"恶魔王的手下",2376,1,.@sndmaster$+"::OnMyMobDead";
+	monster .@eclmap$,39,72,"恶魔王的手下",2376,1,.@sndmaster$+"::OnMyMobDead";
+	monster .@eclmap$,42,69,"恶魔王的手下",2376,1,.@sndmaster$+"::OnMyMobDead";
+	monster .@eclmap$,47,64,"恶魔王的手下",2376,1,.@sndmaster$+"::OnMyMobDead";
+	monster .@eclmap$,50,60,"恶魔王的手下",2376,1,.@sndmaster$+"::OnMyMobDead";
 	'mob_summoned = 2;
     end;
 }
@@ -241,10 +241,10 @@ OnTouch:
 	disablenpc instance_npcname("Suspicious Creature#2");
 	disablenpc instance_npcname("Suspicious Creature#3");
 	disablenpc instance_npcname("Suspicious Creature#4");
-	monster .@eclmap$,51,64,"Suspicious Creature",2375,1,.@eventname$+"::OnMyMobDead";
-	monster .@eclmap$,43,67,"Suspicious Creature",2375,1,.@eventname$+"::OnMyMobDead";
-	monster .@eclmap$,55,80,"Suspicious Creature",2375,1,.@eventname$+"::OnMyMobDead";
-	monster .@eclmap$,60,75,"Suspicious Creature",2375,1,.@eventname$+"::OnMyMobDead";
+	monster .@eclmap$,51,64,"可疑生物",2375,1,.@eventname$+"::OnMyMobDead";
+	monster .@eclmap$,43,67,"可疑生物",2375,1,.@eventname$+"::OnMyMobDead";
+	monster .@eclmap$,55,80,"可疑生物",2375,1,.@eventname$+"::OnMyMobDead";
+	monster .@eclmap$,60,75,"可疑生物",2375,1,.@eventname$+"::OnMyMobDead";
 	'mob_summoned = 1;
 	end;
 

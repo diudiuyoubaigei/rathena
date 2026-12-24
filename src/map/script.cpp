@@ -11305,6 +11305,7 @@ BUILDIN_FUNC(monster)
 	else
 		m = map_mapname2mapid(mapn);
 
+	str = cz_instance::monster_name(m, str);
 	TBL_MOB* md;
 
 	for(i = 0; i < amount; i++) { //not optimised
@@ -11428,6 +11429,7 @@ BUILDIN_FUNC(areamonster)
 	else
 		m = map_mapname2mapid(mapn);
 
+	str = cz_instance::monster_name(m, str);
 	TBL_MOB* md;
 
 	for(i = 0; i < amount; i++) { //not optimised

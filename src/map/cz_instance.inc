@@ -154,6 +154,18 @@ std::int64_t hp_from_script(int32 npc_id, const mob_data& md, std::int64_t hp) {
 	return md.cz_rate.hp && own_script(npc_id, md) ? scale(hp, md.cz_rate.hp) : hp;
 }
 
+const char* monster_name(int16 m, const char* name) {
+	if (live_id(m) <= 0 || battle_config.override_mob_names != 2)
+		return name;
+	bool letters = false;
+	for (const char* c = name; *c && *c != '#'; ++c) { // the client hides the rest
+		if (*c & 0x80)
+			return name;
+		letters |= ISALPHA(*c) != 0;
+	}
+	return letters ? "--ja--" : name;
+}
+
 Offer offer(const map_session_data& sd, int32 instance_id) {
 	const auto data = find(instance_id);
 	if (!data || data->owner_id != sd.status.party_id)

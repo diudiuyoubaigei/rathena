@@ -73,6 +73,9 @@ std::int64_t normal_damage(mob_data& md, std::int64_t damage);
 std::int64_t hp_to_script(std::int32_t npc_id, const mob_data& md, std::int64_t hp);
 std::int64_t hp_from_script(std::int32_t npc_id, const mob_data& md, std::int64_t hp);
 
+// Dungeon scripts give their monsters English names: shows the Chinese one of the monster database instead.
+const char* monster_name(std::int16_t m, const char* name);
+
 } // namespace cz_instance
 
 #endif /* CZ_INSTANCE_HPP */

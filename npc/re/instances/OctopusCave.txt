@@ -526,11 +526,11 @@ OnTouch_:
 	monster .@map$,341,36,"Octopus's Henchman ",2192,1;
 	monster .@map$,341,35,"Octopus's Henchman ",2192,1;
 	monster .@map$,341,34,"Octopus's Henchman ",2192,1;
-	monster .@map$,260,40,"Mercenary Squid",2175,1;
-	monster .@map$,260,41,"Mercenary Squid",2175,1;
-	monster .@map$,260,39,"Mercenary Squid",2175,1;
-	monster .@map$,259,40,"Mercenary Squid",2175,1;
-	monster .@map$,261,40,"Mercenary Squid",2175,1;
+	monster .@map$,260,40,"佣兵鱿鱼",2175,1;
+	monster .@map$,260,41,"佣兵鱿鱼",2175,1;
+	monster .@map$,260,39,"佣兵鱿鱼",2175,1;
+	monster .@map$,259,40,"佣兵鱿鱼",2175,1;
+	monster .@map$,261,40,"佣兵鱿鱼",2175,1;
 	mapannounce .@map$,"What a successful pincer tactic! The enemy is strong! Let's not lose yourselves! Anyway, where are all the mercenaries??",bc_map,"0x00ff99";
 	initnpctimer;
 	hideonnpc instance_npcname("oct_backattack4");
@@ -558,7 +558,7 @@ OnDisable:
 OnEnable:
 	enablenpc instance_npcname("oct_boss_con");
 	donpcevent instance_npcname("oct_boss_foot")+"::OnEnable";
-	monster instance_mapname("1@cash"),199,188,"Disgusting Octopus",2194,1,instance_npcname("oct_boss_con")+"::OnMyMobDead";
+	monster instance_mapname("1@cash"),199,188,"恶心章鱼",2194,1,instance_npcname("oct_boss_con")+"::OnMyMobDead";
 	initnpctimer;
 	end;
 OnTimer7000:

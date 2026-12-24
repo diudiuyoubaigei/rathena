@@ -14,6 +14,8 @@ MAP = HERE.parents[1] / 'src/map'
 STUBS = r'''
 #include <algorithm>
 #include <cassert>
+#include <cctype>
+#include <cstring>
 #include <cstdarg>
 #include <cstdlib>
 #include <iterator>
@@ -47,6 +49,8 @@ bool session_isActive(int fd){return session[fd]!=nullptr;}
 struct Map {int instance_id;} inside{61}, other{61}, town{0};
 Map* map_getmapdata(int16 m){return m==5?&inside:m==6?&other:&town;}
 t_tick now=1000000; t_tick gettick(){return now;}
+struct {int override_mob_names=2;} battle_config;
+#define ISALPHA(c) isalpha((unsigned char)(c))
 int friends_on=1; int battle_get_value(const char*){return friends_on;}
 void* aCalloc(size_t n,size_t s){return calloc(n,s);}
 int asked=0; bool pc_addeventtimer(map_session_data*,int,const char*){++asked;return true;}
@@ -73,7 +77,13 @@ void join(int i,int m){pc[i].id=i;pc[i].fd=i+1;pc[i].status.char_id=100+i;pc[i].
 mob_data* spawn(int m=5){auto* md=new mob_data;md->m=m;mobs.push_back(md);on_spawn(*md);return md;}
 void clear(){for(auto* md:mobs)md->status.hp=0;}
 
+bool named(int m,const char* name,const char* shown){return !strcmp(monster_name(m,name),shown);}
+
 int main(){
+    // English script names become the database name, only inside a dungeon; Chinese and empty ones stay.
+    assert(named(5,"Orc Baby#2","--ja--")&&named(5,"--en--","--ja--")&&named(0,"Orc Baby","Orc Baby"));
+    assert(named(5,"\xB2\xA8\xC0\xFB","\xB2\xA8\xC0\xFB")&&named(5," "," ")&&named(5,"#fog","#fog"));
+
     for(unsigned p:{55u,70u,85u,75u,100u})for(int64_t v:{0ll,1ll,9ll,1000ll,2614000ll,2000000001ll})assert(scale(unscale(v,p),p)==v);
     join(0,0);pc[0].leader=true;join(1,0);
     auto& d=*(instances[61]=std::make_shared<s_instance_data>());

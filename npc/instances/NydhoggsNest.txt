@@ -1679,18 +1679,18 @@ OnInstanceInit:
 
 OnEnable:
 	set .@map$, instance_mapname("1@nyd");
-	monster .@map$,220,250,"Nidhoggur's Guardian#1",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,220,252,"Nidhoggur's Guardian#2",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,240,270,"Nidhoggur's Guardian#3",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,240,272,"Nidhoggur's Guardian#4",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,200,200,"Nidhoggur's Guardian#5",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,210,210,"Nidhoggur's Guardian#6",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,225,265,"Nidhoggur's Guardian#7",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,225,270,"Nidhoggur's Guardian#8",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,245,235,"Nidhoggur's Guardian#9",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,255,255,"Nidhoggur's Guardian#10",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,225,245,"Nidhoggur's Guardian#11",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
-	monster .@map$,230,280,"Nidhoggur's Guardian#12",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,220,250,"尼德霍格的守护者#1",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,220,252,"尼德霍格的守护者#2",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,240,270,"尼德霍格的守护者#3",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,240,272,"尼德霍格的守护者#4",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,200,200,"尼德霍格的守护者#5",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,210,210,"尼德霍格的守护者#6",2020,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,225,265,"尼德霍格的守护者#7",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,225,270,"尼德霍格的守护者#8",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,245,235,"尼德霍格的守护者#9",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,255,255,"尼德霍格的守护者#10",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,225,245,"尼德霍格的守护者#11",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
+	monster .@map$,230,280,"尼德霍格的守护者#12",2021,1,instance_npcname("nyd_call_mon_1")+"::OnMyMobDead";
 	mapannounce .@map$, "Nidhoggur's Guardian : Protect the Guardian's Sanctuary. Get rid of the intruders.",bc_map,"0x00ff99";
 	end;
 
@@ -2058,29 +2058,29 @@ OnEnable:
 	set .@map$, instance_mapname("2@nyd");
 	set .@label$, instance_npcname(strnpcinfo(0))+"::OnMyMobDead";
 	if (compare(strnpcinfo(0),"red")) {
-		monster .@map$,120,285,"Nidhoggur's Guardian#1",2020,1,.@label$;
-		monster .@map$,119,286,"Nidhoggur's Guardian#2",2020,1,.@label$;
-		monster .@map$,120,270,"Nidhoggur's Guardian#3",2020,1,.@label$;
-		monster .@map$,119,269,"Nidhoggur's Guardian#4",2021,1,.@label$;
-		monster .@map$,118,270,"Nidhoggur's Guardian#5",2021,1,.@label$;
+		monster .@map$,120,285,"尼德霍格的守护者#1",2020,1,.@label$;
+		monster .@map$,119,286,"尼德霍格的守护者#2",2020,1,.@label$;
+		monster .@map$,120,270,"尼德霍格的守护者#3",2020,1,.@label$;
+		monster .@map$,119,269,"尼德霍格的守护者#4",2021,1,.@label$;
+		monster .@map$,118,270,"尼德霍格的守护者#5",2021,1,.@label$;
 	} else if (compare(strnpcinfo(0),"white")) {
-		monster .@map$,120,380,"Nidhoggur's Guardian#1",2020,1,.@label$;
-		monster .@map$,119,381,"Nidhoggur's Guardian#2",2020,1,.@label$;
-		monster .@map$,120,367,"Nidhoggur's Guardian#3",2020,1,.@label$;
-		monster .@map$,119,366,"Nidhoggur's Guardian#4",2021,1,.@label$;
-		monster .@map$,118,365,"Nidhoggur's Guardian#5",2021,1,.@label$;
+		monster .@map$,120,380,"尼德霍格的守护者#1",2020,1,.@label$;
+		monster .@map$,119,381,"尼德霍格的守护者#2",2020,1,.@label$;
+		monster .@map$,120,367,"尼德霍格的守护者#3",2020,1,.@label$;
+		monster .@map$,119,366,"尼德霍格的守护者#4",2021,1,.@label$;
+		monster .@map$,118,365,"尼德霍格的守护者#5",2021,1,.@label$;
 	} else if (compare(strnpcinfo(0),"yellow")) {
-		monster .@map$,282,284,"Nidhoggur's Guardian#1",2020,1,.@label$;
-		monster .@map$,283,283,"Nidhoggur's Guardian#2",2020,1,.@label$;
-		monster .@map$,280,275,"Nidhoggur's Guardian#3",2020,1,.@label$;
-		monster .@map$,281,276,"Nidhoggur's Guardian#4",2021,1,.@label$;
-		monster .@map$,281,277,"Nidhoggur's Guardian#5",2021,1,.@label$;
+		monster .@map$,282,284,"尼德霍格的守护者#1",2020,1,.@label$;
+		monster .@map$,283,283,"尼德霍格的守护者#2",2020,1,.@label$;
+		monster .@map$,280,275,"尼德霍格的守护者#3",2020,1,.@label$;
+		monster .@map$,281,276,"尼德霍格的守护者#4",2021,1,.@label$;
+		monster .@map$,281,277,"尼德霍格的守护者#5",2021,1,.@label$;
 	} else if (compare(strnpcinfo(0),"green")) {
-		monster .@map$,282,378,"Nidhoggur's Guardian#1",2020,1,.@label$;
-		monster .@map$,283,377,"Nidhoggur's Guardian#2",2020,1,.@label$;
-		monster .@map$,280,368,"Nidhoggur's Guardian#3",2020,1,.@label$;
-		monster .@map$,281,368,"Nidhoggur's Guardian#4",2021,1,.@label$;
-		monster .@map$,281,367,"Nidhoggur's Guardian#5",2021,1,.@label$;
+		monster .@map$,282,378,"尼德霍格的守护者#1",2020,1,.@label$;
+		monster .@map$,283,377,"尼德霍格的守护者#2",2020,1,.@label$;
+		monster .@map$,280,368,"尼德霍格的守护者#3",2020,1,.@label$;
+		monster .@map$,281,368,"尼德霍格的守护者#4",2021,1,.@label$;
+		monster .@map$,281,367,"尼德霍格的守护者#5",2021,1,.@label$;
 	}
 	end;
 
