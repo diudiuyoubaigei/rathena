@@ -7,8 +7,8 @@ namespace cz_instance {
 constexpr t_tick grace_ms = 60000; // a lost connection keeps its place, a late arrival still counts
 constexpr t_tick quiet_ms = 30000; // no fight for this long: count anew
 
-// Stories, a home and score games: no question on opening. Reasons in tools/cz-qol/instance_guide.json
-constexpr int32 excluded[] = { 13, 15, 22, 23, 31, 79, 900 };
+// Stories, a home, the guild hall and score games: no question on opening. Reasons in tools/cz-qol/instance_guide.json
+constexpr int32 excluded[] = { 13, 15, 22, 23, 31, 79, 900, 901 };
 
 struct Run {
 	struct Count {
