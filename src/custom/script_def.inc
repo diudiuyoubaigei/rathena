@@ -40,3 +40,4 @@
 	BUILDIN_DEF(cz_guild_store,"i"),
 	BUILDIN_DEF(cz_achievement,"i"),
 	BUILDIN_DEF(cz_save,""),
+	BUILDIN_DEF(cz_track,"i"),

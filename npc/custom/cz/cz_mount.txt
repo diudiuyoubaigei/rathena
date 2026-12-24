@@ -1,0 +1,668 @@
+//===== cz 服务器：坐骑和赛跑 =================================
+//= 南门外喂熟的动物谁都能骑（@czride）。赛场是没人用的市集广场 prt_mk：
+//= 从南边起跑，逆时针绕外圈，依次绕过四面旗回到终点，一分多钟。
+//= 比赛的席位和进度在 $@cz_rc_* 里，每秒由 cz_race 推进一次。
+//= @cz_run：1 等人，2 在起跑线，3 在跑，4 跑完了；@cz_solo：一个人计时。
+//= 赛道上的统一速度、借的坐骑、禁打禁用由 cz_track 管，离开地图或下线自动还原。
+//=============================================================
+prt_mk	mapflag	loadevent
+prt_mk	mapflag	noskill
+prt_mk	mapflag	noteleport
+prt_mk	mapflag	nowarp
+prt_mk	mapflag	nowarpto
+prt_mk	mapflag	noreturn
+prt_mk	mapflag	nomemo
+prt_mk	mapflag	nobranch
+prt_mk	mapflag	novending
+prt_mk	mapflag	nopenalty
+prt_mk	mapflag	nosave	prontera,170,182
+
+// ---------------------------------------------------------------- 坐骑
+
+// 上骑或下骑，返回要告诉玩家的话。参数是想骑哪一只，0 为上次那只。
+function	script	F_CzRide	{
+	.@want = getarg(0, 0);
+	if (callfunc("F_CzRunning")) return "赛场上不能换坐骑。想退出请输入 @czrace。";
+	if (ismounting()) {
+		if (.@want && .@want != cz_ride_pick) {
+			cz_ride_pick = .@want;
+			return "换成" + $@cz_ride_name$[.@want] + "了。";
+		}
+		setmounting();
+		return ismounting() ? "现在下不来，请稍后再试。" : "已下骑。";
+	}
+	if (.@want) cz_ride_pick = .@want;
+	for (.@i = 1; .@i <= 3 && cz_nb_bond[cz_ride_pick] < 3; .@i++)
+		if (cz_nb_bond[.@i] >= 3) cz_ride_pick = .@i;
+	if (cz_nb_bond[cz_ride_pick] < 3)
+		return "你还没有坐骑。去普隆德拉找阿禾（170,185），在坐骑册里挑一只，喂三次就能骑。";
+	if (callfunc("F_CzOnClassMount")) return "你正骑着职业坐骑，先下来才能换。";
+	if (isdead()) return "先站起来再说。";
+	if (getstatus(SC_ALL_RIDING_REUSE_LIMIT)) return "刚上过坐骑，等几秒再试。";
+	setmounting();
+	if (!ismounting()) return "现在骑不了。战场、副本里和隐身时都不能上骑。";
+	sc_start SC_ALL_RIDING_REUSE_LIMIT, 3000, 0;
+	return "骑上" + $@cz_ride_name$[cz_ride_pick] + "了，跑得更快。骑着不能打也不能放技能，再输入一次 @czride 就下来。";
+}
+
+function	script	F_CzOnClassMount	{
+	return checkriding() || checkdragon() || checkmadogear() || checkoption(OPTION_WUGRIDER);
+}
+
+// 职业坐骑：1 大嘴鸟，2 大型大嘴鸟，3 飞龙，4 狮鹫，0 这个职业没有。价钱同城里的坐骑租借。
+function	script	F_CzClassMount	{
+	.@job = eaclass() & EAJ_THIRDMASK;
+	if (.@job == EAJ_RUNE_KNIGHT) .@kind = 3;
+	else if (.@job == EAJ_ROYAL_GUARD) .@kind = 4;
+	else if (Class < Job_Rune_Knight && BaseJob == Job_Knight) .@kind = 1;
+	else if (Class < Job_Rune_Knight && BaseJob == Job_Crusader) .@kind = 2;
+	if (!getskilllv("KN_RIDING") || (.@kind == 3 && !getskilllv("RK_DRAGONTRAINING"))) return 0;
+	return .@kind;
+}
+
+function	script	F_CzClassRide	{
+	if (checkmadogear()) return "请先从机甲里出来。";
+	if (checkoption(OPTION_WUGRIDER)) return "请用骑狼的技能下来。";
+	if (checkdragon()) {
+		setdragon;
+		return "已下骑。";
+	}
+	if (checkriding()) {
+		setriding 0;
+		return "已下骑。";
+	}
+	.@kind = callfunc("F_CzClassMount");
+	if (!.@kind) return "你的职业没有专用坐骑。";
+	.@fee = $@cz_ride_fee[.@kind];
+	if (Zeny < .@fee) return "租金 " + .@fee + " 金币，你带的不够。";
+	if (ismounting()) setmounting();
+	if (.@kind == 3) setdragon;
+	else setriding 1;
+	if (!checkdragon() && !checkriding()) return "现在骑不了，没有收钱。";
+	Zeny -= .@fee;
+	return "骑上" + $@cz_ride_class$[.@kind] + "了。";
+}
+
+// 坐骑册：驯好的直接骑，没驯好的带上吃的送过去。
+function	script	F_CzRideBook	{
+	clear;
+	mes "[坐骑册]";
+	for (.@i = 1; .@i <= 3; .@i++) {
+		.@need = 3 - cz_nb_bond[.@i];
+		.@riding = ismounting() && cz_ride_pick == .@i;
+		if (.@need <= 0) mes $@cz_ride_name$[.@i] + "：已驯服" + (.@riding ? "，正骑着" : "");
+		else mes $@cz_ride_name$[.@i] + "：" + (cz_nb_seen[.@i] ? "亲密 " + cz_nb_bond[.@i] + "/3" : "还没见过") + "，还要喂 " + .@need + " 个" + getitemname($@cz_ride_food[.@i]);
+		.@menu$ += (.@need > 0 ? "去找" : (.@riding ? "从背上下来：" : "骑上")) + $@cz_ride_name$[.@i] + ":";
+	}
+	mes "喂满三次就驯服，什么职业都能骑。骑上的样子按职业来。";
+	mes "随时输入 @czride 上骑或下骑。";
+	.@kind = callfunc("F_CzClassMount");
+	.@fee = $@cz_ride_fee[.@kind];
+	if (.@kind) .@menu$ += "职业坐骑：" + $@cz_ride_class$[.@kind] + (.@fee ? "（" + .@fee + " 金币）" : "");
+	.@pick = select(.@menu$ + ":离开");
+	if (.@pick == 4) {
+		mes callfunc("F_CzClassRide");
+		close;
+	}
+	if (.@pick < 1 || .@pick > 3) close;
+	if (cz_nb_bond[.@pick] >= 3) {
+		mes callfunc("F_CzRide", .@pick);
+		close;
+	}
+	clear;
+	.@name$ = $@cz_ride_name$[.@pick];
+	.@food = $@cz_ride_food[.@pick];
+	.@buy = max(0, 3 - cz_nb_bond[.@pick] - countitem(.@food));
+	.@cost = .@buy * getiteminfo(.@food, ITEMINFO_BUY);
+	mes "[坐骑册]";
+	mes .@name$ + "在南门外的草场，爱吃" + getitemname(.@food) + "。喂一次加 1 点亲密，隔一分钟能再喂。";
+	mes "三只离得不远，可以轮着喂。";
+	.@go = select((.@buy ? "买 " + .@buy + " 个" + getitemname(.@food) + "带上（" + .@cost + " 金币），送我过去" : "") + ":送我过去:离开");
+	if (.@go != 1 && .@go != 2) close;
+	if (.@go == 1) {
+		if (Zeny < .@cost) {
+			mes "金币不够。";
+			close;
+		}
+		if (!checkweight(.@food, .@buy)) {
+			mes "背包放不下了。";
+			close;
+		}
+		Zeny -= .@cost;
+		getitem .@food, .@buy;
+	}
+	warp "prt_fild08", $@cz_ride_x[.@pick], $@cz_ride_y[.@pick];
+	end;
+}
+
+// ---------------------------------------------------------------- 赛跑
+
+// 正在赛场里参赛吗。人已经不在赛场就顺手清掉旧状态。
+function	script	F_CzRunning	{
+	if (@cz_run && strcharinfo(3) != "prt_mk") callfunc "F_CzRaceHome";
+	return @cz_run;
+}
+
+function	script	F_CzRaceTime	{
+	.@ms = getarg(0);
+	return sprintf("%d 分 %02d.%02d 秒", .@ms / 60000, .@ms / 1000 % 60, .@ms / 10 % 100);
+}
+
+function	script	F_CzRaceTell	{
+	.@n = getarraysize($@cz_rc_cid);
+	for (.@i = 0; .@i < .@n; .@i++)
+		if (isloggedin($@cz_rc_aid[.@i], $@cz_rc_cid[.@i])) dispbottom "[赛跑] " + getarg(0), 0x66CCFF, $@cz_rc_cid[.@i];
+	return;
+}
+
+// 去赛场，记下从哪儿来。没去成返回 0。
+function	script	F_CzRaceEnter	{
+	getmapxy .@map$, .@x, .@y, BL_PC;
+	@cz_run_map$ = .@map$;
+	@cz_run_x = .@x;
+	@cz_run_y = .@y;
+	warp "prt_mk", getarg(0), getarg(1);
+	return strcharinfo(3) == "prt_mk";
+}
+
+// 清掉本人的比赛状态，还在赛场就送回原来的地方。
+function	script	F_CzRaceHome	{
+	for (.@i = 1; .@i <= 5; .@i++) viewpoint 2, 0, 0, 210 + .@i, 0;
+	deltimer "cz_race::OnSolo";
+	deltimer "cz_race::OnSoloEnd";
+	@cz_run = @cz_solo = 0;
+	cz_track 0;
+	if (strcharinfo(3) != "prt_mk") return;
+	.@known = 0;
+	if (@cz_run_map$ != "") .@known = getmapusers(@cz_run_map$) >= 0;
+	if (.@known) warp @cz_run_map$, @cz_run_x, @cz_run_y;
+	else warp "prontera", 170, 182;
+	if (strcharinfo(3) == "prt_mk") addtimer 2000, "cz_race::OnHome";	// 正在存档时走不了，过会儿再送
+	return;
+}
+
+// 出发：统一速度，标出第一面旗。
+function	script	F_CzRaceGo	{
+	@cz_run = 3;
+	@cz_run_next = 1;
+	@cz_run_t0 = getarg(0);
+	cz_track 2;
+	viewpoint 1, $@cz_rc_flagx[1], $@cz_rc_flagy[1], 211, 0xFF3333;
+	announce "跑！", bc_self, 0xFFCC33, FW_BOLD, 24;
+	dispbottom "[赛跑] 往东跑，从第 1 面旗的外侧绕过去。小地图上的红点就是下一面旗。", 0x66CCFF;
+	return;
+}
+
+// 每到一面旗、每次冲线都来这里。5 是终点。
+function	script	F_CzRaceGate	{
+	if (@cz_run != 3) return;
+	.@g = getarg(0);
+	.@next = @cz_run_next;
+	if (.@g < .@next) return;
+	if (.@g > .@next) {
+		dispbottom "[赛跑] 还没过第 " + .@next + " 面旗（" + $@cz_rc_side$[.@next] + "），回去补上才算。", 0xFF9966;
+		return;
+	}
+	.@ms = gettimetick(0) - @cz_run_t0;
+	@cz_run_split[.@g] = .@ms;
+	viewpoint 2, 0, 0, 210 + .@g, 0;
+	if (.@g == 5) {
+		callfunc "F_CzRaceFinish", .@ms;
+		return;
+	}
+	@cz_run_next++;
+	viewpoint 1, $@cz_rc_flagx[.@g + 1], $@cz_rc_flagy[.@g + 1], 211 + .@g, 0xFF3333;
+	if (@cz_solo) {
+		if (cz_race_best[5]) {
+			.@diff = .@ms - cz_race_best[.@g];
+			.@note$ = "，比最好成绩" + (.@diff > 0 ? "慢 " : "快 ");
+			if (.@diff < 0) .@diff = 0 - .@diff;
+			.@note$ += sprintf("%d.%02d 秒", .@diff / 1000, .@diff / 10 % 100);
+		}
+	} else {
+		$@cz_rc_pass[.@g]++;
+		if ($@cz_rc_pass[.@g] == 1) $@cz_rc_lead[.@g] = .@ms;
+		.@diff = .@ms - $@cz_rc_lead[.@g];
+		.@note$ = "，第 " + $@cz_rc_pass[.@g] + " 位" + (.@diff ? sprintf("，落后 %d.%02d 秒", .@diff / 1000, .@diff / 10 % 100) : "");
+	}
+	dispbottom "[赛跑] 过了第 " + .@g + " 面旗" + .@note$ + "。接着去" + (.@g == 4 ? "南边的终点" : $@cz_rc_side$[.@g + 1]) + "。", 0x66FF99;
+	return;
+}
+
+function	script	F_CzRaceFinish	{
+	.@ms = getarg(0);
+	@cz_run = 4;
+	cz_track 0;
+	// 统一速度下绕满一圈至少要 72 秒，更快的一定没跑全程
+	.@fair = .@ms >= 70000;
+	if (.@fair) {
+		@cz_run_old = cz_race_best[5];
+		if (!cz_race_best[5] || .@ms < cz_race_best[5])
+			for (.@i = 1; .@i <= 5; .@i++) cz_race_best[.@i] = @cz_run_split[.@i];
+		callfunc "F_CzRaceRank", .@ms;
+	}
+	@cz_run_ms = .@fair ? .@ms : 0;
+	if (@cz_solo) {
+		deltimer "cz_race::OnSoloEnd";
+		doevent "cz_race::OnSoloDone";
+		return;
+	}
+	.@seat = inarray($@cz_rc_cid, getcharid(0));
+	if (.@seat < 0 || $@cz_rc_state != 3) return;
+	$@cz_rc_ms[.@seat] = .@ms;
+	if (!.@fair) {
+		callfunc "F_CzRaceTell", strcharinfo(0) + "没跑满全程，不计名次。";
+		return;
+	}
+	.@rank = getarraysize($@cz_rc_done$) + 1;
+	$@cz_rc_done$[.@rank - 1] = strcharinfo(0) + " " + callfunc("F_CzRaceTime", .@ms);
+	if (.@rank == 1) $@cz_rc_until = min($@cz_rc_until, gettimetick(0) + 60000);
+	callfunc "F_CzRaceTell", strcharinfo(0) + "第 " + .@rank + " 个冲线，" + callfunc("F_CzRaceTime", .@ms) + "！" + (.@rank == 1 ? "其他人还有 60 秒。" : "");
+	callfunc "F_CzRacePay", "#cz_race", 5, (.@rank == 1 ? 5000 : (.@rank == 2 ? 3000 : 2000));
+	dispbottom "[赛跑] 可以留下看完，也可以点裁判或输入 @czrace 先回城。", 0x66CCFF;
+	return;
+}
+
+// 每天限次的奖金，按账号算。
+function	script	F_CzRacePay	{
+	if (callfunc("F_CzDailyLeft", getarg(0), getarg(1)) <= 0) {
+		dispbottom "[赛跑] 今天的奖金已经领完了，明天再来。", 0x66CCFF;
+		return 0;
+	}
+	.@z = min(getarg(2), 2147483647 - Zeny);
+	callfunc "F_CzDailyUse", getarg(0);
+	Zeny += .@z;
+	dispbottom "[赛跑] 奖金 " + .@z + " 金币。", 0xFFCC55;
+	return .@z;
+}
+
+// 全服前十名，每个角色只留最快的一次。
+function	script	F_CzRaceRank	{
+	.@ms = getarg(0);
+	.@me = getcharid(0);
+	copyarray .@cid[0], $cz_race_cid[0], 10;
+	copyarray .@best[0], $cz_race_ms[0], 10;
+	copyarray .@name$[0], $cz_race_name$[0], 10;
+	.@old = inarray(.@cid, .@me);
+	if (.@old >= 0) {
+		if (.@best[.@old] <= .@ms) return;
+		deletearray .@cid[.@old], 1;
+		deletearray .@best[.@old], 1;
+		deletearray .@name$[.@old], 1;
+	}
+	for (.@at = 0; .@at < 10; .@at++)
+		if (!.@best[.@at] || .@ms < .@best[.@at]) break;
+	if (.@at >= 10) return;
+	for (.@i = 9; .@i > .@at; .@i--) {
+		.@cid[.@i] = .@cid[.@i - 1];
+		.@best[.@i] = .@best[.@i - 1];
+		.@name$[.@i] = .@name$[.@i - 1];
+	}
+	.@cid[.@at] = .@me;
+	.@best[.@at] = .@ms;
+	.@name$[.@at] = strcharinfo(0);
+	for (.@i = 0; .@i < 10; .@i++) {
+		$cz_race_cid[.@i] = .@cid[.@i];
+		$cz_race_ms[.@i] = .@best[.@i];
+		$cz_race_name$[.@i] = .@name$[.@i];
+	}
+	return;
+}
+
+function	script	F_CzRaceBoard	{
+	clear;
+	mes "[成绩榜]";
+	for (.@i = 0; .@i < 10; .@i++) {
+		if (!$cz_race_ms[.@i]) break;
+		mes (.@i + 1) + ". " + $cz_race_name$[.@i] + "　" + callfunc("F_CzRaceTime", $cz_race_ms[.@i]);
+	}
+	if (!.@i) mes "还没人跑完过，第一名等你来拿。";
+	if (cz_race_best[5]) mes "我的最好成绩：" + callfunc("F_CzRaceTime", cz_race_best[5]);
+	close;
+}
+
+// 能不能去赛场，不能就说清楚。
+function	script	F_CzRaceReady	{
+	if (callfunc("F_CzRunning")) mes "你已经在赛场了。";
+	else if (!getmapflag(strcharinfo(3), mf_town)) mes "请先回到城里。";
+	else if (isdead()) mes "先站起来再说。";
+	else if (checkvending()) mes "先收摊再来。";
+	else return 1;
+	return 0;
+}
+
+function	script	F_CzRaceSolo	{
+	clear;
+	mes "[单人计时]";
+	mes "场地是市集广场，从南边往东跑，依次绕过四面旗的外侧，回到终点。一圈一分多钟。";
+	mes "所有人一样快，没有坐骑就借你一只。";
+	if (cz_race_best[5]) mes "我的最好成绩：" + callfunc("F_CzRaceTime", cz_race_best[5]);
+	if (callfunc("F_CzDailyLeft", "#cz_race1", 1) > 0) mes "今天第一次跑完有 1000 金币。";
+	if (select("出发:不了") != 1) close;
+	if (!callfunc("F_CzRaceReady")) close;
+	@cz_run = 2;
+	@cz_solo = 1;
+	if (!callfunc("F_CzRaceEnter", 168, 38)) {
+		callfunc "F_CzRaceHome";
+		mes "正在存档，请稍后再试。";
+		close;
+	}
+	end;
+}
+
+function	script	F_CzRaceJoin	{
+	clear;
+	mes "[赛跑报名]";
+	.@n = getarraysize($@cz_rc_cid);
+	if ($@cz_rc_state >= 2 || .@n >= 4) {
+		mes $@cz_rc_state >= 2 ? "正在跑一场，跑完就能报下一场。" : "四个位子都满了，等下一场吧。";
+		close;
+	}
+	mes "2～4 人同时起跑，依次绕过四面旗的外侧，先回到终点的赢。一圈一分多钟。";
+	mes "所有人一样快，没有坐骑就借你一只。掉线或离场算弃权。";
+	mes "奖金：第一 5000，第二 3000，其余 2000 金币。今天还能领 " + callfunc("F_CzDailyLeft", "#cz_race", 5) + " 次。";
+	if (.@n) mes "赛场里等着的：" + implode($@cz_rc_name$, "、");
+	if (select("报名，去赛场:不了") != 1) close;
+	if (!callfunc("F_CzRaceReady")) close;
+	.@n = getarraysize($@cz_rc_cid);
+	if ($@cz_rc_state >= 2 || .@n >= 4) {
+		mes "晚了一步，等下一场吧。";
+		close;
+	}
+	@cz_run = 1;
+	@cz_solo = 0;
+	if (!callfunc("F_CzRaceEnter", 168 + rand(6), 34 + rand(9))) {
+		callfunc "F_CzRaceHome";
+		mes "正在存档，请稍后再试。";
+		close;
+	}
+	$@cz_rc_cid[.@n] = getcharid(0);
+	$@cz_rc_aid[.@n] = getcharid(3);
+	$@cz_rc_name$[.@n] = strcharinfo(0);
+	$@cz_rc_ms[.@n] = 0;
+	.@n++;
+	if (.@n == 1) {
+		$@cz_rc_state = 1;
+		$@cz_rc_until = gettimetick(0) + 180000;
+		donpcevent "cz_race::OnOpen";
+		announce strcharinfo(0) + "在等人赛跑！找普隆德拉的阿禾报名，或在城里输入 @czrace。", bc_all, 0x99CCFF;
+		dispbottom "[赛跑] 你是第一个，等 3 分钟。再来一个人就倒计时。想回城请点裁判，或输入 @czrace。", 0x66CCFF;
+		end;
+	}
+	if (.@n == 2) $@cz_rc_until = gettimetick(0) + 20000;
+	if (.@n == 4) $@cz_rc_until = min($@cz_rc_until, gettimetick(0) + 8000);
+	callfunc "F_CzRaceTell", strcharinfo(0) + "来了，共 " + .@n + " 人，" + max(1, ($@cz_rc_until - gettimetick(0) + 999) / 1000) + " 秒后上起跑线。人齐了可以点裁判马上开跑。";
+	end;
+}
+
+// 让第 i 席离开。后面的进退由每秒一次的 cz_race 决定。
+function	script	F_CzRaceDrop	{
+	.@i = getarg(0);
+	.@racing = $@cz_rc_state == 2 || $@cz_rc_state == 3;
+	if (!$@cz_rc_ms[.@i]) callfunc "F_CzRaceTell", $@cz_rc_name$[.@i] + getarg(1) + (.@racing ? "，算弃权。" : "。");
+	deletearray $@cz_rc_cid[.@i], 1;
+	deletearray $@cz_rc_aid[.@i], 1;
+	deletearray $@cz_rc_name$[.@i], 1;
+	deletearray $@cz_rc_ms[.@i], 1;
+	if ($@cz_rc_state == 1 && getarraysize($@cz_rc_cid) < 2) $@cz_rc_until = gettimetick(0) + 180000;
+	return;
+}
+
+// @czrace 和裁判：在赛场管进退，在城里管报名。
+function	script	F_CzRaceDesk	{
+	.@run = callfunc("F_CzRunning");
+	mes "[赛跑]";
+	if (strcharinfo(3) != "prt_mk") {
+		switch (select("赛跑报名（2～4 人）:单人计时:成绩榜:离开")) {
+		case 1: callfunc "F_CzRaceJoin"; end;
+		case 2: callfunc "F_CzRaceSolo"; end;
+		case 3: callfunc "F_CzRaceBoard"; end;
+		}
+		close;
+	}
+	if (.@run == 1) mes "在等的人：" + implode($@cz_rc_name$, "、") + "。";
+	.@go = .@run == 1 && getarraysize($@cz_rc_cid) >= 2;
+	.@pick = select((.@run ? "留在赛场" : "") + ":" + (.@run == 2 || .@run == 3 ? "退出，回城" : "回城") + ":" + (.@go ? "人齐了，马上开跑" : ""));
+	if (.@pick == 3 && $@cz_rc_state == 1 && getarraysize($@cz_rc_cid) >= 2) {
+		$@cz_rc_until = gettimetick(0);
+		close;
+	}
+	if (.@pick != 2) close;
+	.@seat = inarray($@cz_rc_cid, getcharid(0));
+	if (.@seat >= 0) callfunc "F_CzRaceDrop", .@seat, "退出了";
+	callfunc "F_CzRaceHome";
+	end;
+}
+
+-	script	cz_race	-1,{
+	end;
+
+OnInit:
+	setarray $@cz_ride_name$[1], "波利", "疯兔", "大嘴鸟";
+	setarray $@cz_ride_food[1], 512, 515, 513;
+	setarray $@cz_ride_x[1], 168, 152, 126;
+	setarray $@cz_ride_y[1], 366, 366, 321;
+	setarray $@cz_ride_class$[1], "大嘴鸟", "大型大嘴鸟", "飞龙", "狮鹫";
+	setarray $@cz_ride_fee[1], 2500, 3500, 0, 0;
+	setarray $@cz_rc_side$[1], "东南角", "东北角", "西北角", "西南角", "南边的终点";
+	setarray $@cz_rc_flagx[1], 274, 274, 50, 50, 160;
+	setarray $@cz_rc_flagy[1], 66, 258, 258, 66, 38;
+	bindatcmd "czride", strnpcinfo(3) + "::OnRide", 0, 100;
+	bindatcmd "czrace", strnpcinfo(3) + "::OnRace", 0, 100;
+	callsub S_Clear;
+	end;
+
+OnRide:
+	dispbottom callfunc("F_CzRide");
+	end;
+
+OnRace:
+	callfunc "F_CzRaceDesk";
+	end;
+
+OnHome:
+	if (strcharinfo(3) == "prt_mk" && !@cz_run) callfunc "F_CzRaceHome";
+	end;
+
+// ---- 单人计时
+OnPCLoadMapEvent:
+	if (strcharinfo(3) != "prt_mk" || @cz_run != 2 || !@cz_solo) end;
+	cz_track 1;
+	@cz_run_left = 3;
+	announce "单人计时，准备！", bc_self, 0xFFCC33, FW_BOLD, 24;
+	deltimer "cz_race::OnSolo";
+	addtimer 1500, "cz_race::OnSolo";
+	end;
+
+OnSolo:
+	if (strcharinfo(3) != "prt_mk" || @cz_run != 2 || !@cz_solo) end;
+	if (@cz_run_left) {
+		announce "" + @cz_run_left, bc_self, 0xFFFFFF, FW_BOLD, 24;
+		@cz_run_left--;
+		addtimer 1000, "cz_race::OnSolo";
+		end;
+	}
+	callfunc "F_CzRaceGo", gettimetick(0);
+	deltimer "cz_race::OnSoloEnd";
+	addtimer 300000, "cz_race::OnSoloEnd";
+	end;
+
+OnSoloEnd:
+	if (@cz_run != 3 || !@cz_solo) end;
+	dispbottom "[赛跑] 超过 5 分钟，这次不算。", 0xFF9966;
+	callfunc "F_CzRaceHome";
+	end;
+
+OnSoloDone:
+	if (@cz_run != 4 || !@cz_solo) end;
+	mes "[单人计时]";
+	if (!@cz_run_ms) mes "没跑满全程，这次不算成绩。";
+	else {
+		mes "跑完了！用时 " + callfunc("F_CzRaceTime", @cz_run_ms) + "。";
+		if (!@cz_run_old || @cz_run_ms < @cz_run_old) mes "^009900刷新了自己的最好成绩！^000000";
+		else mes "最好成绩 " + callfunc("F_CzRaceTime", @cz_run_old) + "。";
+		.@at = inarray($cz_race_cid, getcharid(0));
+		if (.@at >= 0) mes "你排在成绩榜第 " + (.@at + 1) + " 名。";
+		if (callfunc("F_CzDailyLeft", "#cz_race1", 1) > 0)
+			if (callfunc("F_CzRacePay", "#cz_race1", 1, 1000)) mes "今天第一次跑完，奖金 1000 金币。";
+	}
+	.@pick = prompt("再跑一次:回城");	// 直接关掉也送回城
+	if (@cz_run != 4 || strcharinfo(3) != "prt_mk") close;
+	if (.@pick == 1) {
+		@cz_run = 2;
+		warp "prt_mk", 168, 38;
+		end;
+	}
+	callfunc "F_CzRaceHome";
+	end;
+
+// ---- 2～4 人赛跑
+OnOpen:
+	initnpctimer;
+	end;
+
+OnTimer1000:
+	initnpctimer;
+	.@now = gettimetick(0);
+	for (.@i = getarraysize($@cz_rc_cid) - 1; .@i >= 0; .@i--) {
+		.@map$ = "";
+		if (isloggedin($@cz_rc_aid[.@i], $@cz_rc_cid[.@i])) getmapxy .@map$, .@x, .@y, BL_PC, $@cz_rc_aid[.@i];
+		if (.@map$ != "prt_mk") callfunc "F_CzRaceDrop", .@i, "离场了";
+	}
+	.@n = getarraysize($@cz_rc_cid);
+	if (!.@n && $@cz_rc_state <= 2) {
+		callsub S_Clear;
+		end;
+	}
+	switch ($@cz_rc_state) {
+	case 1:	// 等人
+		if (.@now < $@cz_rc_until) end;
+		if (.@n < 2) {
+			callfunc "F_CzRaceTell", "没等到对手，这场取消。可以先单人计时。";
+			callsub S_Home;
+			end;
+		}
+		// 起跑位随机，互相只差两格
+		$@cz_rc_state = 2;
+		.step = 4;
+		.@lane = rand(.@n);
+		for (.@i = 0; .@i < .@n; .@i++) {
+			if (!attachrid($@cz_rc_aid[.@i])) continue;
+			@cz_run = 2;
+			cz_track 1;
+			warp "prt_mk", 168, 35 + (.@lane + .@i) % .@n * 2;
+			announce "各就各位！", bc_self, 0xFFCC33, FW_BOLD, 24;
+			detachrid;
+		}
+		end;
+	case 2:	// 起跑线
+		if (.@n < 2) {
+			$@cz_rc_state = 1;
+			$@cz_rc_until = .@now + 180000;
+			if (attachrid($@cz_rc_aid[0])) {
+				@cz_run = 1;
+				cz_track 0;
+				detachrid;
+			}
+			callfunc "F_CzRaceTell", "只剩你一个了，再等等新对手。";
+			end;
+		}
+		.step--;
+		if (.step) {
+			for (.@i = 0; .@i < .@n; .@i++)
+				announce "" + .step, bc_self, 0xFFFFFF, FW_BOLD, 24, 0, 0, $@cz_rc_cid[.@i];
+			end;
+		}
+		$@cz_rc_state = 3;
+		$@cz_rc_until = .@now + 240000;
+		for (.@i = 0; .@i < .@n; .@i++) {
+			if (!attachrid($@cz_rc_aid[.@i])) continue;
+			callfunc "F_CzRaceGo", .@now;
+			detachrid;
+		}
+		end;
+	case 3:	// 在跑
+		.@left = 0;
+		for (.@i = 0; .@i < .@n; .@i++) .@left += !$@cz_rc_ms[.@i];
+		if (.@left && .@now < $@cz_rc_until) end;
+		if (.@left) callfunc "F_CzRaceTell", "时间到，没冲线的不计名次。";
+		for (.@i = 0; .@i < getarraysize($@cz_rc_done$); .@i++) .@list$ += (.@i ? "，" : "") + (.@i + 1) + ". " + $@cz_rc_done$[.@i];
+		if (.@list$ != "") announce "赛跑结束！" + .@list$, bc_all, 0x99CCFF;
+		callfunc "F_CzRaceTell", "8 秒后送大家回去。";
+		$@cz_rc_state = 4;
+		$@cz_rc_until = .@now + 8000;
+		end;
+	case 4:	// 收场
+		if (.@now >= $@cz_rc_until || !.@n) callsub S_Home;
+		end;
+	}
+	callsub S_Clear;
+	end;
+
+OnPCLogoutEvent:
+	.@seat = inarray($@cz_rc_cid, getcharid(0));
+	if (.@seat >= 0) callfunc "F_CzRaceDrop", .@seat, "掉线了";
+	end;
+
+// 送所有人回去并清场
+S_Home:
+	for (.@i = getarraysize($@cz_rc_cid) - 1; .@i >= 0; .@i--) {
+		if (!attachrid($@cz_rc_aid[.@i])) continue;
+		callfunc "F_CzRaceHome";
+		detachrid;
+	}
+	callsub S_Clear;
+	return;
+
+S_Clear:
+	stopnpctimer;
+	deletearray $@cz_rc_cid;
+	deletearray $@cz_rc_aid;
+	deletearray $@cz_rc_name$;
+	deletearray $@cz_rc_ms;
+	deletearray $@cz_rc_done$;
+	deletearray $@cz_rc_pass;
+	deletearray $@cz_rc_lead;
+	$@cz_rc_state = 0;
+	return;
+}
+
+prt_mk,286,45,0	script	#cz_gate1	HIDDEN_WARP_NPC,14,25,{
+OnTouch:
+	callfunc "F_CzRaceGate", 1;
+	end;
+}
+prt_mk,286,279,0	script	#cz_gate2	HIDDEN_WARP_NPC,14,25,{
+OnTouch:
+	callfunc "F_CzRaceGate", 2;
+	end;
+}
+prt_mk,38,279,0	script	#cz_gate3	HIDDEN_WARP_NPC,14,25,{
+OnTouch:
+	callfunc "F_CzRaceGate", 3;
+	end;
+}
+prt_mk,38,45,0	script	#cz_gate4	HIDDEN_WARP_NPC,14,25,{
+OnTouch:
+	callfunc "F_CzRaceGate", 4;
+	end;
+}
+prt_mk,160,38,0	script	#cz_gate5	HIDDEN_WARP_NPC,3,22,{
+OnTouch:
+	callfunc "F_CzRaceGate", 5;
+	end;
+}
+
+prt_mk,274,66,3	script	第1面旗::cz_flag	1_FLAG_LION,{
+	end;
+}
+prt_mk,274,258,5	duplicate(cz_flag)	第2面旗	1_FLAG_LION
+prt_mk,50,258,7	duplicate(cz_flag)	第3面旗	1_FLAG_LION
+prt_mk,50,66,1	duplicate(cz_flag)	第4面旗	1_FLAG_LION
+prt_mk,160,59,4	duplicate(cz_flag)	终点	1_FLAG_EAGLE
+prt_mk,160,20,4	duplicate(cz_flag)	终点#2	1_FLAG_EAGLE
+
+prt_mk,166,47,4	script	赛场裁判::cz_race_judge	4_M_JOB_KNIGHT1,{
+	callfunc "F_CzRaceDesk";
+	end;
+}

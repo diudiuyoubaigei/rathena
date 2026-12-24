@@ -23061,9 +23061,12 @@ BUILDIN_FUNC(setmounting) {
 	if( sd->sc.option&(OPTION_WUGRIDER|OPTION_RIDING|OPTION_DRAGON|OPTION_MADOGEAR) ) {
 		clif_msg( *sd, MSI_FAIELD_RIDING_OVERLAPPED );
 		script_pushint(st,0); //can't mount with one of these
-	} else if (sd->sc.getSCE(SC_CLOAKING) || sd->sc.getSCE(SC_CHASEWALK) || sd->sc.getSCE(SC_CLOAKINGEXCEED) || sd->sc.getSCE(SC_CAMOUFLAGE) || sd->sc.getSCE(SC_STEALTHFIELD) || sd->sc.getSCE(SC__FEINTBOMB)) {
-		// SC_HIDING, SC__INVISIBILITY, SC__SHADOWFORM, SC_SUHIDE already disable item usage
+	} else if (sd->sc.getSCE(SC_CLOAKING) || sd->sc.getSCE(SC_CHASEWALK) || sd->sc.getSCE(SC_CLOAKINGEXCEED) || sd->sc.getSCE(SC_CAMOUFLAGE) || sd->sc.getSCE(SC_STEALTHFIELD) || sd->sc.getSCE(SC__FEINTBOMB) ||
+		sd->sc.getSCE(SC_HIDING) || sd->sc.getSCE(SC__INVISIBILITY) || sd->sc.getSCE(SC__SHADOWFORM) || sd->sc.getSCE(SC_SUHIDE)) { // Not only items call this, @czride does too
 		script_pushint(st, 0); // Silent failure
+	} else if (!sd->sc.getSCE(SC_ALL_RIDING) && !cz_ride::allowed(*map_getmapdata(sd->m))) {
+		clif_msg(*sd, MSI_IMPOSSIBLE_SKILL_AREA);
+		script_pushint(st, 0);
 	} else {
 		if( sd->sc.getSCE(SC_ALL_RIDING) )
 			status_change_end(sd, SC_ALL_RIDING); //release mount

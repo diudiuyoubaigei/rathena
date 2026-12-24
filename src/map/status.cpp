@@ -8066,6 +8066,8 @@ static uint16 status_calc_speed(block_list *bl, status_change *sc, int32 speed)
 	TBL_PC* sd = BL_CAST(BL_PC, bl);
 	int32 speed_rate = 100;
 
+	if (sd && sd->race_track.speed)
+		return sd->race_track.speed;
 	if (sc == nullptr || (sd && sd->state.permanent_speed))
 		return (uint16)cap_value(speed, MIN_WALK_SPEED, MAX_WALK_SPEED);
 

@@ -76,6 +76,8 @@ const char *macro_allowed_answer_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKL
 int32 pc_split_atoui(char* str, uint32* val, char sep, int32 max);
 static inline bool pc_attendance_rewarded_today( map_session_data* sd );
 
+#include "cz_ride.inc"
+
 #define PVP_CALCRANK_INTERVAL 1000	// PVP calculation interval
 
 PlayerStatPointDatabase statpoint_db;
@@ -7088,6 +7090,7 @@ enum e_setpos pc_setpos(map_session_data* sd, uint16 mapindex, int32 x, int32 y,
 				buyingstore_close(sd);
 			}
 		}
+		cz_ride::entering(*sd, mapdata);
 
 		channel_pcquit(sd,4); //quit map chan
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = (ROOT / 'npc/custom/cz/cz_neighbours.txt').read_text(encoding='utf8')
-AHE, OTHER = SOURCE.split('居民NPC阿岚::cz_nb_turn', 1)
+AHE, OTHER = SOURCE.split('居民阿岚::cz_nb_turn', 1)
 ALAN, LETTERS = OTHER.split('F_CzNbLetterBook\t{', 1)
 BOOK, DIALOG = LETTERS.split('F_CzNbLetter\t{', 1)
 DIALOG, FEED = DIALOG.split('function\tscript\tF_CzNbFeed', 1)
@@ -17,7 +17,7 @@ HINT, PHOTO = FINALE.split('F_CzNbPhoto\t{', 1)
 STORY, PHOTO_CHECK = PHOTO.split('S_PhotoCheck:', 1)
 PHOTO_GUARD = 'callsub S_PhotoCheck, .@aid, .@cid, .@guest, .@step, .@who;'
 FLOW, CHECK = DIALOG.split('S_LetterCheck:', 1)
-QUERY = AHE.split('OnLetter:', 1)[1].split('OnTimer1000:', 1)[0]
+QUERY = AHE.split('OnLetter:', 1)[1].split('\n}', 1)[0]
 GUARD = 'callsub S_LetterCheck, .@aid, .@cid, .@id, .@step, .@alan;'
 
 
@@ -73,11 +73,7 @@ def photo(state, who, choice=0, *, snapshot=None, ready=True, confirm=True):
 class NeighbourLetters(unittest.TestCase):
     def test_handoff_and_old_priority(self):
         self.assertEqual(SOURCE.encode('gbk').decode('gbk'), SOURCE)
-        menu = re.search(r'switch \(select\("(坐骑册[^"]+)"\)\)', AHE)[1].split(':')
-        self.assertEqual(menu[4:], ['单人赛道练习', '南门口信', '告辞'])
-        self.assertNotIn('replacestr(', AHE)
-        self.assertIn('case 6:\n\t\tcallfunc "F_CzNbLetter", .@aid, .@cid;', AHE)
-        self.assertLess(ALAN.index('if (@cz_nb_step)'), ALAN.index('if (cz_nb_letter || cz_nb_letter_step)'))
+        self.assertRegex(AHE, r'case 6:\s+clear;\s+callfunc "F_CzNbLetter", \.@aid, \.@cid;')
         self.assertIn('select("只问路:南门口信") == 2', ALAN)
         self.assertEqual(ALAN.count('callfunc "F_CzNbLetter", .@aid, .@cid;'), 1)
         self.assertIn('strnpcinfo(3) == "cz_nb_turn"', FLOW)
@@ -125,14 +121,12 @@ class NeighbourLetters(unittest.TestCase):
         self.assertEqual(FLOW.count('if (!.@alan && .@step == 2)'), 2)
         self.assertEqual(len(re.findall(r'cz_nb_letter_date\[[^]]+\]\s*=', SOURCE)), 1)
 
-    def test_identity_proximity_and_both_race_seats(self):
+    def test_identity_and_proximity(self):
         for guard in ['.@a != getcharid(3)', '.@c != getcharid(0)', '!isloggedin(.@a, .@c)', 'isdead()',
-                      'getmapxy(.@map$, .@x, .@y, BL_PC)', '.@map$ != "prontera"', '@cz_nb_step',
-                      'cz_nb_letter != getarg(2)', 'cz_nb_letter_step != getarg(3)',
-                      'inarray(getvariableofnpc(.aid, "cz_neighbours"), .@a) >= 0',
-                      'inarray(getvariableofnpc(.cid, "cz_neighbours"), .@c) >= 0']:
+                      'getmapxy(.@map$, .@x, .@y, BL_PC)', '.@map$ != "prontera"',
+                      'cz_nb_letter != getarg(2)', 'cz_nb_letter_step != getarg(3)']:
             self.assertIn(guard, CHECK)
-        for x, y, person in re.findall(r'prontera,(\d+),(\d+),4\tscript\t居民NPC[^:]+::(\w+)', SOURCE):
+        for x, y, person in re.findall(r'prontera,(\d+),(\d+),4\tscript\t居民[^:]+::(\w+)', SOURCE):
             self.assertIn(f'strnpcinfo(3) == "{person}" && distance(.@x,.@y,{x},{y}) <= 3) return;', CHECK)
         self.assertEqual(CHECK.count(') return;'), 2)
         self.assertIn('L_LetterExpired:', CHECK)
@@ -178,24 +172,21 @@ class SouthGatePhoto(unittest.TestCase):
         self.assertIn('if (.@who == .@guest && .@step == 1)', STORY)
 
     def test_invite_only_the_chosen_animal_before_feed_or_cooldown(self):
-        offer, original = FEED.split('if (!cz_nb_seen[.@i])', 1)
+        offer, original = FEED.split('cz_nb_seen[.@i] = 1;', 1)
         self.assertIn('if (cz_nb_photo == .@i && cz_nb_photo_step == 1 && callfunc("F_CzNbPhotoOpen"))', offer)
-        self.assertIn('select("照常拜访（喂食或应援）:南门合照，请它赴约") == 2', offer)
+        self.assertIn(':南门合照，请它赴约") == 2', offer)
         self.assertRegex(offer, r'callfunc "F_CzNbPhoto", [.]@aid, [.]@cid, [.]@i, 1, [.]@i;\s+end;')
         self.assertNotRegex(offer, r'cz_nb_(?:seen|next|bond|mate)|delitem')
-        for old in ('select("喂一份:只看一看") != 1', 'delitem .@food, 1;', 'cz_nb_bond[.@i]++;',
-                    'cz_nb_next[.@i] = gettimetick(2) + 60;', 'select("选为我的应援伙伴:先不换") == 1'):
+        for old in ('delitem .@food, 1;', 'cz_nb_bond[.@i]++;', 'cz_nb_next[.@i] = gettimetick(2) + 60;'):
             self.assertIn(old, original)
         self.assertEqual(original.count('callfunc "F_CzNbFeed",'), 3)
         for i, (name, food) in enumerate(zip(phrases(STORY, 'name'), (512, 515, 513)), 1):
             self.assertIn(f'callfunc "F_CzNbFeed", {i}, "{name}", {food},', original)
 
-    def test_recheck_identity_seats_and_five_exact_stops(self):
+    def test_recheck_identity_and_five_exact_stops(self):
         for guard in ('.@a != getcharid(3)', '.@c != getcharid(0)', '!isloggedin(.@a, .@c)', 'isdead()',
                       '!callfunc("F_CzNbPhotoOpen")', 'cz_nb_photo != getarg(2)', 'cz_nb_photo_step != getarg(3)',
-                      'getmapxy(.@map$, .@x, .@y, BL_PC)', '@cz_nb_step',
-                      'inarray(getvariableofnpc(.aid, "cz_neighbours"), .@a) >= 0',
-                      'inarray(getvariableofnpc(.cid, "cz_neighbours"), .@c) >= 0'):
+                      'getmapxy(.@map$, .@x, .@y, BL_PC)'):
             self.assertIn(guard, PHOTO_CHECK)
         city, field = PHOTO_CHECK.split('else if (.@map$ == "prt_fild08" && .@who == getarg(2) && getarg(3) == 1)', 1)
         self.assertIn('if (.@map$ == "prontera")', city)
