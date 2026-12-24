@@ -79,7 +79,7 @@ class CityGuide(unittest.TestCase):
         self.assertIn('prontera,160,189,4\tscript\t新玩法指南::cz_guide', SOURCE)
         # Keep the empty admin slot: select counts its index even when it is invisible.
         self.assertIn('一站式服务员:洗练师:卡片图鉴:点歌机:寻宝人:宠物远征:农场:料理与酿酒:游戏厅:伤害木桩:'
-                      '钓鱼:采集与挖矿:世界首领:副本人数加成:离线修炼:节日活动:没事了:" + '
+                      '钓鱼:采集与挖矿:世界首领:副本亲友模式:离线修炼:节日活动:没事了:" + '
                       '(getgroupid() >= 99 ? "（管理员）活动控制" : "") + ":常用指令簿"', MAIN)
         self.assertEqual(list(TOP), list(range(1, 20)))
         self.assertTrue(TOP[17].endswith('close;'))
@@ -88,7 +88,7 @@ class CityGuide(unittest.TestCase):
         self.assertEqual(TOP[19], 'goto L_Commands;')
         for index, hint in [(3, '设为研究目标'), (4, '@czradiooff'), (5, '@dig'), (6, '@petexp'),
                             (8, '自选套餐'), (9, '个人棋盘成绩册'), (10, '伤害对照'), (13, '@czbossmark'),
-                            (14, '亲友选项出现时'), (15, '@rested'), (16, '@czseason')]:
+                            (14, '@czinstance'), (15, '@rested'), (16, '@czseason')]:
             self.assertIn(hint, TOP[index])
 
     def test_short_pages_return_without_recursion(self):
@@ -164,7 +164,7 @@ class CityGuide(unittest.TestCase):
 
     def test_local_references_and_optional_desks(self):
         for hint in ('流派加点', '属性窗口', '亲自点「＋」', '装备衣柜', '本机参考', '手动换装',
-                     '试穿常用搭配', '常用光效', '带齐原件', '标出集合旗', '亲友选项以实际开放为准',
+                     '试穿常用搭配', '常用光效', '带齐原件', '标出集合旗', '亲友模式',
                      '开放时，托管柜台', '本页比价', '仅比本页同款', '家园接待员（158,189）或 @czhome'):
             self.assertIn(hint, BOOK)
 

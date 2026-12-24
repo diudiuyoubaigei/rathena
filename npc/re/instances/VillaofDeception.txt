@@ -379,6 +379,12 @@ OnStart:
 	if ('sw_timer == 1)
 		end;
 	'sw_timer = 1;
+	// 亲友模式里只有一个人时，放走一边就算两边都放了
+	if (cz_instance_people() == 1) {
+		setarray 'sw[0], 1, 1;
+		disablenpc instance_npcname("#sw_1");
+		disablenpc instance_npcname("#sw_2");
+	}
 	initnpctimer;
 	end;
 

@@ -1532,6 +1532,9 @@ int32 status_damage(block_list *src,block_list *target,int64 dhp, int64 dsp, int
 	if( status == &dummy_status )
 		return 0;
 
+	if (hp > 0 && target->type == BL_MOB)
+		cz_instance::on_contact(*static_cast<mob_data*>(target));
+
 	if ((uint32)hp >= status->hp) {
 		if (flag&2) return 0;
 		hp = status->hp;

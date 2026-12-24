@@ -9,6 +9,7 @@
 class map_session_data;
 struct mob_data;
 
+// Friends mode: a party instance whose monsters are sized for the players inside.
 namespace cz_instance {
 
 struct Rates {
@@ -20,7 +21,7 @@ constexpr Rates rates(unsigned members) {
 		case 1: return {55, 75};
 		case 2: return {70, 85};
 		case 3: return {85, 95};
-		default: return {100, 100}; // No confirmed participants, or a full party.
+		default: return {100, 100};
 	}
 }
 
@@ -32,29 +33,45 @@ constexpr std::int64_t scale(std::int64_t value, unsigned percent) {
 	return result > 0 ? result : 1;
 }
 
-// Recheck the server switch, leader and live instance both before and after the menu.
-bool can_select(const map_session_data& leader, std::int32_t instance_id);
-bool select_friends(const map_session_data& leader, std::int32_t instance_id, bool friends);
-bool friends_selected(std::int32_t instance_id);
-unsigned locked_members(std::int32_t instance_id);
+// Rounded up, so that scale(unscale(x)) is x again.
+constexpr std::int64_t unscale(std::int64_t value, unsigned percent) {
+	if (value <= 0 || !percent || percent >= 100)
+		return value;
+	return value / percent * 100 + (value % percent * 100 + percent - 1) / percent;
+}
 
-// Only for the caller standing in their own reviewed party instance. The most
-// recent lock is NOT a live headcount or a promise about earlier spawns.
+enum class Mode { None, Original, Friends };
+
+// Ask whoever just opened this instance, once the current dialogue is over.
+void ask(std::int32_t char_owner, std::int32_t instance_id);
+// The party leader or the opener may switch friends mode on, at any time and only once.
+// Loading: allowed, but this client cannot show a menu yet. AskLeader: somebody else may.
+enum class Offer { No, Yes, Active, Loading, AskLeader };
+Offer offer(const map_session_data& sd, std::int32_t instance_id);
+bool enable(const map_session_data& sd, std::int32_t instance_id);
+
+// members: the head count last used on this player's map, 0 before the first monster there.
 struct Report {
-	enum State { None, Original, AwaitRoute, Quick, Waiting, Locked } state = None;
-	unsigned stage = 0, members = 0;
+	Mode mode = Mode::None;
+	unsigned members = 0;
 };
 Report report(const map_session_data& sd);
+// Players inside right now in friends mode, otherwise 0. For puzzles that need several people.
+unsigned people(std::int32_t instance_id);
 
-// Zero means do not grant the old bonus, including non-combat/unknown instances.
-unsigned legacy_members(const map_session_data& sd);
-void expire_legacy(map_session_data& sd, unsigned keep_members = 0);
-inline bool legacy_allowed(const map_session_data& sd) { return legacy_members(sd) != 0; }
-
-// Call once on a fresh spawn, after status_calc_mob(SCO_FIRST), before map_addblock.
+// On every spawn, after status_calc_mob(SCO_FIRST) and before map_addblock.
 void on_spawn(mob_data& md);
+// The monster is about to be hurt or has just attacked: size it now if nobody was inside when it spawned.
+void on_contact(mob_data& md);
+// After status_calc_mob has reset the status of a living monster.
+void on_recalc(mob_data& md);
 // Ordinary monster -> player attacks only. Never pass fixed/script/skill damage.
-std::int64_t normal_damage(const mob_data& md, std::int64_t damage);
+std::int64_t normal_damage(mob_data& md, std::int64_t damage);
+
+// The scripts of a dungeon are written for the original HP (phases, heals, set values):
+// npc_id sees and sets original numbers there, every other script the real ones.
+std::int64_t hp_to_script(std::int32_t npc_id, const mob_data& md, std::int64_t hp);
+std::int64_t hp_from_script(std::int32_t npc_id, const mob_data& md, std::int64_t hp);
 
 } // namespace cz_instance
 

@@ -109,7 +109,7 @@ monk_test,309,146,3	script	Friar Patrick#edq	412,{
 			//set .@ins_bapho_check2,checkquest(3045,PLAYTIME);
 
 			if (.@ins_bapho_check == -1) {
-				if (is_party_leader(.@party_id) == true && instance_check_party(.@party_id,2,75)) {
+				if (is_party_leader(.@party_id) == true && instance_check_party(.@party_id,1,75)) {
 					mes "[Friar Patrick]";
 					mes "Party name is "+getpartyname(.@party_id)+"...";
 					mes "Name of the leader is "+strcharinfo(0)+"...";
@@ -136,8 +136,8 @@ monk_test,309,146,3	script	Friar Patrick#edq	412,{
 					}
 				}
 				else {
-					mes "[Friar Patrick]";
-					mes "Umm... I recognize your courage, but... I can't permit anyone to enter this place. I can only permit the leader of a party to enter first.";
+					mes "[帕特里克修士]";
+					mes "先组一个队伍，由队长来找我。一个人建队也可以，在线队员都要满 75 级。";
 					next;
 					mes "[Friar Patrick]";
 					mes "Once the party leader is permitted, the rest of the party can enter. This is a rule of this monastery, so please understand.";
@@ -1083,7 +1083,12 @@ OnTouch_:
 // Magical Seals
 //============================================================
 -	script	Magical Seal#SS	-1,{
+	// 亲友模式不超过 3 人时，封印只扣一半生命：没有人能轮流来开，也没人护着石化的人
+	.@people = cz_instance_people();
+	.@few = (.@people >= 1 && .@people <= 3);
 	set .@seal_check,checkquest(3041,PLAYTIME);
+	if (.@few)
+		.@seal_check = .@seal_check < 0 ? -1 : 2;
 	if (.@seal_check == 0 || .@seal_check == 1) {
 		specialeffect2 EF_SILENCEATTACK;
 		percentheal -50,0;
@@ -1101,10 +1106,14 @@ OnTouch_:
 	else if (strnpcinfo(2) == "8") areamobuseskill .@map$,35,21,10,1929,"NPC_INVINCIBLEOFF",1,0,0,ET_HELP,0;
 	else if (strnpcinfo(2) == "10") areamobuseskill .@map$,35,109,10,1929,"NPC_INVINCIBLEOFF",1,0,0,ET_HELP,0;
 	percentheal -50,0;
-	sc_start SC_Stone,20000,0;
-	setquest 3041;
+	if (!.@few) {
+		sc_start SC_Stone,20000,0;
+		setquest 3041;
+	}
 	mapannounce .@map$, "The seal activated by putting magical power into the altar.",bc_map,"0x87ceeb";
 	mes "I can feel the power of the altar came back by adding magical power.";
+	if (.@few)
+		close;
 	next;
 	mes "But you can't use your magic for 3 minutes because you used your SP on the altar.";
 	close;

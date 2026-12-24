@@ -1,6 +1,6 @@
 //===== cz 服务器 =============================================
 //= 新玩法：宠物远征、藏宝图、世界首领、伤害木桩、
-//=         副本人数加成、离线修炼、节日活动控制
+//=         副本亲友模式、离线修炼、节日活动控制
 //=============================================================
 
 // 先按最重的一种结果检查负重、堆叠和金币余量，再抽奖，避免背包不足时反复重抽。
@@ -992,36 +992,47 @@ L_Status:
 }
 
 //------------------------------------------------------------
-// 只在创建成功后询问队长。未选择或有人先进入时，沿用原难度。
+// 副本亲友模式：任何副本一开好，服务器就触发 OnOpened 问开本的人，各副本脚本不用管。
+// 怪物怎么调整在 src/map/cz_instance.inc；哪些副本不问见 tools/cz-qol/instance_guide.json。
 //------------------------------------------------------------
-function	script	F_CzInstanceMode	{
-	.@id = getarg(0);
-	if (!cz_instance_mode(.@id))
-		return;
-	mes "[队长选难度] 请队友先等一下。选定或有人入场后，本场不能再改。";
-	mes "原难度保留原有规则。亲友模式不叠加原人数增益，不改奖励和冷却。";
-	mes "亲友模式只调整各阶段指定怪物，按首次出现时的场内参与人数锁定。";
-	mes "人数：怪物血量 / 普攻伤害（相对原值）";
-	mes "1 人：55% / 75%　　2 人：70% / 85%";
-	mes "3 人：85% / 95%　　4 人及以上：原值";
-	if (getarg(1, 0))
-		mes "古城只有完整剧情适用亲友模式，快速路线仍为原难度。";
-	.@choice = select("原难度:亲友模式");
-	if (!cz_instance_mode(.@id, .@choice))
-		mes "本次选择未生效。请核对队长身份和入场情况。";
-	else if (.@choice == 2)
-		mes "已选亲友模式。请等同伴到齐再触发下一阶段。";
-	else
-		mes "已选原难度。";
-	return;
-}
-
-// 只读本人。按与入口相同的任务状态解释，不在这里解冷却、开本或给委托计数。
 -	script	cz_instance_check	-1,{
 	end;
 OnInit:
 	bindatcmd "czinstance", strnpcinfo(3) + "::OnCheck", 0, 100;
+	// 冷却任务和名字，同 tools/cz-qol/instance_guide.json
+	setarray .name$[0], "无尽之塔", "封印的地下墓穴", "兽人记忆", "尼德霍格巢穴", "迷雾森林迷宫", "马兰岛下水道", "章鱼洞穴", "噩梦医院 2 层";
+	setarray .name$[8], "宝箱巨鳄洞窟", "巴库暴龙湖", "沃尔切夫实验室", "恐怖玩具工厂", "脸虫巢穴", "恶魔之塔", "飞空艇突袭", "芬里尔与莎拉";
+	setarray .name$[16], "噩梦吉特巴", "拜欧斯岛", "莫尔斯洞窟", "魔神神殿", "中央研究所", "最终房间", "查尔斯顿陷入危机", "意识之室";
+	setarray .name$[24], "天空要塞入侵", "猎心者基地 2", "沃纳研究所中央室 2", "无限空间", "第二次OS搜索", "科尔纪念馆", "白昼中的半月", "周末副本";
+	setarray .name$[32], "星期五副本", "喂！斯威蒂", "被时光遗忘的农场", "水之庭院", "安保区域 1", "圣域净化", "欺骗别墅";
+	setarray .quest[0], 60200, 3040, 12059, 3135, 7211, 12254, 4197, 9223, 4229, 12278, 5112, 12331, 12325, 7568, 15050, 9336;
+	setarray .quest[16], 13182, 15005, 9319, 7605, 12347, 11379, 13185, 7706, 9419, 12375, 7743, 12365, 12455, 16362, 14586, 12378;
+	setarray .quest[32], 12379, 18025, 8587, 16439, 12498, 17527, 12522;
 	end;
+OnOpened:
+	.@id = instance_id(IM_PARTY);
+	// 有的入口开完就把人送进去，等地图换好再问
+	for (.@i = 0; .@i < 40 && cz_instance_mode(.@id) == 3; .@i++)
+		sleep2 500;
+	if (cz_instance_mode(.@id) == 1)
+		callsub S_Choose, .@id;
+	end;
+S_Choose:
+	mes "[" + instance_live_info(ILI_NAME, getarg(0)) + "]";
+	mes "人少可以用亲友模式：怪物血量和普通攻击按场内人数降低，奖励和冷却不变。";
+	mes "1 人：血量 55%，攻击 75%";
+	mes "2 人：血量 70%，攻击 85%";
+	mes "3 人：血量 85%，攻击 95%";
+	mes "4 人以上和原来一样。";
+	if (select("亲友模式:原难度") == 2)
+		mes "按原难度打。打不动的话，随时输入 @czinstance 换成亲友模式。";
+	else if (cz_instance_mode(getarg(0), 1))
+		mes "已换成亲友模式。每一场按开打时场内的人数算，中途进出不会变。";
+	else if (cz_instance_mode(getarg(0)) == 2)
+		mes "已经是亲友模式了。";
+	else
+		mes "没有改成，队伍或副本已经变了。";
+	close;
 OnCheck:
 	if (charat(.@atcmd_command$, 0) != "@") end;
 	if (.@atcmd_numparameters) {
@@ -1030,18 +1041,22 @@ OnCheck:
 	}
 	.@party = getcharid(1);
 	.@role$ = !.@party ? "未组队，单人也要建队" : (is_party_leader() ? "我是队长" : "我是队员，等队长创建");
-	.@switch$ = getbattleflag("feature.cz_instance_friends") == 1 ? "已开，能否选择看创建时提示" : "未开，不提供新选择";
-	dispbottom "[副本准备] 基础 " + BaseLevel + " 级，" + .@role$ + "。亲友开关" + .@switch$ + "。";
-	switch (cz_instance_status()) {
-	case 1: dispbottom "[本场] 原难度，未启用亲友缩放。"; break;
-	case 2: dispbottom "[本场] 已选亲友，等队长确认古城路线。请选择完整剧情。"; break;
-	case 3: dispbottom "[本场] 古城快速路线，按原难度，不启用亲友缩放。"; break;
-	case 4: dispbottom "[本场] 亲友模式，还没有阶段锁定。先集合，再触发指定怪物。"; break;
-	case 5:
-		.@locked$ = .@cz_members ? "锁定 " + .@cz_members + " 人" : "人数未确认，按原值";
-		dispbottom "[本场亲友] 最近锁定：阶段 " + .@cz_stage + "，" + .@locked$ + "。该阶段指定怪物血量 " + .@cz_hp + "%、普攻 " + .@cz_normal + "%。";
-		break;
-	}
+	dispbottom "[副本准备] 基础 " + BaseLevel + " 级，" + .@role$ + "。";
+	.@id = instance_id(IM_PARTY);
+	.@name$ = .@id ? instance_live_info(ILI_NAME, .@id) : "";
+	.@mode = cz_instance_mode(.@id);
+	if (!.@id)
+		dispbottom "[本场] 队伍还没有开副本。";
+	else if (.@mode == 0)
+		dispbottom "[本场] " + .@name$ + "：不分难度。";
+	else if (.@mode != 2)
+		dispbottom "[本场] " + .@name$ + "：原难度。" + (.@mode == 4 ? "想换亲友模式，请队长输入 @czinstance。" : "");
+	else if (cz_instance_status() != 2)
+		dispbottom "[本场] " + .@name$ + "：亲友模式。人数按开打时场内的人算。";
+	else if (!.@cz_members)
+		dispbottom "[本场] " + .@name$ + "：亲友模式。这张地图还没开打，开打时按场内人数定。";
+	else
+		dispbottom "[本场] " + .@name$ + "：亲友模式，这一场按 " + .@cz_members + " 人算，怪物血量 " + .@cz_hp + "%，普通攻击 " + .@cz_normal + "%。";
 	dispbottom "[今日委托] " + callfunc("F_CzOrderStatus");
 	.@emily$ = isbegin_quest(12416) == 0 ? "先找艾米莉签约" : "找艾米莉，创建后再对话";
 	callsub S_Check, "波利村", 30, 60, 12417, .@emily$;
@@ -1054,7 +1069,17 @@ OnCheck:
 	callsub S_Check, "莎拉的记忆", 99, 0, 15002, .@leon$;
 	callsub S_Check, "幽灵皇宫", 120, 0, 1261, "仅队长创建和入场，守卫后找装置";
 	.@hugin$ = isbegin_quest(12316) == 0 ? "先找修根听故事" : "找修根，创建后再对话";
-	callsub S_Check, "古城副本", 130, 0, 12317, .@hugin$ + "，亲友限完整剧情";
+	callsub S_Check, "古城副本", 130, 0, 12317, .@hugin$;
+	// 其他副本只列还在冷却的
+	.@cooling$ = "";
+	for (.@i = 0; .@i < getarraysize(.quest); .@i++) {
+		.@time = checkquest(.quest[.@i], PLAYTIME);
+		if (.@time == 0 || .@time == 1)
+			.@cooling$ += (.@cooling$ == "" ? "" : "、") + .name$[.@i];
+	}
+	dispbottom "[其他副本] " + (.@cooling$ == "" ? "都不在冷却中。" : "还在冷却：" + .@cooling$ + "。");
+	if (.@mode == 1)
+		callsub S_Choose, .@id;
 	end;
 S_Check:
 	.@min = getarg(1);
@@ -1068,33 +1093,6 @@ S_Check:
 	else .@cd$ = "冷却中";
 	dispbottom "[" + getarg(0) + "] " + .@level$ + "，" + .@cd$ + "。" + getarg(4) + "。";
 	return;
-}
-
-//------------------------------------------------------------
-// 副本人数加成：只在经校验的普通战斗副本里生效
-// 1 人：伤害 +40%，受到伤害 -30%；2 人：+25%/-20%；3 人：+10%/-10%；4 人以上没有
-//------------------------------------------------------------
--	script	cz_instance_scale	-1,{
-	end;
-OnInit:
-	initnpctimer;
-	end;
-OnTimer10000:
-	initnpctimer;
-	addrid(0, 1);	// 1 = 跳过正在和 NPC 对话的玩家
-	.@n = cz_instance_legacy_members();
-	.@tier = (.@n >= 1 && .@n <= 3) ? 4 - .@n : 0;
-	if (.@tier != @cz_inst_tier) {
-		@cz_inst_tier = .@tier;
-		if (.@tier)
-			dispbottom "副本里只有 " + .@n + " 个人，你们获得了人数加成。";
-	}
-	if (!.@tier)
-		end;
-	setarray .@up[1], 10, 25, 40;
-	setarray .@down[1], 10, 20, 30;
-	bonus_script "{ bonus2 bAddRace,RC_All," + .@up[.@tier] + "; bonus2 bMagicAddRace,RC_All," + .@up[.@tier] + "; bonus2 bSubRace,RC_All," + .@down[.@tier] + "; }", 15, 1024 | 8, 1;
-	end;
 }
 
 //------------------------------------------------------------

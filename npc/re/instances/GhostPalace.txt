@@ -54,9 +54,7 @@ dali02,43,129,5	script	Unpleasant Royal Guard#	4_M_SAKRAYROYAL,{
 		mes "再害怕也要去救公主！";
 		close;
 	}
-	.@instance = instance_create("Ghost Palace");
-	if (.@instance > 0)
-		callfunc "F_CzInstanceMode", .@instance;
+	instance_create("Ghost Palace");
 	mes "[皇家守卫]";
 	mes "谢谢你。";
 	mes "我来开启通往^0000ff幽灵皇宫^000000的密道。";

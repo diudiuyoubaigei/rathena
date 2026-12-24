@@ -242,9 +242,7 @@ prt_fild05,145,235,5	script	Emily#0	4_GEFFEN_03,4,4,{
 	case 1:
 		mes "[艾米莉]";
 		mes "我来找入口，开启后请大家各自再和我说话。";
-		.@instance = instance_create(.@md_name$);
-		if (.@instance > 0)
-			callfunc "F_CzInstanceMode", .@instance;
+		instance_create(.@md_name$);
 		close;
 	case 2:
 		switch( instance_enter(.@md_name$) ) {

@@ -97,12 +97,12 @@ nyd_dun02,100,201,3	script	Yggdrasil Gatekeeper	111,8,8,{
 		mes "As I put my hands on the stone gate, a voice sounded from the depth of my heart.";
 		next;
 		if (.@ins_nyd_check == -1 && .@ins_nyd_check2 == -1) {
-			if (!instance_check_party(.@party_id,2,70)) {
-				mes "[Yggdrasil Gatekeeper]";
-				mes "Where are the other servants, so you can work together? Each servant cannot be admitted here individually...";
+			if (!instance_check_party(.@party_id,1,70)) {
+				mes "[天地树守门人]";
+				mes "先组一个队伍再来，一个人建队也可以。";
 				next;
-				mes "[Yggdrasil Gatekeeper]";
-				mes "Come with at least 1 more servant... Only party leaders can accept admission to Nidhoggur's Nest.";
+				mes "[天地树守门人]";
+				mes "在线队员都要满 70 级，由队长来找我。";
 				next;
 				mes "[Yggdrasil Gatekeeper]";
 				mes "And only 1 representative of you needs to talk to me, so don't annoy me...";

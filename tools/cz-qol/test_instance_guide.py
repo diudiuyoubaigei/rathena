@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-"""Offline source contracts for @czinstance, the four entrances and their clear points."""
+"""@czinstance, instance_guide.json, the engine hooks and the four entrances with a daily order."""
+import json
+from pathlib import Path
 import re
+from types import SimpleNamespace as Rule
 import unittest
 
-from instance_rules import DUNGEONS, read
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding='utf-8')
 
 
 def source(path):
@@ -19,17 +26,22 @@ def npc(text, name):
 
 
 ADVENTURE = source('npc/custom/cz/cz_adventure.txt')
-MODE = npc(ADVENTURE, 'F_CzInstanceMode')
-INIT, COMMAND = npc(ADVENTURE, 'cz_instance_check').split('OnCheck:')
+OPENED, COMMAND = npc(ADVENTURE, 'cz_instance_check').split('OnCheck:')
+INIT = OPENED.split('OnOpened:')[0]
 CHECK, ROW = COMMAND.split('S_Check:')
 CLEAR = npc(source('npc/custom/cz/cz_functions.txt'), 'F_CzDayClear')
 BOARD = source('npc/custom/cz/cz_board.txt')
 STATUS, KIND = (npc(BOARD, name) for name in ('F_CzOrderStatus', 'F_CzDayKind'))
-RULES = [d for d in DUNGEONS if d.stages]  # exclude audit-only routes
+RULES = [Rule(script='PoringVillage', entrance='prt_fild05,145,235', levels=(30, 60), cooldown=12417),
+         Rule(script='SaraMemory', entrance='dali,139,118', levels=(99, 0), cooldown=15002),
+         Rule(script='GhostPalace', entrance='dali02,43,129', levels=(120, 0), cooldown=1261),
+         Rule(script='OldGlastHeim', entrance='glast_01,204,273', levels=(130, 0), cooldown=12317)]
+GUIDE = {d['id']: d for d in json.loads(read('tools/cz-qol/instance_guide.json'))}
+CONNECTED = {i for i, d in GUIDE.items() if d['friends']}
 BOOKS = {d.script: source(f'npc/re/instances/{d.script}.txt') for d in RULES}
 PORING, SARA, GHOST, GLAST = (BOOKS[name] for name in ('PoringVillage', 'SaraMemory', 'GhostPalace', 'OldGlastHeim'))
 SCRIPT = source('src/map/script.cpp')
-INSTANCE = source('src/map/instance.cpp')
+INSTANCE = source('src/map/cz_instance.inc')
 QUEST = source('src/map/quest.cpp')
 
 
@@ -49,26 +61,6 @@ class InstanceGuide(unittest.TestCase):
         for output in re.findall(r'dispbottom ([^;]+);', re.sub(r'"[^"]*"', '""', COMMAND)):
             self.assertNotIn(',', re.sub(r'\([^()]*\)', '', output))  # no explicit output target
         self.assertNotRegex(COMMAND, r'(?:getcharid|isbegin_quest|is_party_leader)\([^)]*,|PLAYTIME\s*,')
-        self.ordered(CHECK, '.@party = getcharid(1);', '.@role$ = !.@party ?', 'is_party_leader() ?',
-                     'getbattleflag("feature.cz_instance_friends") == 1', '+ BaseLevel +', '+ .@role$ +', '+ .@switch$')
-
-    def test_read_only_report_and_order_helpers(self):
-        # Inspect writes and known side effects, not a closed list of permitted queries.
-        report = COMMAND + STATUS + KIND
-        code = re.sub(r'"[^"]*"', '""', report)
-        writes = re.findall(r"([.@#$']*\w+\$?)(?:\[[^\]]+\])?\s*(?:[-+*/%|&^]?=(?!=)|\+\+|--)", code)
-        writes += re.findall(r"\b(?:set|setarray|copyarray|cleararray)\s+([.@#$']*\w+\$?)", code)
-        self.assertTrue(writes and all(name.startswith('.@') for name in writes), writes)
-        self.assertNotRegex(code, r'\b(?:attachrid|detachrid|addrid|setd|query_sql|atcommand|donpcevent|announce|'
-                            r'mapannounce|partyannounce|warp|getitem|delitem|getexp|setquest|erasequest|changequest|'
-                            r'completequest|instance_create|instance_enter|instance_destroy|cz_instance_mode|'
-                            r'cz_instance_legacy_members|select|input|sleep2?)\b')
-        self.assertNotRegex(report, r'F_Cz(?:DayClear|DayReset|DayLife|DailyLeft|DailyUse|Give)\b')
-        self.assertIn('+ callfunc("F_CzOrderStatus");', CHECK)
-        self.ordered(STATUS, '.@day = gettime(DT_YYYYMMDD);', 'if (#cz_board_paid >= .@day) return',
-                     '.@kind = callfunc("F_CzDayKind", .@day);', 'if (!.@kind) return',
-                     'setarray .@need[1], 12, 3, 1;', 'cz_day_hits >= .@need[.@kind]')
-        self.assertIn('if (cz_day_instance == .@today) return 3;', KIND)
 
     def test_four_rows_match_entrances_and_clear_ids(self):
         rows = re.findall(r'callsub S_Check, "([^"]+)", (\d+), (\d+), (\d+), ([^;]+);', CHECK)
@@ -135,40 +127,6 @@ class InstanceGuide(unittest.TestCase):
                     self.assertRegex(cases[error], r'(?:close|end);\s*$')
                 self.assertEqual(len(re.findall(rf'\bsetquest\s*\(?\s*{d.cooldown}\b', text)), 1)
                 self.assertIn(f'setquest {d.cooldown}; end;', cases['IE_OK'])
-                extra = ', 1' if d.script == 'OldGlastHeim' else ''
-                self.ordered(text, 'instance_create(', f'callfunc "F_CzInstanceMode", .@instance{extra};', 'instance_enter(')
-
-    def test_leader_original_one_friends_two_lock_on_choice_or_entry(self):
-        self.ordered(MODE, '.@id = getarg(0);', 'if (!cz_instance_mode(.@id)) return;',
-                     '.@choice = select("原难度:亲友模式");', 'if (!cz_instance_mode(.@id, .@choice))', 'else if (.@choice == 2)')
-        self.ordered(block(SCRIPT, 'BUILDIN_FUNC(cz_instance_mode)'), 'if (!script_hasdata(st, 3))',
-                     'cz_instance::can_select(*sd, instance_id)', 'choice = script_getnum(st, 3);',
-                     '(choice == 1 || choice == 2) && cz_instance::select_friends(*sd, instance_id, choice == 2)')
-        self.ordered(block(INSTANCE, 'bool can_select('), 'battle_get_value("feature.cz_instance_friends") != 1',
-                     'data->difficulty_locked || data->owner_id != leader.status.party_id', 'rule_for(*data, true)',
-                     'party->instance_id != instance_id', '&& party->party.member[i].leader;')
-        self.ordered(block(INSTANCE, 'bool select_friends('), 'if (!can_select(leader, instance_id)) return false;',
-                     'if (friends) data->friends = std::make_shared<Run>();', 'data->difficulty_locked = true;')
-        self.assertIn('data.difficulty_locked = true; expire_legacy(sd);', block(INSTANCE, 'static void arrived('))
-        self.assertRegex(INSTANCE, r'cz_instance::arrived\(\*idata, \*sd\);\s*return IE_OK;')
-
-    def test_displayed_rates_match_stage_hp_and_normal_attacks(self):
-        rates = block(source('src/map/cz_instance.hpp'), 'constexpr Rates rates(')
-        actual = re.findall(r'case (\d+): return \{(\d+), (\d+)\};', rates)
-        self.assertEqual(actual, [('1', '55', '75'), ('2', '70', '85'), ('3', '85', '95')])
-        self.assertEqual(re.findall(r'(\d+) 人：(\d+)% / (\d+)%', MODE), actual)
-        self.assertIn('default: return {100, 100};', rates)
-        self.assertIn('4 人及以上：原值', MODE)
-        self.ordered(block(INSTANCE, 'void on_spawn('), '!rule_for(*data)', 'spawn_stage(', 'run.stages.try_emplace(stage, 0)',
-                     'if (first)', 'lock->second = count_members(*party, &run);', 'rates(lock->second)',
-                     'scale(md.status.max_hp, rate.hp)', 'scale(md.status.hp, rate.hp)', 'run.damage.emplace(md.id, rate.damage)')
-        self.ordered(block(INSTANCE, 'std::int64_t normal_damage('), 'data->friends->damage', 'percentages.find(md.id)',
-                     'it == percentages.end() ? damage : scale(damage, it->second)')
-        self.assertIn('if (sd && src->type == BL_MOB && !skill_id && !skill_lv && !d->isspdamage && '
-                      '(flag & (BF_WEAPONMASK | BF_SKILLMASK)) == (BF_WEAPON | BF_NORMAL)) damage = cz_instance::normal_damage(',
-                      ' '.join(source('src/map/battle.cpp').split()))
-        self.assertIn('if (!data || data->friends || data->owner_id != sd.status.party_id) return 0;',
-                      block(INSTANCE, 'unsigned legacy_members('))
 
     def test_single_daily_credit_only_at_four_settlements(self):
         self.assertIn('if (cz_day_instance && cz_day_instance == gettime(DT_YYYYMMDD) && !cz_day_hits) { cz_day_hits = 1;', CLEAR)
@@ -186,8 +144,6 @@ class InstanceGuide(unittest.TestCase):
         for name, action in (('Unpleasant Royal Guard#', 'instance_create('), ('Interdimensional Device#dk', 'instance_enter(')):
             self.ordered(npc(GHOST, name), 'if (BaseLevel < 120)', 'close;', '.@party_id = getcharid(1);',
                          'if (is_party_leader() == false || .@party_id < 1) {', 'close; }', action)
-        self.assertIn('(!rule.leader_only || party_isleader(&sd))', block(INSTANCE, 'static bool eligible('))
-        self.assertIn('{18, "Ghost Palace", 120, 0, true, "", 0}', read('src/map/cz_instance_rules.inc'))
 
     def test_sara_leon_progress_and_exit_only_from_one_or_four(self):
         leon = npc(SARA, 'Adventurer Leon')
@@ -215,17 +171,6 @@ class InstanceGuide(unittest.TestCase):
         self.assertIn("while( *str == ':' ) { ++str; ++(*total); }", block(SCRIPT, 'static int32 menu_countoptions('))
         self.ordered(block(SCRIPT, 'BUILDIN_FUNC(select)'), 'menu_countoptions(text, sd->npc_menu, &menu)', 'script_pushint(st, menu);')
 
-    def test_glast_full_route_only_not_unlocked_shortcut(self):
-        self.ordered(npc(GLAST, 'Varmundt#0'), 'if (is_party_leader() == false)', 'close3;', 'if (isbegin_quest(12321) == 2)',
-                     'select( "快速路线（原难度）", "完整剧情" ) == 1', "'mode = 2;", 'end; } }', "'mode = 1;")
-        self.ordered(npc(GLAST, 'Heinrich#1'), "if ('mode == 2)", 'instance_npcname("#talkinstance2")', 'end; }',
-                     'instance_npcname("#talkinstance1")')
-        self.assertIn('instance_npcname("#ghmemorialmob01") + "::OnStart"', npc(GLAST, '#talkinstance1'))
-        self.assertIn("'step = 4;", npc(GLAST, '#talkinstance2'))
-        self.assertIn("{12, \"Old Glast Heim\", 130, 0, false, \"'mode\", 1}", read('src/map/cz_instance_rules.inc'))
-        route = block(INSTANCE, 'static const Rule* rule_for(').replace('rule->', 'rule.')
-        self.assertIn('if (mode != rule.native_mode && !(choosing && mode == 0)) return nullptr;', route)
-
     def test_glast_first_reward_before_second_floor_then_hugin(self):
         self.ordered(npc(GLAST, 'Varmundt#2'), "if ('step < 6) end;", 'if (checkweight(6607,1, 6608,1) == 0)', 'close;',
                      'if (checkquest(12318,HUNTING) != 2)', 'close3; } erasequest 12318;',
@@ -239,6 +184,92 @@ class InstanceGuide(unittest.TestCase):
                      'if (checkweight(6607,5, 6608,5) == 0)', 'close;', 'erasequest 12319; setquest 12322;',
                      'if (isbegin_quest(12321) == 0) { setquest 12321; completequest 12321;', 'getitem 6607,5; getitem 6608,5;',
                      'else { getitem 6607,1; getitem 6608,1; }', 'callfunc "F_CzDayClear", 4;', "warp 'map_name$[1],158,244; end; }")
+
+
+    # --- friends mode ---
+
+    def test_guide_lists_every_instance_once(self):
+        zh = json.loads(read('tools/cz-i18n/data/instance_zh.json'))
+        names = dict(re.findall(r'(?m)^  - Id: (\d+)\n    Name: (.*)$', read('db/re/instance_db.yml')))
+        self.assertEqual({int(i): zh[name] for i, name in names.items()},
+                         {i: d['name'] for i, d in GUIDE.items()})
+        for i, d in GUIDE.items():
+            with self.subTest(id=i):
+                self.assertTrue(d['friends'] or d['reason'])
+                self.assertTrue(d['open'] or not d['friends'])
+                self.assertIn('tip' if d['kind'] == '机关' else 'kind', d)
+
+    def test_open_means_a_loaded_script_creates_it(self):
+        names = {name: int(i) for i, name in re.findall(r'(?m)^  - Id: (\d+)\n    Name: (.*)$', read('db/re/instance_db.yml'))}
+        loaded = set(re.findall(r'(?m)^npc:\s*(\S+)', ''.join(
+            path.read_text(encoding='utf-8') for folder in ('npc', 'npc/re') for path in (ROOT / folder).glob('scripts_*.conf'))))
+        created = set()
+        for path in loaded:
+            text = re.sub(r'//[^\n]*', '', (ROOT / path).read_text(encoding='utf-8', errors='replace'))
+            if 'instance_create' not in text:
+                continue
+            self.assertNotRegex(text, r'instance_check_party\([^,()]*(?:\([^()]*\))?,\s*(?:[2-9]|1\d)', path)  # one player may open it
+            created |= {names[n] for n in re.findall(r'"([^"\n]+)"', text) if n in names}
+        self.assertEqual({i for i, d in GUIDE.items() if d['open'] and i != 900}, created - {900})
+
+    def test_entrances_and_cooldowns_exist(self):
+        spots = set()
+        for path in (ROOT / 'npc').rglob('*.txt'):
+            if 'pre-re' not in path.parts:
+                spots |= set(re.findall(r'(?m)^(\w+),(\d+),(\d+),\d+\t(?:script|duplicate)', path.read_text(encoding='utf-8', errors='replace')))
+        limits = dict(re.findall(r'(?m)^  - Id: (\d+)\n(?:    .*\n)*?    TimeLimit: (.*)$', read('db/re/quest_db.yml')))
+        for i, d in GUIDE.items():
+            for e in d.get('entrances', ()):
+                self.assertIn((e['map'], str(e['x']), str(e['y'])), spots, d['name'])
+            if d.get('cooldown'):
+                self.assertIn(str(d['cooldown']['quest']), limits, d['name'])
+            if d['open'] and i != 900:
+                self.assertTrue(d['entrances'] and d['party']['min'] == 1)
+
+    def test_engine_connects_exactly_the_marked_ones(self):
+        excluded = {int(i) for i in re.search(r'excluded\[\] = \{([^}]*)\}', INSTANCE)[1].split(',')}
+        self.assertEqual(excluded, {i for i, d in GUIDE.items() if not d['friends'] and d['kind'] != '未开放'})
+        self.assertFalse(excluded & CONNECTED)
+        self.assertIn('cz_instance::ask(st->rid, instance_id);', block(SCRIPT, 'BUILDIN_FUNC(instance_create)'))
+        self.assertIn('"cz_instance_check::OnOpened"', INSTANCE)
+        self.ordered(OPENED, 'OnOpened:', 'instance_id(IM_PARTY)', 'S_Choose:', 'select("亲友模式:原难度")')
+        self.ordered(source('src/map/mob.cpp'), 'status_calc_mob(md, SCO_FIRST);\n	cz_instance::on_spawn(*md);',
+                     'status_calc_mob(md,SCO_FIRST);\n	cz_instance::on_recalc(*md);')
+        damage = source('src/map/status.cpp').split('int32 status_damage(', 1)[1]
+        self.ordered(damage, 'cz_instance::on_contact(', 'if ((uint32)hp >= status->hp)')
+        self.assertIn('(flag & (BF_WEAPONMASK | BF_SKILLMASK)) == (BF_WEAPON | BF_NORMAL))\n		damage = cz_instance::normal_damage(',
+                      source('src/map/battle.cpp'))
+
+    def test_no_script_keeps_its_own_difficulty(self):
+        for path in (ROOT / 'npc').rglob('*.txt'):
+            text = path.read_text(encoding='utf-8', errors='replace')
+            for old in ('F_CzInstanceMode', 'cz_instance_legacy_members', 'cz_instance_scale'):
+                self.assertNotIn(old, text, path)
+
+    def test_displayed_rates_match_the_engine(self):
+        actual = re.findall(r'case (\d+): return \{(\d+), (\d+)\};', source('src/map/cz_instance.hpp'))
+        self.assertEqual(actual, [('1', '55', '75'), ('2', '70', '85'), ('3', '85', '95')])
+        self.assertEqual(re.findall(r'(\d+) 人：血量 (\d+)%，攻击 (\d+)%', OPENED), actual)
+
+    def test_cooling_list_matches_the_guide(self):
+        def values(name):
+            return [v for row in re.findall(rf'setarray \.{name}\[\d+\], ([^;]+);', INIT) for v in row.split(', ')]
+        listed = dict(zip(map(int, values('quest')), (n.strip('"') for n in values(r'name\$'))))
+        rules = {rule.cooldown for rule in RULES}
+        guide = {}
+        for d in GUIDE.values():
+            if d.get('cooldown') and d['cooldown']['quest'] not in rules:
+                guide.setdefault(d['cooldown']['quest'], d['name'])
+        self.assertEqual(listed, guide)
+        for n, size in (('quest', 16), (r'name\$', 8)):
+            starts = [int(v) for v in re.findall(rf'setarray \.{n}\[(\d+)\]', INIT)]
+            self.assertEqual(starts, list(range(0, len(listed), size)))
+
+    def test_solo_help_only_in_friends_mode(self):
+        villa = source('npc/re/instances/VillaofDeception.txt')
+        self.ordered(npc(villa, '#sw_timer'), 'if (cz_instance_people() == 1)', "setarray 'sw[0], 1, 1;", 'initnpctimer;')
+        seal = npc(source('npc/instances/SealedShrine.txt'), 'Magical Seal#SS')
+        self.ordered(seal, '.@people = cz_instance_people();', '.@people >= 1 && .@people <= 3', 'if (!.@few)', 'setquest 3041;')
 
 
 if __name__ == '__main__':

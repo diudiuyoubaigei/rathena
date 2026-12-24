@@ -2067,7 +2067,7 @@ int64 battle_calc_damage(block_list *src,block_list *bl,struct Damage *d,int64 d
 	// do not scale the sum again when displaying, delaying or redirecting it.
 	if (sd && src->type == BL_MOB && !skill_id && !skill_lv && !d->isspdamage &&
 		(flag & (BF_WEAPONMASK | BF_SKILLMASK)) == (BF_WEAPON | BF_NORMAL))
-		damage = cz_instance::normal_damage(*static_cast<const mob_data*>(src), damage);
+		damage = cz_instance::normal_damage(*static_cast<mob_data*>(src), damage);
 
 	return damage;
 }
