@@ -52,16 +52,19 @@ struct Moving {
 	uint8 refresh{};
 	bool sent{}, cancelled{};
 };
-// A single bounded page per visitor. No pending market query freezes or owns
+// One page per visitor. No pending market query freezes or owns
 // a carried asset. Only a prior owner's cancellation may need a receipt lookup.
 struct Desk {
 	cz_desk::Request sent{};
 	cz_desk::Reply page{};
+	std::vector<t_itemid> names; // items the last search asked for
+	std::vector<uint64> trail; // cursors of the pages before this one
 	cz_save::MarketPayout quote{};
 	uint8 quote_row{};
+	int16 quote_slot{-1};
 	uint64 ticket{}, unclear_order{}, unclear_version{};
 	uint32 script_id{};
-	int32 oid{}, pos{}, shown_wallet{};
+	int32 oid{}, pos{};
 	t_tick started{};
 	bool waiting{}, ready{};
 };
@@ -90,14 +93,17 @@ struct Payout {
 	uint64 ticket{};
 	int32 pos{}, wallet{}, bank{}, result{};
 	int16 map{}, x{}, y{};
+	int16 slot{-1}; // bag slot the goods leave from or arrive in
 	uint8 row{};
 	bool sent{}, cancelled{}, timed_out{}, loading{};
 };
 constexpr int32 desk_wait = INT32_MIN;
-int32 payout_call(script_state& st, int64 row, int64 shown, int64 reason, int64 item_id = 0);
-int32 desk_call(script_state& st, int64 mode, int64 filter, int64 action);
-int32 market_quote(script_state& st, int64 kind, int64 row, int64 id, int64 quantity, int64 price, int64 step, int64 hours);
+int32 market_bag(script_state& st, int64 group, int64 page);
+int32 market_find(script_state& st, const char* text, int64 page);
+int32 desk_call(script_state& st, int64 mode, int64 action, int64 side, int64 group, int64 item_id, const char* name);
+int32 market_quote(script_state& st, int64 kind, int64 row, int64 source, int64 quantity, int64 price, int64 step, int64 hours);
 int32 market_confirm(script_state& st);
+int32 market_claim(script_state& st, int64 row, int64 amount);
 struct State {
 	cz_save::Session session{};
 	int32 hello_timer{INVALID_TIMER};

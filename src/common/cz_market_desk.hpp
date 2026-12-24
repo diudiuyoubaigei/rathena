@@ -3,27 +3,34 @@
 
 #include "cz_checkpoint.hpp"
 
-// Private map <-> char messages. Never send an inventory blob, player identity,
-// creator, UID, free-form search string or a browser-selected order reference.
+// Private map <-> char messages. Another player's goods arrive without serial number and
+// maker, and the map server never passes an order's owner or a claim id on to a client.
 namespace cz_desk {
 constexpr uint16 request = 0x30a5, result = 0x38a5;
-constexpr uint8 protocol = 3, page_size = 5;
+constexpr uint8 protocol = 4, page_size = 8;
+constexpr uint16 name_limit = 12000; // item ids one search can carry
 enum class Mode : uint8 { all, mine, leading, claims, cancel, receipt };
+enum class Side : uint8 { any, sale, wanted }; // wanted = buy requests
 enum class Status : int8 { ok = 0, unavailable = -1, disabled = -2, stale = -3, bid = -4,
 	uncertain = -5, released = -6, not_released = -7, busy = -8 };
 #pragma pack(push, 1)
+// Followed by "names" item ids; none = any item.
 struct Request {
 	cz_save::Key key;
 	uint64 after, order, version;
-	uint32 filter;
 	Mode mode;
 	uint8 format;
+	Side side;
+	uint8 group; // shelf 1..4, 0 = all
+	uint16 names;
 };
 struct Row {
 	uint64 id, version, order, expires;
-	uint32 item_id, quantity, price, high, step;
-	uint8 type, mine, leading, plain; // kind for orders, reason for claims
+	uint32 quantity, price, high, step;
 	uint32 gross; // executed request value; needed for cumulative fee rounding
+	uint8 type, mine, leading; // type: kind for orders, reason for claims
+	uint8 open; // somebody else's order this account may act on
+	item goods; // identity only
 };
 struct Reply {
 	Request query;
@@ -32,13 +39,15 @@ struct Reply {
 	Row rows[page_size];
 };
 #pragma pack(pop)
-static_assert(sizeof(Request) == 62 && sizeof(Row) == 60 && sizeof(Reply) == 365);
+static_assert(sizeof(Request) == 62 && sizeof(Row) == 56 + sizeof(item) && sizeof(Reply) < 2048);
+static_assert(4 + sizeof(Request) + name_limit * sizeof(t_itemid) < UINT16_MAX);
 inline bool release_mode(Mode m) { return m == Mode::cancel || m == Mode::receipt; }
 inline bool valid(const Request& q) {
 	if (q.format != protocol || !q.key.aid || !q.key.cid || !q.key.epoch || !q.key.operation ||
-		q.key.expected == UINT64_MAX || q.mode > Mode::receipt) return false;
-	if (release_mode(q.mode)) return q.order && q.version && q.version != UINT64_MAX && !q.after && !q.filter;
-	return !q.order && !q.version && (q.mode != Mode::claims || !q.filter) && q.filter <= INT32_MAX;
+		q.key.expected == UINT64_MAX || q.mode > Mode::receipt || q.side > Side::wanted || q.group > 4 || q.names > name_limit) return false;
+	const bool plain = q.side == Side::any && !q.group && !q.names;
+	if (release_mode(q.mode)) return q.order && q.version && q.version != UINT64_MAX && !q.after && plain;
+	return !q.order && !q.version && (q.mode == Mode::all || plain);
 }
 inline bool matches(const Reply& p, const Request& q) {
 	if (!valid(q) || std::memcmp(&p.query,&q,sizeof(q)) || p.count > page_size || p.more > 1 ||
@@ -57,18 +66,17 @@ inline bool matches(const Reply& p, const Request& q) {
 	uint64 last = q.after;
 	for (uint8 i = 0; i < p.count; ++i) {
 		const auto& r = p.rows[i];
-		if (r.id <= last || !r.version || !r.order || !r.type || !r.quantity || r.item_id > INT32_MAX) return false;
+		if (r.id <= last || !r.version || !r.order || !r.type || !r.quantity || r.goods.id || r.goods.amount) return false;
 		last = r.id;
 		if (q.mode == Mode::claims) {
 			const bool goods = r.type == 1 || r.type == 4;
-			if (r.gross || r.plain > 1 || (r.plain && (!goods || !cz_market::material(r.item_id))) || r.type > 4 || r.expires || r.price || r.high || r.step || r.mine || r.leading ||
-				(goods ? !r.item_id || r.quantity > MAX_AMOUNT : r.item_id || r.quantity > MAX_ZENY)) return false;
+			if (r.type > 4 || r.gross || r.expires || r.price || r.high || r.step || r.mine || r.leading || r.open ||
+				(goods ? !cz_save::free_item(r.goods) || r.quantity > MAX_AMOUNT : r.goods.nameid || r.quantity > MAX_ZENY)) return false;
 			continue;
 		}
-		if (r.plain > 1 || (r.plain && (q.mode != Mode::all || r.mine || r.leading || !cz_market::material(r.item_id))) ||
-			r.order != r.id || r.type > 3 || !r.item_id || (q.filter && r.item_id != q.filter) ||
+		if (r.order != r.id || r.type > 3 || !cz_save::free_item(r.goods) || r.goods.unique_id ||
 			r.quantity > MAX_AMOUNT || !r.price || r.price > MAX_ZENY || !r.expires || r.expires > INT64_MAX ||
-			r.mine > 1 || r.leading > 1 || (r.mine && r.leading) || (q.mode == Mode::mine && !r.mine) ||
+			r.mine > 1 || r.leading > 1 || r.open > 1 || r.mine + r.leading + r.open > 1 || (q.mode == Mode::mine && !r.mine) ||
 			(q.mode == Mode::leading && !r.leading) || (r.type == 2 ? uint64(r.price)*r.quantity + r.gross > MAX_ZENY ||
 			 r.gross % r.price || uint64(r.gross)/r.price + r.quantity > MAX_AMOUNT : r.gross != 0)) return false;
 		if (r.type == 3) {
@@ -78,50 +86,44 @@ inline bool matches(const Reply& p, const Request& q) {
 	}
 	return true;
 }
-// The NPC selects a position, never a claim ID or an amount to credit. Rebuild
-// the intent from the original authenticated page, including its full balance.
-inline bool payout_row(const Reply& page, const Request& sent, int64 row, int64 shown, int64 reason,
-	cz_save::MarketPayout& out) {
+// The NPC selects a position, never a claim id. Stackable goods and gold can be taken in
+// parts; the claim's version ties the rest to the very row that was shown.
+inline bool claim_row(const Reply& page, const Request& sent, int64 row, int64 amount, cz_save::MarketPayout& out) {
 	if (sent.mode != Mode::claims || page.status != Status::ok || !matches(page,sent) || row < 1 || row > page.count)
 		return false;
 	const auto& r = page.rows[row-1];
-	const cz_save::MarketPayout p{r.id,r.version,r.order,r.quantity,r.type,cz_save::market_protocol};
-	if (r.item_id || shown != r.quantity || reason != r.type || !cz_save::valid_payout(p)) return false;
-	out = p;
+	if (r.version == UINT64_MAX || amount < 1 || amount > r.quantity) return false;
+	out = {};
+	out.claim_id = r.id;
+	out.version = r.version;
+	out.order = r.order;
+	out.balance = static_cast<uint32>(amount);
+	out.reason = r.type;
+	out.protocol = cz_save::market_protocol;
+	out.goods = r.goods;
 	return true;
 }
-// Only the original unredacted claim can mark a row eligible. The map server
-// fills the inventory version and policy after a fresh item DB capacity check.
-inline bool material_row(const Reply& page, const Request& sent, int64 row, int64 shown, int64 reason,
-	int64 item_id, cz_save::MarketPayout& out) {
-	if (sent.mode != Mode::claims || page.status != Status::ok || !matches(page,sent) || row < 1 || row > page.count)
-		return false;
-	const auto& r = page.rows[row-1];
-	if (!r.plain || r.version == UINT64_MAX || item_id != r.item_id || shown != r.quantity || reason != r.type) return false;
-	out = {r.id,r.version,r.order,r.quantity,r.type,cz_save::market_protocol,r.item_id};
-	return true;
-}
-// A quote can only reference an authenticated public page. For a new offer
-// the server must have returned a page filtered to exactly the requested item.
-inline bool trade_row(const Reply& page, const Request& sent, int64 kind, int64 row, int64 id,
+// A quote can only reference a page this character was just shown (row 0 = a new order).
+inline bool trade_row(const Reply& page, const Request& sent, int64 kind, int64 row, const item& goods,
 	int64 quantity, int64 price, int64 step, int64 hours, cz_save::MarketPayout& out) {
 	if (sent.mode != Mode::all || page.status != Status::ok || !matches(page,sent) || row < 0 || row > page.count ||
-		kind < 1 || kind > 3 || id < 1 || id > INT32_MAX || quantity < 1 || quantity > MAX_AMOUNT ||
+		kind < 1 || kind > 3 || quantity < 1 || quantity > MAX_AMOUNT ||
 		price < 1 || price > MAX_ZENY || step < 0 || step > MAX_ZENY) return false;
 	cz_save::MarketPayout p{};
 	p.protocol = cz_save::market_protocol;
-	p.item_id = static_cast<uint32>(id);
 	p.balance = static_cast<uint32>(quantity);
 	auto& t = p.trade;
 	t.kind = static_cast<uint8>(kind);
 	t.price = static_cast<uint32>(price);
 	if (!row) {
-		if (sent.filter != id || sent.after || (hours != 24 && hours != 72)) return false;
+		if (hours != 24 && hours != 72) return false;
+		p.goods = cz_save::identity(goods);
 		t.hours = static_cast<uint8>(hours);
 		t.step = static_cast<uint32>(step);
 	} else {
 		const auto& r = page.rows[row-1];
-		if (hours || step || !r.plain || r.mine || r.leading || r.type != kind || r.item_id != id) return false;
+		if (hours || step || !r.open || r.type != kind) return false;
+		p.goods = r.goods;
 		p.order = r.id;
 		p.version = r.version;
 		t.listed = r.price;

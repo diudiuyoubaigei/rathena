@@ -8,7 +8,6 @@
 #include <type_traits>
 #include <vector>
 #include "mmo.hpp"
-#include "cz_market_material.hpp"
 #include "grfio.hpp"
 
 // Only for the authenticated map <-> char link. Never cast an unaligned FIFO to these types.
@@ -18,7 +17,7 @@ constexpr uint16 load_result = 0x388d, save_result = 0x388e;
 constexpr uint16 index_request = 0x308f, index_result = 0x388f;
 constexpr uint16 farm_request = 0x30a4, farm_result = 0x38a4;
 constexpr uint8 farm_protocol = 1, farm_flag = 32;
-constexpr uint8 market_protocol = 3, market_flag = 64;
+constexpr uint8 market_protocol = 4, market_flag = 64;
 constexpr uint8 home_protocol = 1, home_flag = 128;
 enum class FarmAction : uint8 { status = 1, start, water, uproot, claim, harvest };
 constexpr uint16 hello = 0x0ce0, capabilities = 0x0ce1, warehouse_request = 0x0ce2, warehouse_result = 0x0ce3;
@@ -78,8 +77,8 @@ struct Loaded { Load request; uint64 version; Result result; };
 struct Fragment { Key key; uint32 bytes, checksum; uint16 index, count; };
 // Body: Manifest, mmo_charstatus, [Container + s_storage] in cache order, then registry deltas.
 struct Manifest { Key key; uint8 flags, mask; uint32 changes; int32 bank_before, deposit; };
-// Exclusive counter intent. Never carries a writable bag snapshot. A material
-// payout uses the locked inventory revision plus server-side stack/weight limits.
+// Exclusive counter intent. Never carries a writable bag snapshot. Goods moving in
+// or out use the locked inventory revision plus server-side stack/weight limits.
 // kind=0 is a claim. For offers hours=24/72 means a new listing, otherwise
 // bind every shown term to a locked public row, including the cumulative fee base.
 struct MarketTerms {
@@ -90,9 +89,11 @@ struct MarketPayout {
 	uint64 claim_id, version, order;
 	uint32 balance;
 	uint8 reason, protocol;
-	uint32 item_id, weight, capacity, unit_weight;
+	uint8 group, stacks; // shelf and stackability, from the map server's item database
+	uint32 weight, capacity, unit_weight;
 	uint64 pack_version;
 	uint16 maximum, before;
+	item goods{}; // what the thing is, see identity(); empty when only gold moves
 	MarketTerms trade{};
 };
 // Account room changes share the existing immutable checkpoint and receipt.
@@ -134,7 +135,7 @@ constexpr uint32 abi_value() {
 	for (uint32 word : std::initializer_list<uint32>{sizeof(item), sizeof(s_storage), sizeof(mmo_charstatus),
 		sizeof(s_storage_table), sizeof(Resume), sizeof(Session), sizeof(Manifest), sizeof(Receipt), sizeof(Fragment), sizeof(Load),
 		sizeof(IndexRequest), sizeof(IndexReply), sizeof(IndexRow), sizeof(Movement), sizeof(MoveLine),
-		sizeof(MarketPayout), offsetof(MarketPayout,balance), market_protocol, market_flag,
+		sizeof(MarketPayout), offsetof(MarketPayout,goods), market_protocol, market_flag,
 		sizeof(HomeEdit), offsetof(HomeEdit,price), home_protocol, home_flag,
 		sizeof(FarmFrame), sizeof(FarmReply), offsetof(FarmIntent,limits), offsetof(FarmReply,plots), farm_protocol,
 		offsetof(item, option), offsetof(item, unique_id), offsetof(s_storage, u), offsetof(mmo_charstatus, inventory_slots),
@@ -144,7 +145,7 @@ constexpr uint32 abi_value() {
 }
 constexpr uint32 abi = abi_value();
 static_assert(sizeof(HomeEdit) == 34 && std::is_trivially_copyable<HomeEdit>::value);
-static_assert(sizeof(MarketPayout) == 84 && std::is_trivially_copyable<MarketPayout>::value);
+static_assert(sizeof(MarketPayout) == 82 + sizeof(item) && std::is_trivially_copyable<MarketPayout>::value);
 static_assert(sizeof(FarmIntent) == 188 && sizeof(FarmFrame) == 193);
 static_assert(sizeof(FarmPlot) == 21 && sizeof(FarmReply) == 122 && sizeof(FarmReply) <= 512);
 static_assert(std::is_trivially_copyable<FarmFrame>::value && std::is_trivially_copyable<FarmReply>::value);
@@ -182,20 +183,47 @@ inline bool plain_material(const item& it) {
 }
 
 inline bool same(const Key& a, const Key& b) { return std::memcmp(&a, &b, sizeof(Key)) == 0; }
+// Everything that tells one instance from another. The row number and the count belong
+// to a bag slot. The struct is packed, so equal instances are equal bytes.
+inline item identity(item it) {
+	it.id = 0;
+	it.amount = 0;
+	return it;
+}
+inline bool identical(const item& a, const item& b) {
+	const item x = identity(a), y = identity(b);
+	return std::memcmp(&x,&y,sizeof(item)) == 0;
+}
+// The market never holds rented, bound, worn, switch-set or locked things, nor pet eggs.
+inline bool free_item(const item& it) {
+	return it.nameid && it.nameid <= INT32_MAX && !it.expire_time && !it.bound && !it.equip && !it.equipSwitch &&
+		!it.favorite && it.card[0] != 0x0100 && it.identify >= 0 && it.identify <= 1;
+}
+// A buy request asks for the bare item, so every seller's copy is exactly the same.
+inline item bare(t_itemid id) {
+	item it{};
+	it.nameid = id;
+	it.identify = 1;
+	return it;
+}
+inline bool valid_goods(const MarketPayout& p) {
+	return free_item(p.goods) && !p.goods.id && !p.goods.amount && p.group >= 1 && p.group <= 4 && p.stacks <= 1 &&
+		(p.stacks ? !p.goods.unique_id : p.balance == 1 || p.goods.unique_id || !p.pack_version);
+}
 inline bool valid_payout(const MarketPayout& p) {
 	const MarketTerms empty{};
 	if (std::memcmp(&empty,&p.trade,sizeof(empty)) || p.protocol != market_protocol || !p.claim_id || !p.version || p.version == UINT64_MAX || !p.order || !p.balance) return false;
-	if (!p.item_id) return (p.reason == 2 || p.reason == 3) && p.balance <= MAX_ZENY && !p.weight &&
+	if (!p.goods.nameid) return (p.reason == 2 || p.reason == 3) && p.balance <= MAX_ZENY && !p.weight && !p.group && !p.stacks &&
 		!p.capacity && !p.unit_weight && !p.pack_version && !p.maximum && !p.before;
-	return (p.reason == 1 || p.reason == 4) && cz_market::material(p.item_id) && p.pack_version &&
+	return (p.reason == 1 || p.reason == 4) && valid_goods(p) && p.pack_version && (p.stacks || !p.before) &&
 		p.pack_version < UINT64_MAX-1 && p.maximum && p.maximum <= MAX_AMOUNT && uint64(p.before)+p.balance <= p.maximum &&
-		p.capacity && p.unit_weight && uint64(p.weight)+uint64(p.unit_weight)*p.balance <= p.capacity;
+		p.capacity && uint64(p.weight)+uint64(p.unit_weight)*p.balance <= p.capacity;
 }
 inline bool sends_goods(const MarketPayout& p) {
 	return p.trade.kind && (p.trade.hours ? p.trade.kind != 2 : p.trade.kind == 2);
 }
 inline bool changes_pack(const MarketPayout& p) {
-	return p.trade.kind ? sends_goods(p) : p.item_id != 0;
+	return p.trade.kind ? sends_goods(p) : p.goods.nameid != 0;
 }
 inline uint64 market_cost(const MarketPayout& p) {
 	return !p.trade.kind || sends_goods(p) ? 0 : uint64(p.trade.price) * (p.trade.kind == 2 ? p.balance : 1u);
@@ -208,10 +236,10 @@ inline uint64 market_fee(const MarketPayout& p) {
 }
 inline bool valid_terms(const MarketPayout& p) {
 	const auto& t = p.trade;
-	if (p.protocol != market_protocol || p.claim_id || p.reason || !cz_market::material(p.item_id) ||
+	if (p.protocol != market_protocol || p.claim_id || p.reason || !free_item(p.goods) || p.goods.id || p.goods.amount ||
 		!p.balance || p.balance > MAX_AMOUNT || !t.kind || t.kind > 3 || !t.price || t.price > MAX_ZENY ||
 		(t.kind == 3 ? !t.step || t.step > MAX_ZENY : t.step || t.high) ||
-		(t.kind == 2 && uint64(t.price)*p.balance > MAX_ZENY)) return false;
+		(t.kind == 2 && (uint64(t.price)*p.balance > MAX_ZENY || !identical(p.goods,bare(p.goods.nameid))))) return false;
 	if (t.hours) return (t.hours == 24 || t.hours == 72) && !p.version && !p.order && !t.remaining &&
 		!t.listed && !t.high && !t.gross;
 	if (!p.order || !p.version || p.version == UINT64_MAX || !t.listed || t.listed > MAX_ZENY ||
@@ -224,17 +252,16 @@ inline bool valid_terms(const MarketPayout& p) {
 }
 inline bool valid_counter(const MarketPayout& p) {
 	if (!p.trade.kind) return valid_payout(p);
-	if (!valid_terms(p) || !p.maximum || p.maximum > MAX_AMOUNT || p.balance > p.maximum ||
-		!p.capacity || !p.unit_weight || uint64(p.unit_weight)*p.balance > p.capacity) return false;
-	if (!sends_goods(p)) return !p.pack_version && !p.before && !p.weight;
-	return p.pack_version && p.pack_version < UINT64_MAX-1 && p.before >= p.balance && p.before <= p.maximum &&
-		uint64(p.unit_weight)*p.before <= p.weight && market_gross(p) > market_fee(p);
+	if (!valid_terms(p) || !valid_goods(p) || (p.trade.kind == 2 && !p.stacks)) return false;
+	if (!sends_goods(p)) return !p.pack_version && !p.before && !p.weight && !p.unit_weight && !p.capacity && !p.maximum;
+	return p.pack_version && p.pack_version < UINT64_MAX-1 && p.before >= p.balance && p.before <= MAX_AMOUNT &&
+		(p.stacks || p.before == p.balance) && uint64(p.unit_weight)*p.before <= p.weight && market_gross(p) > market_fee(p);
 }
 inline bool payout_receipt(const Manifest& m, const MarketPayout& p, int32 before, const Receipt& ack) {
 	return m.flags == market_flag && !m.mask && !m.deposit && !m.changes && valid_counter(p) && before >= 0 && before <= MAX_ZENY &&
 		same(m.key,ack.key) && m.key.expected < UINT64_MAX-1 && ack.revision == m.key.expected+1 && !ack.touched &&
 		m.bank_before >= 0 && ack.bank == m.bank_before && ack.wallet >= 0 && ack.wallet <= MAX_ZENY &&
-		int64(before)+(p.item_id ? 0 : p.balance)-int64(market_cost(p)) == ack.wallet;
+		int64(before)+(p.goods.nameid ? 0 : p.balance)-int64(market_cost(p)) == ack.wallet;
 }
 inline uint8 slot(uint8 kind, uint8 number) {
 	if (kind == TABLE_STORAGE && number < slots) return number ? extended : shared;

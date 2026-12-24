@@ -25,36 +25,55 @@ static bool desk_bound(const map_session_data& sd, const Desk& d) {
 		d.sent.key.aid == sd.status.account_id && d.sent.key.cid == sd.status.char_id &&
 		d.sent.key.epoch == sd.checkpoint.session.epoch;
 }
-static int32 desk_show(script_state& st, const cz_desk::Reply& p) {
+// A page may be read at leisure: every deal is checked again against the locked order.
+constexpr t_tick page_life = 10 * 60 * 1000;
+
+static int32 desk_show(const map_session_data& sd, script_state& st, const Desk& d) {
+	const auto& p = d.page;
 	if (p.status != cz_desk::Status::ok) return static_cast<int32>(p.status);
-	setd_sub_num(&st,nullptr,".@mk_more",0,p.more,nullptr);
+	const auto num = [&](const char* name, int32 i, int64 value) { setd_sub_num(&st,nullptr,name,i,value,nullptr); };
+	num(".@mk_more",0,p.more);
+	num(".@mk_prev",0,!d.trail.empty());
 	for (int32 i = 0; i < p.count; ++i) {
 		const auto& r = p.rows[i];
+		if (r.goods.nameid) show_item(st,".@mk",i,r.goods);
+		else num(".@mk_item",i,0);
 		setd_sub_str(&st,nullptr,".@mk_order$",i,std::to_string(r.order).c_str(),nullptr);
-		setd_sub_num(&st,nullptr,".@mk_kind",i,r.type,nullptr);
-		setd_sub_num(&st,nullptr,".@mk_item",i,r.item_id,nullptr);
-		setd_sub_num(&st,nullptr,".@mk_plain",i,r.plain,nullptr);
-		setd_sub_num(&st,nullptr,".@mk_qty",i,r.quantity,nullptr);
-		setd_sub_num(&st,nullptr,".@mk_price",i,r.price,nullptr);
-		setd_sub_num(&st,nullptr,".@mk_bid",i,r.high,nullptr);
-		setd_sub_num(&st,nullptr,".@mk_step",i,r.step,nullptr);
-		setd_sub_num(&st,nullptr,".@mk_end",i,static_cast<int64>(r.expires),nullptr);
-		setd_sub_num(&st,nullptr,".@mk_own",i,r.mine,nullptr);
-		setd_sub_num(&st,nullptr,".@mk_lead",i,r.leading,nullptr);
+		num(".@mk_kind",i,r.type);
+		num(".@mk_qty",i,r.quantity);
+		num(".@mk_price",i,r.price);
+		num(".@mk_bid",i,r.high);
+		num(".@mk_step",i,r.step);
+		num(".@mk_end",i,static_cast<int64>(r.expires));
+		num(".@mk_own",i,r.mine);
+		num(".@mk_lead",i,r.leading);
+		num(".@mk_open",i,r.open);
+		if (p.query.mode == cz_desk::Mode::claims) {
+			uint8 why = 0;
+			num(".@mk_fit",i,claim_room(sd,r,why));
+			num(".@mk_why",i,why);
+		} else if (r.type == 2) {
+			const int16 slot = bare_slot(sd,r.goods.nameid);
+			num(".@mk_held",i,slot < 0 ? 0 : sd.inventory.u.items_inventory[slot].amount);
+		}
 	}
 	return p.count;
 }
 
-// Modes 0..3: 0 first, 1 next, 2 refresh. Mode 4: confirmed, 1-based
-// row of the displayed owner page. Mode 5 only looks up our last uncertain key.
-int32 desk_call(script_state& st, int64 mode, int64 filter, int64 action) {
+// Modes 0..3 list all orders, the visitor's own, the auctions he leads and his claims.
+// action: 0 first page, 1 next, 2 refresh, 3 previous. side, group, item_id and name narrow
+// down a first page of all orders; later pages keep them. Group 5 = what is in the bag.
+// Mode 4 cancels: action is the 1-based row of the displayed own page. Mode 5 only looks
+// up our last uncertain cancellation.
+int32 desk_call(script_state& st, int64 mode, int64 action, int64 side, int64 group, int64 item_id, const char* name) {
 	using M = cz_desk::Mode;
 	using S = cz_desk::Status;
 	constexpr int32 stale = static_cast<int32>(S::stale), busy = static_cast<int32>(S::busy);
+	constexpr int32 unknown_name = -16, vague_name = -17;
 	auto* sd = map_id2sd(st.rid);
-	if (!sd || mode < 0 || mode > 5 || filter < 0 || filter > INT32_MAX || action < 0 ||
-		(mode < 4 && action > 2) || (mode == 3 && filter) || (mode == 4 && (!action || action > cz_desk::page_size)) ||
-		(mode == 5 && (filter || action))) return stale;
+	if (!sd || mode < 0 || mode > 5 || action < 0 || (mode < 4 && action > 3) || (mode == 5 && action) ||
+		(mode == 4 && (!action || action > cz_desk::page_size)) || side < 0 || side > 2 || group < 0 || group > 5 ||
+		item_id < 0 || item_id > INT32_MAX) return stale;
 	auto& s = sd->checkpoint;
 	if (!s.desk) s.desk = std::make_unique<Desk>();
 	auto& d = *s.desk;
@@ -63,18 +82,13 @@ int32 desk_call(script_state& st, int64 mode, int64 filter, int64 action) {
 		if (d.waiting) return desk_wait; // Repeated client Next is not a new order.
 		if (!d.ready) return stale;
 		d.ready = false;
-		if ((d.sent.mode == M::claims || d.sent.mode == M::all) && d.page.status == S::ok) {
-			d.shown_wallet = sd->status.zeny;
-			setd_sub_num(&st,nullptr,".@mk_wallet",0,d.shown_wallet,nullptr);
-			setd_sub_num(&st,nullptr,".@mk_limit",0,MAX_ZENY,nullptr);
-		}
-		return desk_show(st,d.page);
+		return desk_show(*sd,st,d);
 	}
 	if (st.state != RUN || !desk_here(*sd,st) || !chrif_isconnected() || s.pending || s.queued ||
 		s.next >= UINT64_MAX-1 || s.session.revision == UINT64_MAX || !global_core || !global_core->is_running()) return busy;
 	const auto now = gettick();
 	if (d.waiting && DIFF_TICK(now,d.started) < 8000) return busy;
-	if (d.ticket && DIFF_TICK(now,d.started) < 250) return busy;
+	if (d.ticket && DIFF_TICK(now,d.started) < 100) return busy;
 	cz_desk::Request q{};
 	q.mode = static_cast<M>(mode);
 	q.format = cz_desk::protocol;
@@ -85,20 +99,41 @@ int32 desk_call(script_state& st, int64 mode, int64 filter, int64 action) {
 		q.version = d.unclear_version;
 	} else if (q.mode == M::cancel) {
 		if (d.unclear_order) return static_cast<int32>(S::uncertain);
-		if (!desk_bound(*sd,d) || old.status != S::ok || old.query.mode != M::mine || old.query.filter != filter ||
-			action > old.count || DIFF_TICK(now,d.started) >= 30000 || s.session.revision != old.query.key.expected ||
+		if (!desk_bound(*sd,d) || old.status != S::ok || old.query.mode != M::mine ||
+			action > old.count || DIFF_TICK(now,d.started) >= page_life ||
 			map_getmapflag(sd->m,MF_NOTRADE) || sd->state.banking || sd->chatID || pc_cant_act2(sd) ||
 			!(pc_has_permission(sd,PC_PERM_TRADE) || pc_has_permission(sd,PC_PERM_TRADE_UNCONDITIONAL))) return stale;
 		const auto& row = old.rows[action-1];
 		if (!row.mine || row.high || row.leading) return stale;
 		q.order = row.order;
 		q.version = row.version;
+	} else if (action) {
+		if (!desk_bound(*sd,d) || old.status != S::ok || old.query.mode != q.mode) return stale;
+		q.side = old.query.side;
+		q.group = old.query.group;
+		q.names = old.query.names;
+		q.after = old.query.after;
+		if (action == 1) {
+			if (!old.more || !old.count) return stale;
+			d.trail.push_back(q.after);
+			q.after = old.rows[old.count-1].id;
+		} else if (action == 3) {
+			if (d.trail.empty()) return stale;
+			q.after = d.trail.back();
+			d.trail.pop_back();
+		}
 	} else {
-		q.filter = static_cast<uint32>(filter);
-		if (action) {
-			if (!desk_bound(*sd,d) || old.status != S::ok || old.query.mode != q.mode || old.query.filter != q.filter) return stale;
-			if (action == 1 && (!old.more || !old.count)) return stale;
-			q.after = action == 1 ? old.rows[old.count-1].id : old.query.after;
+		d.trail.clear();
+		d.names.clear();
+		if (q.mode == M::all) {
+			q.side = static_cast<cz_desk::Side>(side);
+			if (group < 5) q.group = static_cast<uint8>(group);
+			else d.names = carried(*sd);
+			if (item_id) d.names = {static_cast<t_itemid>(item_id)};
+			else if (name && *name) d.names = find_items(name,false);
+			if (d.names.empty() && (group == 5 || (name && *name))) return unknown_name;
+			if (d.names.size() > cz_desk::name_limit) return vague_name;
+			q.names = static_cast<uint16>(d.names.size());
 		}
 	}
 	q.key = key(*sd);
@@ -118,11 +153,13 @@ int32 desk_call(script_state& st, int64 mode, int64 filter, int64 action) {
 	d.ticket = st.desk_ticket = q.key.operation;
 	d.waiting = true;
 	d.ready = false;
-	constexpr uint16 len = 4 + sizeof(q);
+	const size_t list = q.names*sizeof(t_itemid);
+	const uint16 len = static_cast<uint16>(4 + sizeof(q) + list);
 	WFIFOHEAD(inter_fd,len);
 	WFIFOW(inter_fd,0) = cz_desk::request;
 	WFIFOW(inter_fd,2) = len;
 	std::memcpy(WFIFOP(inter_fd,4),&q,sizeof(q));
+	if (list) std::memcpy(WFIFOP(inter_fd,4+sizeof(q)),d.names.data(),list);
 	WFIFOSET(inter_fd,len);
 	return desk_wait;
 }

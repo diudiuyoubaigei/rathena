@@ -659,15 +659,24 @@ L_Gear:
 	return .@snap$;
 }
 
-// 附加属性连同数值：力量 +5、物理攻击 +3%、对龙族伤害 +4～8%
+// 附加属性连同数值：力量 +5、物理攻击 +3%、对龙族伤害 +4～8%、受到火属性伤害减少 5%
 function	script	F_CzOptText	{
-	.@name$ = callfunc("F_CzOptName", getarg(0));
-	.@num$ = " +" + getarg(1) + (getarg(2, getarg(1)) != getarg(1) ? "～" + getarg(2) : "");
+	.@id = getarg(0);
+	.@name$ = callfunc("F_CzOptName", .@id);
+	// 只有“有”和“没有”的属性不写数值；种族暴击存的是十倍数
+	if ((.@id >= 76 && .@id <= 85) || .@id == 163 || (.@id >= 175 && .@id <= 186)) return .@name$;
+	.@low = getarg(1);
+	.@high = getarg(2, .@low);
+	if ((.@id >= 117 && .@id <= 126) || .@id == 212 || .@id == 213) {
+		.@low /= 10;
+		.@high /= 10;
+	}
+	.@num$ = (compare(.@name$, "减少") || compare(.@name$, "无视") ? " " : " +") + .@low + (.@high != .@low ? "～" + .@high : "");
 	if (!compare(.@name$, " %")) return .@name$ + .@num$;
 	return replacestr(.@name$, " %", "") + .@num$ + "%";
 }
 
-// 附加属性的中文名
+// 附加属性的中文名，末尾带 % 的按百分比算
 function	script	F_CzOptName	{
 	.@id = getarg(0);
 	switch (.@id) {
@@ -681,24 +690,93 @@ function	script	F_CzOptName	{
 	case 8: return "幸运";
 	case 9: return "最大生命 %";
 	case 10: return "最大魔力 %";
+	case 11: return "生命自然恢复 %";
+	case 12: return "魔力自然恢复 %";
 	case 13: return "物理攻击 %";
 	case 14: return "魔法攻击 %";
 	case 15: return "攻击速度";
+	case 16: return "攻击速度 %";
+	case 17: return "物理攻击";
 	case 18: return "命中";
+	case 19: return "魔法攻击";
 	case 20: return "物理防御";
 	case 21: return "魔法防御";
 	case 22: return "回避";
+	case 23: return "完全回避";
 	case 24: return "暴击";
+	case 35: return "受到无属性以外的伤害减少 %";
+	case 163: return "武器伤害不受体型影响";
+	case 164: return "暴击伤害 %";
+	case 165: return "受到暴击伤害减少 %";
+	case 166: return "远程物理伤害 %";
+	case 167: return "受到远程物理伤害减少 %";
+	case 168: return "治疗量 %";
+	case 169: return "受到的治疗量 %";
+	case 170: return "变动咏唱时间减少 %";
+	case 171: return "技能后延迟减少 %";
+	case 172: return "技能魔力消耗减少 %";
+	case 185: return "武器不会损坏";
+	case 186: return "铠甲不会损坏";
+	case 193: return "受到所有属性伤害减少 %";
+	case 218: return "受到反射伤害减少 %";
+	case 219: return "近战物理伤害 %";
+	case 220: return "受到近战物理伤害减少 %";
+	case 231: return "所有属性魔法伤害 %";
+	case 242: return "击败怪物得到的经验 %";
+	case 243: return "POW";
+	case 244: return "SPL";
+	case 245: return "STA";
+	case 246: return "WIS";
+	case 247: return "CON";
+	case 248: return "CRT";
+	case 249: return "P.ATK";
+	case 250: return "S.MATK";
+	case 251: return "RES";
+	case 252: return "MRES";
+	case 253: return "H.PLUS";
+	case 254: return "C.RATE";
 	}
-	if (.@id >= 25 && .@id <= 34) {
-		setarray .@e$[0], "无", "水", "地", "火", "风", "毒", "圣", "暗", "念", "不死";
-		return "受到" + .@e$[.@id - 25] + "属性伤害减少 %";
+	setarray .@e$[0], "无", "水", "地", "火", "风", "毒", "圣", "暗", "念", "不死";
+	setarray .@r$[0], "无形族", "不死族", "动物族", "植物族", "昆虫族", "鱼贝族", "恶魔族", "人形族", "天使族", "龙族";
+	setarray .@z$[0], "小型", "中型", "大型";
+	if (.@id >= 25 && .@id <= 34) return "受到" + .@e$[.@id - 25] + "属性伤害减少 %";
+	if (.@id >= 36 && .@id <= 75) {
+		.@i = (.@id - 36) % 20;
+		.@kind$ = .@id < 56 ? "物理伤害" : "魔法伤害";
+		if (.@i % 2) return "对" + .@e$[.@i / 2] + "属性怪物" + .@kind$ + " %";
+		return "受到" + .@e$[.@i / 2] + "属性怪物" + .@kind$ + "减少 %";
 	}
-	if (.@id >= 97 && .@id <= 106) {
-		setarray .@r$[0], "无形", "不死", "动物", "植物", "昆虫", "鱼贝", "恶魔", "人形", "天使", "龙";
-		return "对" + .@r$[.@id - 97] + "族伤害 %";
+	if (.@id >= 76 && .@id <= 85) return "铠甲变为" + .@e$[.@id - 76] + "属性";
+	if (.@id >= 87 && .@id <= 96) return "受到" + .@r$[.@id - 87] + "伤害减少 %";
+	if (.@id >= 97 && .@id <= 106) return "对" + .@r$[.@id - 97] + "伤害 %";
+	if (.@id >= 107 && .@id <= 116) return "对" + .@r$[.@id - 107] + "魔法伤害 %";
+	if (.@id >= 117 && .@id <= 126) return "对" + .@r$[.@id - 117] + "暴击";
+	if (.@id >= 127 && .@id <= 136) return "无视" + .@r$[.@id - 127] + "物理防御 %";
+	if (.@id >= 137 && .@id <= 146) return "无视" + .@r$[.@id - 137] + "魔法防御 %";
+	if (.@id >= 147 && .@id <= 156) {
+		.@who$ = (.@id % 2) ? "普通怪" : "首领";
+		if (.@id < 149) return "对" + .@who$ + "伤害 %";
+		if (.@id < 151) return "受到" + .@who$ + "伤害减少 %";
+		if (.@id < 153) return "对" + .@who$ + "魔法伤害 %";
+		return "无视" + .@who$ + (.@id < 155 ? "物理防御 %" : "魔法防御 %");
 	}
-	return "属性 #" + .@id;
+	if (.@id >= 157 && .@id <= 159) return "对" + .@z$[.@id - 157] + "怪物伤害 %";
+	if (.@id >= 160 && .@id <= 162) return "受到" + .@z$[.@id - 160] + "怪物伤害减少 %";
+	if (.@id >= 175 && .@id <= 184) return "武器变为" + .@e$[.@id - 175] + "属性";
+	if (.@id >= 187 && .@id <= 189) return "对" + .@z$[.@id - 187] + "怪物魔法伤害 %";
+	if (.@id >= 190 && .@id <= 192) return "受到" + .@z$[.@id - 190] + "怪物魔法伤害减少 %";
+	if (.@id >= 194 && .@id <= 203) return "受到" + .@r$[.@id - 194] + "物理伤害减少 %";
+	if (.@id >= 206 && .@id <= 217) {
+		.@who$ = (.@id % 2) ? "喵族玩家" : "人类玩家";
+		if (.@id < 208) return "受到" + .@who$ + "伤害减少 %";
+		if (.@id < 210) return "对" + .@who$ + "伤害 %";
+		if (.@id < 212) return "对" + .@who$ + "魔法伤害 %";
+		if (.@id < 214) return "对" + .@who$ + "暴击";
+		return "无视" + .@who$ + (.@id < 216 ? "物理防御 %" : "魔法防御 %");
+	}
+	if (.@id >= 221 && .@id <= 230) return .@e$[.@id - 221] + "属性魔法伤害 %";
+	if (.@id >= 232 && .@id <= 241) return "击败" + .@r$[.@id - 232] + "得到的经验 %";
+	return "特殊属性";
 }
 
 //------------------------------------------------------------
