@@ -259,6 +259,7 @@ function	script	F_CzRaceFinish	{
 	if (.@rank == 1) $@cz_rc_until = min($@cz_rc_until, gettimetick(0) + 60000);
 	callfunc "F_CzRaceTell", strcharinfo(0) + "第 " + .@rank + " 个冲线，" + callfunc("F_CzRaceTime", .@ms) + "！" + (.@rank == 1 ? "其他人还有 60 秒。" : "");
 	callfunc "F_CzRacePay", "#cz_race", 5, (.@rank == 1 ? 5000 : (.@rank == 2 ? 3000 : 2000));
+	dispbottom "[赛跑] 可以留下看完，也可以点裁判或输入 @czrace 先回城。", 0x66CCFF;
 	return;
 }
 
@@ -370,7 +371,7 @@ function	script	F_CzRaceJoin	{
 	}
 	@cz_run = 1;
 	@cz_solo = 0;
-	if (!callfunc("F_CzRaceEnter", 168 + rand(6), 32 + rand(12))) {
+	if (!callfunc("F_CzRaceEnter", 168 + rand(6), 34 + rand(9))) {
 		callfunc "F_CzRaceHome";
 		mes "正在存档，请稍后再试。";
 		close;
@@ -505,7 +506,7 @@ OnSoloDone:
 		if (callfunc("F_CzDailyLeft", "#cz_race1", 1) > 0)
 			if (callfunc("F_CzRacePay", "#cz_race1", 1, 1000)) mes "今天第一次跑完，奖金 1000 金币。";
 	}
-	.@pick = select("再跑一次:回城");
+	.@pick = prompt("再跑一次:回城");	// 直接关掉也送回城
 	if (@cz_run != 4 || strcharinfo(3) != "prt_mk") close;
 	if (.@pick == 1) {
 		@cz_run = 2;
@@ -661,7 +662,7 @@ prt_mk,50,66,1	duplicate(cz_flag)	第4面旗	1_FLAG_LION
 prt_mk,160,59,4	duplicate(cz_flag)	终点	1_FLAG_EAGLE
 prt_mk,160,20,4	duplicate(cz_flag)	终点#2	1_FLAG_EAGLE
 
-prt_mk,166,52,4	script	赛场裁判::cz_race_judge	4_M_JOB_KNIGHT1,{
+prt_mk,166,47,4	script	赛场裁判::cz_race_judge	4_M_JOB_KNIGHT1,{
 	callfunc "F_CzRaceDesk";
 	end;
 }

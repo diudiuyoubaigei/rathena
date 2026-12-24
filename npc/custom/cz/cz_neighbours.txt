@@ -83,14 +83,14 @@ function	script	F_CzNbPhotoHint	{
 	for (.@i = 1; .@i <= 3; .@i++)
 		if (cz_nb_photo_end[.@i] & 3) .@count++;
 	.@s$ = "南门合照（" + .@count + "/3 位）：";
-	if (!.@guest && !.@step) return .@s$ + "到普隆德拉阿禾 (170,185) 的南门口信里邀约或重温。";
+	if (!.@guest && !.@step) return .@s$ + "去普隆德拉找阿禾 (170,185) 聊聊，邀约或重温。";
 	if (.@guest < 1 || .@guest > 3 || .@step < 1 || .@step > 4)
-		return .@s$ + "进度异常，请到阿禾 (170,185) 的南门口信里取消本次合照。";
+		return .@s$ + "进度不对了，请找阿禾 (170,185) 聊聊，取消这次合照。";
 	setarray .@name$[1], "波利", "疯兔", "大嘴鸟";
 	setarray .@spot$[1], "(168,368)", "(152,368)", "(126,323)";
 	if (.@step == 1) return .@s$ + "请南门外的" + .@name$[.@guest] + " " + .@spot$[.@guest] + " 赴约。";
 	if (.@step == 2) return .@s$ + .@name$[.@guest] + "答应了，去普隆德拉找阿岚 (160,90)。";
-	return .@s$ + "把和" + .@name$[.@guest] + "的故事讲给普隆德拉阿禾 (170,185)，选南门口信。";
+	return .@s$ + "去普隆德拉找阿禾 (170,185) 聊聊，讲讲" + .@name$[.@guest] + "的故事。";
 }
 
 // 说话人 0 阿禾，1～3 对应的野外伙伴，4 阿岚。每只伙伴两个动作，各占一个结局位。
@@ -262,7 +262,7 @@ function	script	F_CzNbLetterBook	{
 	.@id = cz_nb_letter;
 	.@step = cz_nb_letter_step;
 	if (!.@id && !.@step) .@status$ = "暂无口信，去普隆德拉找阿禾 (170,185) 选一封。";
-	else if (.@id < 1 || .@id > 3 || .@step < 1 || .@step > 2) .@status$ = "进度异常，可找阿禾 (170,185) 放弃重接。";
+	else if (.@id < 1 || .@id > 3 || .@step < 1 || .@step > 2) .@status$ = "进度不对了，找阿禾 (170,185) 聊聊，放弃后重接。";
 	else .@status$ = "《" + .@title$[.@id] + "》" + (.@step == 1 ? "待传话：普隆德拉阿岚 (160,90)。" : "待交差：普隆德拉阿禾 (170,185)。");
 	for (.@i = 1; .@i <= 3; .@i++) {
 		.@stamp = cz_nb_letter_date[.@i];
@@ -371,7 +371,7 @@ function	script	F_CzNbLetter	{
 		if (select("稍后再来:记下答复，亲自带回") != 2) close;
 		callsub S_LetterCheck, .@aid, .@cid, .@id, .@step, .@alan;
 		cz_nb_letter_step = 2;
-		mes "请回阿禾 (170,185) 那里，选南门口信交差。";
+		mes "请回去找阿禾 (170,185) 聊聊，把答复交给她。";
 		close;
 	}
 	if (!.@alan && .@step == 2) {
@@ -446,7 +446,7 @@ function	script	F_CzNbFeed	{
 		}
 		mes "^009900它低下头让你摸了摸，" + .@name$ + "驯服了！^000000已记进坐骑册。";
 	} else mes "它认得你，蹭了蹭你的手。";
-	.@pick = select("骑上它:回普隆德拉:离开");
+	.@pick = select((ismounting() && cz_ride_pick == .@i ? "从背上下来" : "骑上它") + ":回普隆德拉:离开");
 	if (.@pick == 2) {
 		warp "prontera", 170, 182;
 		end;
