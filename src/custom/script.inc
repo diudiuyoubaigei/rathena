@@ -225,3 +225,34 @@ BUILDIN_FUNC(cz_merc_info) {
 	script_pushint(st,cz_merc::info(*sd,script_getnum(st,2)));
 	return SCRIPT_CMD_SUCCESS;
 }
+
+// cz_pet_eggs(): lists the pets that can be sent on an expedition in @cz_egg_id[] (pet id) and @cz_egg_at[]
+// (0 at the player's side, 1 bag, 2 warehouse, 2+n numbered warehouse n). Returns how many.
+BUILDIN_FUNC(cz_pet_eggs) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	int32 n = 0;
+	for (const auto& [id, place] : cz_map::pet_list(*sd)) {
+		pc_setreg(sd,reference_uid(add_str("@cz_egg_id"),n),id);
+		pc_setreg(sd,reference_uid(add_str("@cz_egg_at"),n),place);
+		++n;
+	}
+	script_pushint(st,n);
+	return SCRIPT_CMD_SUCCESS;
+}
+// cz_pet_take(<pet id>): moves this pet into cz_petexp_egg[]. Returns 1 done, 0 not possible now, 2 its
+// numbered warehouse is being read: cz_petexp_egg[1] holds the pet id within seconds, or stays 0.
+BUILDIN_FUNC(cz_pet_take) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	script_pushint(st,cz_map::pet_take(*sd,script_getnum64(st,2)));
+	return SCRIPT_CMD_SUCCESS;
+}
+// cz_pet_back(): gives the pet in cz_petexp_egg[] back. Returns 1 egg in the bag, 2 also at the player's side again,
+// 0 no room, -1 not possible now.
+BUILDIN_FUNC(cz_pet_back) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	script_pushint(st,cz_map::pet_back(*sd));
+	return SCRIPT_CMD_SUCCESS;
+}

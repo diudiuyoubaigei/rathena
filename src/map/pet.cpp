@@ -1142,7 +1142,8 @@ int32 pet_recv_petdata(uint32 account_id,struct s_pet *p,int32 flag)
 		return 1;
 	}
 
-	if(p->incubate == 1) {
+	// Without a pet out this is always an egg, even if a crash lost the save right after an earlier hatching
+	if(p->incubate == 1 || !sd->status.pet_id) {
 		int32 i = pet_egg_search(sd, p->pet_id);
 
 		if(i == -1) {
@@ -1158,6 +1159,10 @@ int32 pet_recv_petdata(uint32 account_id,struct s_pet *p,int32 flag)
 
 		// Hatch the pet
 		pet_birth_process( sd, p );
+
+		// Not hatched: a crash lost the save right after it went back into its egg, so show the egg again
+		if (sd->status.pet_id != p->pet_id)
+			sd->inventory.u.items_inventory[i].attribute = 0;
 	} else {
 		pet_data_init(sd,p);
 

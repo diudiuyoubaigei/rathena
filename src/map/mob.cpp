@@ -29,6 +29,7 @@
 #include "clif.hpp"
 #include "cz_instance.hpp"
 #include "cz_training_mob.hpp"
+#include "cz_treasure.hpp"
 #include "elemental.hpp"
 #include "guild.hpp"
 #include "homunculus.hpp"
@@ -3429,6 +3430,18 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 
 				mob_item_drop(md, dlist, ditem, 0, mobdrop->rate, homkillonly || merckillonly);
 			}
+		}
+
+		// Any ordinary field or dungeon monster may carry a treasure map, whatever the level gap
+		if (first_sd != nullptr && training_kill && rnd_chance(battle_config.cz_treasure_map_rate, 10000)) {
+			std::shared_ptr<s_mob_drop> mobdrop = std::make_shared<s_mob_drop>();
+
+			mobdrop->nameid = cz_treasure::map_item;
+			mobdrop->rate = battle_config.cz_treasure_map_rate;
+
+			std::shared_ptr<s_item_drop> ditem = mob_setdropitem(mobdrop, 1, md->mob_id);
+
+			mob_item_drop(md, dlist, ditem, 0, mobdrop->rate, homkillonly || merckillonly);
 		}
 
 		// Process map specific drops

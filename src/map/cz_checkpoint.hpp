@@ -104,6 +104,13 @@ int32 desk_call(script_state& st, int64 mode, int64 action, int64 side, int64 gr
 int32 market_quote(script_state& st, int64 kind, int64 row, int64 source, int64 quantity, int64 price, int64 step, int64 hours);
 int32 market_confirm(script_state& st);
 int32 market_claim(script_state& st, int64 row, int64 amount);
+// Pet expeditions: where a pet can be, and its way into the captain's care and back.
+enum PetPlace : uint8 { pet_walking, pet_bag, pet_warehouse }; // pet_warehouse + n: numbered warehouse n
+constexpr int32 pet_fetch_ms = 5000;
+std::vector<std::pair<int32,uint8>> pet_list(map_session_data& sd);
+int32 pet_take(map_session_data& sd, int64 pet_id);
+int32 pet_back(map_session_data& sd);
+bool pet_fetched(map_session_data& sd);
 struct State {
 	cz_save::Session session{};
 	int32 hello_timer{INVALID_TIMER};
@@ -125,6 +132,8 @@ struct State {
 	t_tick redirect_tick{};
 	uint32 ip{}, select_ip{};
 	uint16 port{};
+	int32 pet_fetch{}; // pet to take out of the numbered warehouse being read
+	t_tick pet_fetch_tick{};
 	int32 deposit{}; // positive = to bank, negative = to wallet; zero = no outstanding movement
 	std::unique_ptr<Pending> pending;
 	std::unique_ptr<mmo_charstatus> departing;

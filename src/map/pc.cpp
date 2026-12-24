@@ -40,6 +40,7 @@
 #include "clan.hpp"
 #include "clif.hpp"
 #include "cz_progression.hpp"
+#include "cz_treasure.hpp"
 #include "date.hpp" // is_day_of_*()
 #include "duel.hpp"
 #include "elemental.hpp"
@@ -6547,7 +6548,7 @@ int32 pc_useitem(map_session_data *sd,int32 n)
 		return 0;
 
 	/* Items with delayed consume are not meant to work while in mounts except reins of mount(12622) */
-	if( id->flag.delay_consume > 0 ) {
+	if( id->flag.delay_consume > 0 && !cz_treasure::tool(nameid) ) {
 		if( nameid != ITEMID_REINS_OF_MOUNT && sd->sc.getSCE(SC_ALL_RIDING) )
 			return 0;
 		else if( pc_issit(sd) )

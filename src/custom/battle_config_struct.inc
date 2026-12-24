@@ -12,3 +12,5 @@
  *	 <datatype> name;
  **/
 
+int32 cz_treasure_map_rate; // n/10000 per ordinary monster
+

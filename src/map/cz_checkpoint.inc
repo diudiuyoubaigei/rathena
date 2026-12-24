@@ -89,6 +89,7 @@ static bool transmit(Pending& p, bool check);
 #include "cz_market_payout.inc"
 #include "cz_home_desk.inc"
 #include "cz_home_change.inc"
+#include "cz_pet.inc"
 
 static bool store_received(int32 fd) {
 	const uint16 len = RFIFOW(fd,2);

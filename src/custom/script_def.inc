@@ -33,3 +33,6 @@
 	BUILDIN_DEF(cz_merc_extend,"ii"),
 	BUILDIN_DEF(cz_merc_order,"i"),
 	BUILDIN_DEF(cz_merc_info,"i"),
+	BUILDIN_DEF(cz_pet_eggs,""),
+	BUILDIN_DEF(cz_pet_take,"i"),
+	BUILDIN_DEF(cz_pet_back,""),
