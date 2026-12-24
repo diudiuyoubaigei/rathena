@@ -63,8 +63,9 @@ static std::shared_ptr<s_mercenary_db> scaled(const s_mercenary_db& model, int32
 // The char server answered. Take the price only now that there is something to pay for.
 bool deliver(map_session_data& sd, s_mercenary& merc, std::shared_ptr<s_mercenary_db>& db) {
 	const bool fresh = sd.status.mer_id != merc.mercenary_id;
-	const int32 fee = fresh && role_of(merc.class_) != NoRole ? std::exchange(sd.cz_merc_order, {}).fee : 0;
-	if (fresh && (sd.md || (role_of(merc.class_) != NoRole && (fee <= 0 || pc_payzeny(&sd, fee, LOG_TYPE_NPC))))) {
+	const Order order = fresh && role_of(merc.class_) != NoRole ? std::exchange(sd.cz_merc_order, {}) : Order{};
+	if (fresh && (sd.md || (role_of(merc.class_) != NoRole &&
+		(order.class_ != merc.class_ || pc_payzeny(&sd, order.fee, LOG_TYPE_NPC))))) {
 		intif_mercenary_delete(merc.mercenary_id);
 		return false;
 	}
@@ -107,7 +108,7 @@ int32 hire(map_session_data& sd, int32 role, int32 grade, int32 minutes, int32 f
 	if (sd.status.zeny < fee) return -1;
 	if (banned(sd)) return -2;
 	if (!mercenary_create(&sd, static_cast<uint16>(class_), minutes * 60000)) return 0;
-	sd.cz_merc_order = { fee, now };
+	sd.cz_merc_order = { class_, fee, now };
 	return 1;
 }
 
@@ -117,7 +118,8 @@ int32 extend(map_session_data& sd, int32 minutes, int32 fee) {
 	if (!md || !managed(*md) || minutes < 1 || fee < 1) return 0;
 	const t_tick left = mercenary_get_lifetime(md);
 	if (left <= 0 || left + minutes * 60000 > max_minutes * 60000) return 0;
-	if (pc_payzeny(&sd, fee, LOG_TYPE_NPC)) return -1;
+	if (sd.status.zeny < fee) return -1;
+	if (pc_payzeny(&sd, fee, LOG_TYPE_NPC)) return 0; // the purse is being saved right now
 	mercenary_contract_stop(md);
 	md->mercenary.life_time = left + minutes * 60000;
 	md->contract_timer = add_timer(gettick() + md->mercenary.life_time, merc_contract_end, sd.id, 0);
@@ -187,7 +189,7 @@ bool set_tactic(map_session_data& sd, int32 tactic) {
 bool command(s_mercenary_data& md, int32 target, int16 x, int16 y) {
 	if (!managed(md)) return false;
 	if (target) {
-		if (map_id2md(target)) focus(*md.master, target);
+		if (map_id2md(target)) focus(*md.master, target, true);
 	} else if (x > 0 && y > 0 && check_distance_blxy(md.master, x, y, leash)) {
 		unit_stop_attack(&md);
 		if (unit_walktoxy(&md, x, y, 4)) md.cz.hold = gettick() + 4000;
@@ -195,10 +197,15 @@ bool command(s_mercenary_data& md, int32 target, int16 x, int16 y) {
 	return true;
 }
 
-void focus(map_session_data& sd, int32 mob_id) {
+// What the owner fights. An area skill hits a crowd: stay with the same one while it is among them.
+void focus(map_session_data& sd, int32 mob_id, bool chosen) {
 	if (!sd.md) return;
-	sd.md->cz.focus = mob_id;
-	sd.md->cz.hit = gettick();
+	State& st = sd.md->cz;
+	const auto now = gettick();
+	if (!chosen && st.focus != mob_id && DIFF_TICK(now, st.hit) < 1500)
+		if (const mob_data* mob = map_id2md(st.focus); mob && mob->prev && mob->status.hp) return;
+	st.focus = mob_id;
+	st.hit = now;
 }
 
 int32 info(const map_session_data& sd, int32 type) {
@@ -304,9 +311,12 @@ static bool heal(s_mercenary_data& md, block_list& target, bool strong) {
 	return true;
 }
 
+// Something on the target may keep a blessing off. That costs nothing, so the others get their turn.
 static bool bless(s_mercenary_data& md, block_list& target, uint16 skill, uint16 lv, sc_type type, uint32 sp) {
-	if (!spend(md, sp)) return false;
-	return clif_skill_nodamage(&md, target, skill, lv, sc_start(&md, &target, type, 100, lv, skill_get_time(skill, lv)));
+	if (md.battle_status.sp < sp || !sc_start(&md, &target, type, 100, lv, skill_get_time(skill, lv))) return false;
+	spend(md, sp);
+	clif_skill_nodamage(&md, target, skill, lv, true);
+	return true;
 }
 
 static void tend(s_mercenary_data& md, t_tick now) {
@@ -354,8 +364,9 @@ static void tend(s_mercenary_data& md, t_tick now) {
 		st.act = now + 1000;
 		return;
 	}
-	if (hurt && heal(md, *hurt, false)) {
-		st.act = now + 3500 - 500 * n;
+	if (hurt && now >= st.mend && heal(md, *hurt, false)) {
+		st.mend = now + 3500 - 500 * n; // only the small heals wait this long, not an emergency
+		st.act = now + 800;
 		return;
 	}
 	if (now < st.buff || md.battle_status.sp * 10 < md.battle_status.max_sp * 3) return;
@@ -366,12 +377,11 @@ static void tend(s_mercenary_data& md, t_tick now) {
 	};
 	for (auto* who : people)
 		for (const auto& boon : boons) {
-			if (n < boon.grade || who->sc.getSCE(boon.type)) continue;
-			const bool took = bless(md, *who, boon.skill, boon.lv, boon.type, boon.sp);
-			st.buff = now + (took ? 1000 : 30000); // something keeps it off: do not waste SP on it
+			if (n < boon.grade || who->sc.getSCE(boon.type) || !bless(md, *who, boon.skill, boon.lv, boon.type, boon.sp)) continue;
 			st.act = now + 1000;
 			return;
 		}
+	st.buff = now + 3000;
 }
 
 // ---- the fighters
@@ -385,6 +395,11 @@ static int32 collect(block_list* bl, va_list ap) {
 static bool enemy(s_mercenary_data& md, mob_data* mob) {
 	return mob && mob->prev && mob->m == md.m && mob->status.hp && check_distance_bl(md.master, mob, leash) &&
 		battle_check_target(&md, mob, BCT_ENEMY) > 0 && status_check_visibility(&md, mob, false);
+}
+
+// A monster on its way to a tank does not turn to whoever stands closer.
+bool holds(const block_list* target) {
+	return target && target->type == BL_MER && role(*static_cast<const s_mercenary_data*>(target)) == Tank;
 }
 
 // Call the monsters that are after our side. Bosses listen half of the time.
@@ -404,6 +419,8 @@ static void roar(s_mercenary_data& md, t_tick now) {
 		clif_skill_nodamage(&md, *mob, MER_PROVOKE, 10, heeds);
 		if (heeds) {
 			mob->target_id = md.id;
+			mob->state.aggressive = 0; // as Provoke does to an angry one, or it goes for the closest again
+			if (mob->state.skillstate == MSS_FOLLOW) mob_setstate(*mob, MSS_RUSH);
 			mob->attacked_id = mob->norm_attacked_id = 0;
 		}
 		if (++called >= (n == 3 ? 8 : 1 + 2 * n)) break;
@@ -414,7 +431,7 @@ static void roar(s_mercenary_data& md, t_tick now) {
 static mob_data* foe(s_mercenary_data& md, t_tick now) {
 	map_session_data& sd = *md.master;
 	State& st = md.cz;
-	if (sd.ud.attacktimer != INVALID_TIMER && map_id2md(sd.ud.target)) focus(sd, sd.ud.target);
+	if (sd.ud.attacktimer != INVALID_TIMER && map_id2md(sd.ud.target)) focus(sd, sd.ud.target, true);
 	if (mob_data* mob = st.focus ? map_id2md(st.focus) : nullptr; enemy(md, mob) &&
 		(DIFF_TICK(now, st.hit) < 8000 || mob->target_id == sd.id || mob->target_id == md.id))
 		return mob;
@@ -489,14 +506,17 @@ static void follow(s_mercenary_data& md, t_tick now) {
 static void think(s_mercenary_data& md, t_tick now) {
 	map_session_data& sd = *md.master;
 	State& st = md.cz;
+	if (mercenary_get_lifetime(&md) < 50) return; // over this very moment
 	if (md.db->lv != sd.status.base_level) rescale(md);
 	const Away why = reason(md);
 	if (why != st.away) {
 		static const char* const labels[] = { "OnBack", "OnFallen", "OnOwnerDead", "OnBanned" };
 		tell(sd, labels[why]);
-		if (st.away == Fallen && why == Here)
-			md.battle_status.hp = std::max(md.battle_status.hp, md.battle_status.max_hp / 2);
 		st.away = why;
+		if (why == Here && std::exchange(st.back, 0)) { // on its feet again
+			md.battle_status.hp = std::max(md.battle_status.hp, md.battle_status.max_hp / 2);
+			mercenary_heal(&md, 1, 0); // shows it
+		}
 	}
 	if (why) {
 		if (md.prev) leave(md, why);
@@ -507,10 +527,10 @@ static void think(s_mercenary_data& md, t_tick now) {
 		st.warned = true;
 		tell(sd, "OnEnding");
 	}
-	if (st.tactic == Stay || md.ud.skilltimer != INVALID_TIMER) return;
-	if (role(md) == Healer) tend(md, now);
-	else if (fight(md, now)) return;
-	if (now >= st.hold) follow(md, now);
+	const bool busy = st.tactic == Stay || md.ud.skilltimer != INVALID_TIMER || (role(md) != Healer && fight(md, now));
+	if (!busy && role(md) == Healer) tend(md, now);
+	if (busy || now < st.hold) st.moved = now; // standing still on purpose, not stuck
+	else follow(md, now);
 }
 
 static TIMER_FUNC(think_timer) {

@@ -68,13 +68,13 @@ struct State {
 	std::int16_t x{}, y{};              // last cell seen by the follow check
 	Time hit{}, moved{};                // owner's last blow at the focus; our last step
 	Time back{}, hold{};                // on its feet again; done with a hand-given move
-	Time act{}, burst{}, cure{}, buff{}, shield{};
+	Time act{}, mend{}, burst{}, cure{}, buff{}, shield{};
 	bool warned{};                      // told that the contract is running out
 };
 
 // Paid for when the char server delivers the contract, never before.
 struct Order {
-	std::int32_t fee{};
+	std::int32_t class_{}, fee{};
 	Time sent{};
 };
 
@@ -83,8 +83,9 @@ void equip(s_mercenary_data& md);
 bool fall(s_mercenary_data& md);
 bool managed(const s_mercenary_data& md);
 bool absent(const s_mercenary_data& md);
+bool holds(const block_list* target);
 bool command(s_mercenary_data& md, std::int32_t target, std::int16_t x, std::int16_t y);
-void focus(map_session_data& sd, std::int32_t mob_id);
+void focus(map_session_data& sd, std::int32_t mob_id, bool chosen = false);
 std::int64_t strike(const block_list& src, const block_list& target, std::int64_t damage, std::uint16_t skill_id);
 std::int64_t share(map_session_data& sd, block_list& src, std::int64_t damage);
 

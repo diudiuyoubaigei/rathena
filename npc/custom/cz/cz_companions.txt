@@ -40,7 +40,7 @@ prontera,172,189,4	script	佣兵向导::cz_companions	4_M_JOB_KNIGHT2,{
 	}
 
 	setarray .@note$[1],
-		"每次回 6% 多的血", "每次回 9% 多的血，危急时给护盾", "每次回 12% 多的血，给护盾，帮你回蓝",
+		"每次加血 6% 起", "每次加血 9% 起，危急时给护盾", "每次加血 12% 起，给护盾，帮你回蓝",
 		"挡 25% 伤害，一次引 3 只怪", "挡 35% 伤害，一次引 5 只怪", "挡 45% 伤害，一次引 8 只怪",
 		"火力一般", "火力不错", "火力很猛";
 	for (.@i = 1; .@i <= 3; .@i++)
@@ -102,7 +102,7 @@ function	script	F_CzMercDesk	{	// 自己的佣兵：看情况、换战术、续�
 		switch (cz_merc_info(3)) {
 		case 1: mes "他倒下了，" + cz_merc_info(4) + " 秒后归队。"; break;
 		case 2: mes "你还倒着，他在一边等你。"; break;
-		case 3: mes "这里不能带佣兵，他在外面等你。"; break;
+		case 3: mes "现在不能带佣兵，他在一边等你。"; break;
 		}
 		for (.@i = 1; .@i <= 3; .@i++)
 			.@menu$ += callfunc("F_CzMercTactic", .@i) + (.@i == .@now ? "　^0066CC现在^000000" : "") + ":";
@@ -114,7 +114,11 @@ function	script	F_CzMercDesk	{	// 自己的佣兵：看情况、换战术、续�
 		.@menu$ = ":::";
 	}
 	.@pick = select(.@menu$ + .@more$ + ":解约:关闭");
-	if (.@id != getmercinfo(0) || .@pick > 5) close;
+	if (.@pick > 5) close;
+	if (.@id != getmercinfo(0)) {
+		mes "合同刚到期，他已经走了。";
+		close;
+	}
 	if (.@pick <= 3) {
 		cz_merc_order(.@pick);
 		mes "好，" + callfunc("F_CzMercTactic", .@pick) + "。";
@@ -163,13 +167,13 @@ OnOrder:
 	end;
 
 OnFallen:
-	dispbottom "[佣兵] " + getmercinfo(2) + "倒下了，1 分钟后归队。";
+	if (cz_merc_info(4)) dispbottom "[佣兵] " + getmercinfo(2) + "倒下了，" + cz_merc_info(4) + " 秒后归队。";
 	end;
 OnOwnerDead:
 	dispbottom "[佣兵] 你倒下了，" + getmercinfo(2) + "先退到一边，等你起来。";
 	end;
 OnBanned:
-	dispbottom "[佣兵] 这里不能带佣兵，" + getmercinfo(2) + "在外面等你。";
+	dispbottom "[佣兵] 现在不能带佣兵，" + getmercinfo(2) + "先退到一边等你。";
 	end;
 OnBack:
 	dispbottom "[佣兵] " + getmercinfo(2) + "回来了。";
