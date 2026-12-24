@@ -543,7 +543,7 @@ L_Result:
 		.@list$ = "我的待领";
 		.@mode = 3;
 		break;
-	case -8: mes "柜台正忙。" + (.@far ? "" : "站近一点，") + "关掉交易、仓库这些窗口再试。"; break;
+	case -8: mes .@far ? "现在查不了。倒地、摆摊、正在交易或开着仓库时都不行。" : "柜台正忙。站近一点，关掉交易、仓库这些窗口再试。"; break;
 	case -9: mes "金币不够。你有 " + callfunc("F_InsertComma", Zeny) + "。"; break;
 	case -10: mes "背包里的东西和刚才不一样了，请重新选。"; break;
 	case -11: mes "你这个账号已经挂了 20 单，先撤掉或者等卖掉几单。"; break;
