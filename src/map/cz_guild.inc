@@ -9,15 +9,16 @@ void leave_hall(map_session_data& sd) {
 	if (data && data->id == hall_instance) pc_setpos(&sd,mapindex_name2id("prontera"),174,183,CLR_OUTSIGHT);
 }
 
-// The monster whose death ends each instance. Story, wave and endless instances have none.
+// The monster whose death ends each instance. Stories and daily errands without a last boss have none.
 struct Final { int32 instance, mob; };
 static constexpr Final finals[] = {
 	{1,1956}, {2,1929}, {3,1087}, {4,2022}, {5,2131}, {6,2187}, {6,2188}, {6,2189}, {6,2190}, {7,2194}, {8,2317},
 	{9,2319}, {10,2322}, {11,1646}, {11,1647}, {11,1648}, {11,1649}, {11,1650}, {11,1651}, {11,2235}, {11,2236},
 	{11,2237}, {11,2238}, {11,2239}, {11,2240}, {11,2241}, {12,2476}, {14,2542}, {16,2996}, {17,2529}, {17,2532},
 	{18,2961}, {19,2942}, {20,3181}, {21,3190}, {24,3073}, {25,3029}, {26,3000}, {27,3097}, {29,3254}, {30,3124},
-	{33,3473}, {34,3628}, {35,3628}, {36,3621}, {37,3621}, {44,3526}, {47,3810}, {55,20659}, {56,20667}, {57,20668},
-	{46,3658}, {46,3659}, {59,20620}, {60,20621}, {71,21315}, {72,21317}, {73,21361},
+	{33,3473}, {34,3628}, {35,3628}, {36,3621}, {37,3621}, {38,3430}, {39,20353}, {44,3526}, {46,3658}, {46,3659},
+	{47,3810}, {54,20642}, {55,20659}, {56,20667}, {57,20668}, {59,20620}, {60,20621}, {71,21315}, {72,21317},
+	{73,21361},
 };
 static bool is_final(int32 instance, const mob_data& md) {
 	if (instance == 28) { // Central Laboratory: any of 20 monsters, called by the third machine
