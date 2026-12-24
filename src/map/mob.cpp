@@ -27,6 +27,7 @@
 #include "achievement.hpp"
 #include "battle.hpp"
 #include "clif.hpp"
+#include "cz_guild.hpp"
 #include "cz_instance.hpp"
 #include "cz_training_mob.hpp"
 #include "cz_treasure.hpp"
@@ -3508,6 +3509,8 @@ int32 mob_dead(mob_data *md, block_list *src, int32 type)
 		mob_looted_drops[md->id] = lootlist;
 		add_timer(tick + (!battle_config.delay_battle_damage ? 500 : 0), mob_delay_item_drop, md->id, 0);
 	}
+
+	cz_guild::on_kill(*md, mvp_sd);
 
 	// MVP Reward
 	if( mvp_sd != nullptr ){

@@ -591,3 +591,11 @@ Body:
       Map: prt_evt_in
       X: 31
       Y: 39
+  - Id: 901
+    Name: CZ Guild Hall
+    TimeLimit: 0
+    IdleTimeLimit: 300
+    Enter:
+      Map: job3_rune03
+      X: 39
+      Y: 33

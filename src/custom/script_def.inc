@@ -36,3 +36,7 @@
 	BUILDIN_DEF(cz_pet_eggs,""),
 	BUILDIN_DEF(cz_pet_take,"i"),
 	BUILDIN_DEF(cz_pet_back,""),
+	BUILDIN_DEF(cz_guild_tidy,""),
+	BUILDIN_DEF(cz_guild_store,"i"),
+	BUILDIN_DEF(cz_achievement,"i"),
+	BUILDIN_DEF(cz_save,""),

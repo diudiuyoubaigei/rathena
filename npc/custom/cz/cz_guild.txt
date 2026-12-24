@@ -1,172 +1,130 @@
-// 城门协作只解锁城内便利，不读写公会仓、个人资产或公会权限。
-// 集合令是本次地图服内的短时状态；当天人数和个人签到用日期隔离。
+//===== cz 服务器 =============================================
+//= 公会集合处：进公会大厅；会长发起 30 分钟集合，成员到城门的旗旁报到。
+//= 当天有 2 人报到，公会成员就能在城里直达南门和东门，零点重置。
+//= $@cz_meet<公会>_ 是这次集合（谁发起、哪扇门、几点结束），$cz_meet<公会>_ 是当天报到人数。
+//=============================================================
+// callfunc("F_CzRally", <在哪里>)：-1 只在聊天框看进度，0 集合处，1 南门旗，2 东门旗
 function	script	F_CzRally	{
-	.@at = getarg(0); // -1 只查本人；0 集合处，1 南门，2 东门。
+	.@at = getarg(0);
 	.@g = getcharid(2);
-	if (.@g <= 0) {
-		.@error$ = "请先加入公会。个人委托和练级不需要公会。";
-		goto L_Error;
+	if (!.@g) {
+		if (.@at == -1) dispbottom "[公会集合] 你还没有公会。";
+		else {
+			mes "[公会集合]";
+			mes "你还没有公会，加入或建立公会后就能用。";
+			close;
+		}
+		return;
 	}
-	.@master = getguildmasterid(.@g);
-	if (.@master <= 0) {
-		.@error$ = "暂时无法确认会长，请稍后再试。";
-		goto L_Error;
-	}
-	.@date = gettime(DT_YYYYMMDD);
+	setarray .@gate$[1], "南门 (156,35)", "东门 (278,203)";
+	setarray .@x[1], 156, 278;
+	setarray .@y[1], 35, 203;
 	.@key$ = "$@cz_meet" + .@g + "_";
 	.@book$ = "$cz_meet" + .@g + "_";
-	.@signed = getd(.@book$ + "day") == .@date ? getd(.@book$ + "n") : 0;
-	.@end = getd(.@key$ + "end");
-	.@dest = getd(.@key$ + "flag");
-	.@now = gettimetick(2);
-	.@seconds = gettimetick(1);
-	if (.@now <= 0 || .@seconds < 0 || .@seconds >= 86400 || .@date <= 0 || .@date != gettime(DT_YYYYMMDD)
-		|| .@dest < 0 || .@dest > 2 || .@signed < 0 || cz_rally_total < 0) {
-		.@error$ = "集合服务状态异常，请稍后再试。";
-		goto L_Error;
-	}
-	if (getd(.@key$ + "lead") != .@master || .@end <= .@now || getd(.@key$ + "day") != .@date) .@dest = 0;
-	setarray .@label$[1], "南门 (156,35)", "东门 (278,203)";
+	.@today = gettime(DT_YYYYMMDD);
+	.@signed = getd(.@book$ + "day") == .@today ? getd(.@book$ + "n") : 0;
+	.@dest = callsub(L_Dest, .@g);
 	if (.@dest) {
-		// 只截短显示时间，保留原截止时间用于对话后的复核。
-		.@left = min(.@end - .@now, 86400 - .@seconds);
-		.@rally$ = "集合令：普隆德拉" + .@label$[.@dest] + "，还剩 " + (.@left / 60) + " 分 " + (.@left % 60) + " 秒。";
-	} else .@rally$ = "当前没有有效集合令。会长可发布 30 分钟集合令，最晚次日零点失效。";
-	.@mine$ = "本账号今日" + (#cz_rally_day >= .@date ? "已报到" : "未报到") + "，本角色累计报到 " + cz_rally_total + " 次。";
-	.@gates$ = "本公会今日 " + .@signed + " 个不同账号报到。城内双门直达" + (.@signed >= 2 ? "已解锁" : "还差 " + (2 - .@signed) + " 个账号") + "，零点重置。";
+		.@left = min(getd(.@key$ + "end") - gettimetick(2), 86400 - gettimetick(1));
+		.@rally$ = "正在" + .@gate$[.@dest] + "集合，还剩 " + (.@left / 60) + " 分 " + (.@left % 60) + " 秒。";
+	} else .@rally$ = "现在没有集合。会长可以发起，每次 30 分钟。";
+	.@mine$ = (#cz_rally_day >= .@today ? "你今天报到过了" : "你今天还没报到") + "，这个角色一共报到 " + cz_rally_total + " 次。";
+	.@gates$ = "公会今天 " + .@signed + " 人报到，" + (.@signed >= 2 ? "城门直达已经开放。" : "再来 " + (2 - .@signed) + " 人就开放城门直达。");
 	if (.@at == -1) {
 		dispbottom "[公会集合] " + .@rally$;
 		dispbottom .@mine$;
-		dispbottom .@gates$ + " 集合处：普隆德拉 (176,185)。";
+		dispbottom .@gates$;
 		return;
 	}
-	setarray .@x[1], 156, 278;
-	setarray .@y[1], 35, 203;
-	.@aid = playerattached();
-	.@cid = getcharid(0);
-	if (.@aid <= 0 || .@cid <= 0 || strcharinfo(3) != "prontera") goto L_Changed;
-	// 无效的旧令也要按原值核对；同秒重发同一门时靠版本区分。
-	.@rev = getd(.@key$ + "rev");
-	.@flag = getd(.@key$ + "flag");
-	.@lead = getd(.@key$ + "lead");
-	.@day = getd(.@key$ + "day");
-	mes "[公会集合处] 双旗进度";
+	mes "[公会集合]";
 	mes .@rally$;
-	if (.@dest != 1) mes .@label$[1] + "：未指定。";
-	if (.@dest != 2) mes .@label$[2] + "：未指定。";
 	mes .@mine$;
 	mes .@gates$;
-	mes "两门共用进度，每天满 2 个不同账号即解锁。查询可用 @czrally。";
-	if (.@dest && #cz_rally_day < .@date)
-		mes .@at == .@dest ? "如需报到，请选择「在此报到」。" : "如需报到，请到指定旗旁选择「在此报到」。";
-	else if (.@dest && .@signed < 2)
-		mes "请其他今天未报到的会员到指定旗旁报到。";
 	next;
-	.@action = select("查看路线:在此报到:城内双门直达:会长发布或撤回:离开:标出集合旗");
-	if (.@action == 5) close;
-	if (.@action == 4) {
-		if (getcharid(0) != .@master) {
-			mes "只有现任会长可以发布或撤回。";
+	switch (select((.@dest && .@at != .@dest ? "带我去集合旗" : "") + ":" + (.@dest && .@at == .@dest && #cz_rally_day < .@today ? "在这里报到" : "") + ":" + (.@signed >= 2 ? "直达城门" : "") + ":" + (is_guild_leader() ? "发起或取消集合" : "") + ":离开")) {
+	case 1:
+		.@now = callsub(L_Dest, .@g);
+		if (.@now != .@dest || strcharinfo(3) != "prontera") goto L_Changed;
+		navigateto "prontera", .@x[.@dest], .@y[.@dest], NAV_NONE, 0;
+		// 0 由客户端自动清除；220 是集合旗专用编号
+		viewpoint 0, .@x[.@dest], .@y[.@dest], 220, 0x3399FF;
+		mes "跟着指引走，小地图上也标了蓝色十字。到旗旁边点它报到。";
+		close;
+	case 2:
+		.@now = callsub(L_Dest, .@g);
+		getmapxy .@map$, .@px, .@py, BL_PC;
+		if (.@now != .@at || .@map$ != "prontera" || Hp <= 0) goto L_Changed;
+		if (distance(.@px, .@py, .@x[.@at], .@y[.@at]) > 4) {
+			mes "离旗子太远了，走近一点再报到。";
 			close;
 		}
-		.@pick = select("南门集合:东门集合:撤回集合:不修改");
-		if (.@pick < 1 || .@pick > 3) close;
-		if (.@pick == 3 && !.@dest) {
-			mes "没有有效集合令可撤回。";
+		.@today = gettime(DT_YYYYMMDD);
+		if (#cz_rally_day >= .@today) {
+			mes "你今天已经报到过了。";
 			close;
 		}
-		mes "原令：" + (.@dest ? "普隆德拉" + .@label$[.@dest] : "无有效集合令") + "。";
-		if (.@pick == 3) mes "将撤回集合令，今日报到记录保留。";
-		else {
-			mes (.@dest ? "覆盖为：" : "发布到：") + "普隆德拉" + .@label$[.@pick] + "。";
-			mes "确认后有效 30 分钟，最晚次日零点失效。";
-		}
-		if (select("取消:确认修改") != 2) close;
-	} else if (.@action == 3) {
-		if (.@signed < 2) {
-			mes "今日还差 " + (2 - .@signed) + " 个账号报到。";
-			close;
-		}
-		.@pick = select("直达南门:直达东门:不去");
-		if (.@pick == 3) close;
-	}
-	// 最后一次选择后复核本人和公会。直达只依赖今日报到，不依赖集合令。
-	if (playerattached() != .@aid) end;
-	if (getcharid(0) != .@cid || getcharid(2) != .@g || getguildmasterid(.@g) != .@master
-		|| .@date != gettime(DT_YYYYMMDD) || strcharinfo(3) != "prontera") goto L_Changed;
-	if (.@action == 3) {
-		if (getd(.@book$ + "day") != .@date || getd(.@book$ + "n") < 2 || Hp <= 0) goto L_Changed;
+		.@signed = (getd(.@book$ + "day") == .@today ? getd(.@book$ + "n") : 0) + 1;
+		#cz_rally_day = .@today;
+		cz_rally_total++;
+		setd .@book$ + "day", .@today;
+		setd .@book$ + "n", .@signed;
+		mes "报到成功，今天第 " + .@signed + " 位。" + (.@signed < 2 ? "再来一位朋友就开放城门直达。" : "城门直达已经开放！");
+		close;
+	case 3:
+		.@pick = select("去南门:去东门:不去");
+		if (.@pick > 2) close;
+		if (getcharid(2) != .@g || getd(.@book$ + "day") != gettime(DT_YYYYMMDD) || strcharinfo(3) != "prontera" || Hp <= 0) goto L_Changed;
 		warp "prontera", .@x[.@pick], .@y[.@pick] - 1;
 		close;
+	case 4:
+		.@pick = select("在南门集合:在东门集合:" + (.@dest ? "取消集合" : "") + ":返回");
+		if (.@pick > 3) close;
+		if (getcharid(2) != .@g || !is_guild_leader()) goto L_Changed;
+		setd .@key$ + "lead", getcharid(0);
+		setd .@key$ + "day", gettime(DT_YYYYMMDD);
+		setd .@key$ + "flag", .@pick % 3;
+		setd .@key$ + "end", gettimetick(2) + 1800;
+		if (.@pick == 3) mes "集合取消了，今天的报到还算数。";
+		else {
+			callfunc "F_CzGuildTell", "会长叫大家到普隆德拉" + .@gate$[.@pick] + "集合，30 分钟内到旗旁报到！";
+			mes "已经通知在线的成员。";
+		}
 	}
-	if (getd(.@key$ + "rev") != .@rev || getd(.@key$ + "end") != .@end
-		|| getd(.@key$ + "flag") != .@flag || getd(.@key$ + "lead") != .@lead
-		|| getd(.@key$ + "day") != .@day) goto L_Changed;
-	if (.@dest && (.@flag != .@dest || .@lead != .@master || .@day != .@date || .@end <= gettimetick(2))) goto L_Changed;
-	if (.@action == 4) {
-		if (getcharid(0) != .@master) goto L_Changed;
-		setd .@key$ + "lead", .@master;
-		setd .@key$ + "day", .@date;
-		setd .@key$ + "flag", .@pick == 3 ? 0 : .@pick;
-		setd .@key$ + "end", .@pick == 3 ? 0 : gettimetick(2) + 1800;
-		setd .@key$ + "rev", .@rev + 1;
-		mes .@pick == 3 ? "集合已撤回，今日报到记录保留。" : "已发布。请通知会员到集合处查看路线。";
-		close;
-	}
-	if (.@dest < 1 || .@dest > 2) goto L_Changed;
-	if (.@action == 6) {
-		// 0 由客户端自动清除；复用独立编号，不排队清除旧标记。
-		viewpoint 0, .@x[.@dest], .@y[.@dest], 220, 0x3399FF;
-		mes "已标出" + .@label$[.@dest] + "集合旗，仅本人小地图显示蓝色十字约 15 秒。";
-		mes "这是本次查看的旗位，不是成员实时位置。改令后请重新标记。";
-		close;
-	}
-	if (.@action == 1) {
-		navigateto "prontera", .@x[.@dest], .@y[.@dest], NAV_NONE, 0;
-		mes "到" + .@label$[.@dest] + "找集合旗，选择在此报到。";
-		close;
-	}
-	if (.@action != 2) close;
-	getmapxy(.@map$, .@px, .@py, BL_PC);
-	if (.@at != .@dest || distance(.@px, .@py, .@x[.@dest], .@y[.@dest]) > 4 || Hp <= 0) {
-		mes "请到" + .@label$[.@dest] + "的集合旗旁报到。";
-		close;
-	}
-	if (#cz_rally_day >= .@date) {
-		mes "账号今天已经报到过了。";
-		close;
-	}
-	.@signed = getd(.@book$ + "day") == .@date ? getd(.@book$ + "n") : 0;
-	#cz_rally_day = .@date;
-	cz_rally_total++;
-	setd .@book$ + "day", .@date;
-	setd .@book$ + "n", .@signed + 1;
-	mes "已报到。今日 " + (.@signed + 1) + " 人。" + (.@signed ? "已开放城内双门直达！" : "还差一位朋友。 ");
 	close;
 L_Changed:
-	mes "集合未发布、已失效或公会状态有变化，请重新查看。";
+	mes "情况刚刚变了，请重新点我看看。";
 	close;
-L_Error:
-	if (.@at == -1) {
-		dispbottom "[公会集合] " + .@error$;
-		return;
-	}
-	mes "[公会集合处] " + .@error$;
-	close;
+
+// 现在有效的集合在哪扇门，0 没有。换了会长、过了时间或过了零点就作废
+L_Dest:
+	.@g = getarg(0);
+	.@key$ = "$@cz_meet" + .@g + "_";
+	if (getcharid(2) != .@g || getd(.@key$ + "lead") != getguildmasterid(.@g) || getd(.@key$ + "day") != gettime(DT_YYYYMMDD) || getd(.@key$ + "end") <= gettimetick(2)) return 0;
+	return getd(.@key$ + "flag");
 }
 
 prontera,176,185,4	script	公会集合处::cz_guild	4_M_JOB_KNIGHT2,{
-	callfunc "F_CzRally", 0;
-	end;
+	mes "[公会集合处]";
+	if (!getcharid(2)) {
+		mes "和朋友建个公会，就能有自己的公会大厅：共用仓库、免费传送、精炼和记录墙。";
+		mes "身上带一个" + getitemname(714) + "，在聊天框输入「/guild 公会名」就建好了。不进公会也不影响你升级打宝。";
+		close;
+	}
+	mes getguildname(getcharid(2)) + "的伙伴，你好！";
+	mes "在城里随时输入 @czguild 也能进出大厅。";
+	switch (select("进公会大厅:集合报到和城门直达:离开")) {
+	case 1:
+		if (callfunc("F_CzHallGo")) end;
+		close;
+	case 2:
+		clear;
+		callfunc "F_CzRally", 0;
+	}
+	close;
 OnInit:
 	bindatcmd "czrally", strnpcinfo(3) + "::OnRally", 0, 100;
 	end;
 OnRally:
-	if (charat(.@atcmd_command$, 0) != "@") end;
-	if (.@atcmd_numparameters) {
-		dispbottom "只查本人，请直接输入 @czrally。";
-		end;
-	}
 	callfunc "F_CzRally", -1;
 	end;
 }

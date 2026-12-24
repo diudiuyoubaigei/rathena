@@ -58,7 +58,7 @@ bool storage_fromsql(uint32 account_id, struct s_storage* p)
 }
 
 /**
- * Save guild_storage data to sql
+ * Save guild_storage data to sql, all of it or nothing
  * @param guild_id: Guild ID to save
  * @param p: Guild Storage entries
  * @return True if success, False if failed
@@ -66,7 +66,9 @@ bool storage_fromsql(uint32 account_id, struct s_storage* p)
 bool guild_storage_tosql(int32 guild_id, struct s_storage* p)
 {
 	//ShowInfo("Guild Storage has been saved (GID: %d)\n", guild_id);
-	return char_memitemdata_to_sql(p->u.items_guild, inter_guild_storagemax(guild_id), guild_id, TABLE_GUILD_STORAGE, p->stor_id);
+	const uint16 max = inter_guild_storagemax(guild_id);
+	cz_char::Transaction tx;
+	return tx.active && !char_memitemdata_to_sql(p->u.items_guild, max, guild_id, TABLE_GUILD_STORAGE, p->stor_id) && tx.commit();
 }
 
 /**
@@ -132,11 +134,14 @@ bool mapif_load_guild_storage(int32 fd,uint32 account_id,int32 guild_id, char fl
 		WFIFOL(fd,4) = account_id;
 		WFIFOL(fd,8) = guild_id;
 		WFIFOB(fd,12) = flag; //1 open storage, 0 don't open
-		guild_storage_fromsql(guild_id, (struct s_storage*)WFIFOP(fd,13));
-		WFIFOSET(fd, WFIFOW(fd,2));
-		return true;
+		if (guild_storage_fromsql(guild_id, (struct s_storage*)WFIFOP(fd,13))) {
+			WFIFOSET(fd, WFIFOW(fd,2));
+			return true;
+		}
+		// Never hand out half of it or an empty one: the next save would delete the rest
+		ShowError("Guild storage %d could not be read.\n", guild_id);
 	}
-	// guild does not exist
+	// guild does not exist, or its storage could not be read
 	Sql_FreeResult(sql_handle);
 	WFIFOHEAD(fd, 12);
 	WFIFOW(fd,0) = 0x3818;
@@ -162,7 +167,7 @@ void mapif_save_guild_storage_ack(int32 fd,uint32 account_id,int32 guild_id,int3
 
 void mapif_parse_LoadGuildStorage(int32 fd)
 {
-	mapif_load_guild_storage(fd,RFIFOL(fd,2),RFIFOL(fd,6),1);
+	mapif_load_guild_storage(fd,RFIFOL(fd,2),RFIFOL(fd,6),RFIFOL(fd,2) != 0); // No account: only load it
 }
 
 /**
@@ -189,8 +194,10 @@ bool mapif_parse_SaveGuildStorage(int32 fd)
 		else if( Sql_NumRows(sql_handle) > 0 )
 		{// guild exists
 			Sql_FreeResult(sql_handle);
-			guild_storage_tosql(guild_id, (struct s_storage*)RFIFOP(fd,12));
-			mapif_save_guild_storage_ack(fd, RFIFOL(fd,4), guild_id, 0);
+			const bool saved = guild_storage_tosql(guild_id, (struct s_storage*)RFIFOP(fd,12));
+			if (!saved)
+				ShowError("Guild storage %d could not be saved, the map-server will send it again.\n", guild_id);
+			mapif_save_guild_storage_ack(fd, RFIFOL(fd,4), guild_id, !saved);
 			return false;
 		}
 		Sql_FreeResult(sql_handle);

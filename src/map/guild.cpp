@@ -3,8 +3,12 @@
 
 #include "guild.hpp"
 
+#include <algorithm>
 #include <cstdlib>
+#include <cstring>
+#include <map>
 #include <memory>
+#include <vector>
 
 #include <common/cbasetypes.hpp>
 #include <common/database.hpp>
@@ -22,6 +26,7 @@
 #include "battle.hpp"
 #include "channel.hpp"
 #include "clif.hpp"
+#include "cz_guild.hpp"
 #include "instance.hpp"
 #include "intif.hpp"
 #include "log.hpp"
@@ -1297,6 +1302,7 @@ int32 guild_member_withdraw(int32 guild_id, uint32 account_id, uint32 char_id, i
 				pc_setpos_savepoint( *sd );
 			}
 		}
+		cz_guild::leave_hall(*sd);
 
 		clif_name_area(sd); //Update display name [Skotlex]
 		status_change_end(sd,SC_LEADERSHIP);
@@ -1502,6 +1508,7 @@ int32 guild_memberposition_changed(struct mmo_guild &g,int32 idx,int32 pos) {
 	// Update char position in client [LuzZza]
 	if(g.member[idx].sd != nullptr)
 		clif_guild_position_selected(*g.member[idx].sd);
+	cz_guild::check_store(g.member[idx].sd);
 	return 0;
 }
 
@@ -1531,8 +1538,10 @@ int32 guild_position_changed(int32 guild_id,int32 idx,struct guild_position *p) 
 
 	// Update char name in client [LuzZza]
 	for(i=0;i<g->guild.max_member;i++)
-		if(g->guild.member[i].position == idx && g->guild.member[i].sd != nullptr)
+		if(g->guild.member[i].position == idx && g->guild.member[i].sd != nullptr) {
 			clif_guild_position_selected(*g->guild.member[i].sd);
+			cz_guild::check_store(g->guild.member[i].sd);
+		}
 	return 0;
 }
 
@@ -2161,6 +2170,7 @@ int32 guild_broken(int32 guild_id,int32 flag) {
 			sd->status.guild_id=0;
 			sd->guild = nullptr;
 			sd->state.gmaster_flag = 0;
+			cz_guild::leave_hall(*sd);
 			clif_guild_broken( *sd, 0 );
 			clif_name_area(sd); // [LuzZza]
 			status_change_end(sd,SC_LEADERSHIP);
@@ -2249,6 +2259,7 @@ int32 guild_gm_changed(int32 guild_id, uint32 account_id, uint32 char_id, time_t
 	g->guild.member[pos].position = g->guild.member[0].position;
 	g->guild.member[0].position = 0; //Position 0: guild Master.
 	strcpy(g->guild.master, g->guild.member[0].name);
+	cz_guild::check_store(g->guild.member[pos].sd);
 
 	if (g->guild.member[pos].sd && g->guild.member[pos].sd->fd) {
 		clif_displaymessage(g->guild.member[pos].sd->fd, msg_txt(g->guild.member[pos].sd,678)); //"You no longer are the Guild Master."
@@ -2761,3 +2772,5 @@ void do_final_guild(void) {
 
 	aFree(guild_flags);/* never empty; created on boot */
 }
+
+#include "cz_guild.inc"

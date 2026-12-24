@@ -1451,6 +1451,10 @@ int32 mapif_parse_BreakGuild(int32 fd,int32 guild_id)
 	if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `guild_id` = '%d'", schema_config.guild_expulsion_db, guild_id) )
 		Sql_ShowDebug(sql_handle);
 
+	for (const char* table : {"cz_guild", "cz_guild_member", "cz_guild_mark"})
+		if( SQL_ERROR == Sql_Query(sql_handle, "DELETE FROM `%s` WHERE `guild_id` = '%d'", table, guild_id) )
+			Sql_ShowDebug(sql_handle);
+
 	//printf("- Update guild %d of char\n",guild_id);
 	if( SQL_ERROR == Sql_Query(sql_handle, "UPDATE `%s` SET `guild_id`='0' WHERE `guild_id`='%d'", schema_config.char_db, guild_id) )
 		Sql_ShowDebug(sql_handle);
@@ -1686,10 +1690,14 @@ int32 mapif_parse_GuildSkillUp(int32 fd,int32 guild_id,uint16 skill_id,uint32 ac
 		return 0;
 	}
 
-	if(g->guild.skill_point>0 && g->guild.skill[idx].id>0 && g->guild.skill[idx].lv<max )
+	// Without an account it is a present of the guild hall: up to that level at once and no point spent
+	if((g->guild.skill_point>0 || !account_id) && g->guild.skill[idx].id>0 && g->guild.skill[idx].lv<max )
 	{
-		g->guild.skill[idx].lv++;
-		g->guild.skill_point--;
+		if (account_id) {
+			g->guild.skill[idx].lv++;
+			g->guild.skill_point--;
+		} else
+			g->guild.skill[idx].lv = max;
 		if (!guild_calcinfo(g))
 			mapif_guild_info(-1,g->guild);
 		mapif_guild_skillupack(guild_id,skill_id,account_id);
