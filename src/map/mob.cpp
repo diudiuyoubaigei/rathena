@@ -2037,7 +2037,7 @@ static bool mob_ai_sub_hard(mob_data *md, t_tick tick)
 		}
 	}
 	else
-	if (mode&MD_CHANGECHASE && (md->state.skillstate == MSS_RUSH || md->state.skillstate == MSS_FOLLOW))
+	if (mode&MD_CHANGECHASE && (md->state.skillstate == MSS_RUSH || md->state.skillstate == MSS_FOLLOW) && !cz_merc::holds(tbl))
 	{
 		int32 search_size;
 		search_size = view_range<md->status.rhw.range ? view_range:md->status.rhw.range;

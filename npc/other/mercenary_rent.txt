@@ -37,7 +37,7 @@
 	mes "本公会忠诚：" + mercenary_get_faith(.@g) + "。";
 	mes "领到的是卷轴。使用后召唤一名佣兵，同行 30 分钟。";
 	next;
-	switch (select("购买合同卷轴（Hire Mercenary）:了解佣兵:离开:十阶忠诚兑换")) {
+	switch (select("购买合同卷轴:了解佣兵:离开:十阶忠诚兑换")) {
 	case 1:
 		mes .@title$;
 		mes "选一阶到九阶查看条件和价格。这里只预览，不扣费。";
@@ -57,7 +57,7 @@
 		mes "七、八、九阶还需本公会忠诚 50、100、300，达标即可，不扣忠诚。";
 		mes "十阶需要基础等级 90、本公会忠诚 500，兑换扣 400 忠诚，不收金币。";
 		mes "卷轴不能转给他人。一次只能有一份生效的合同。";
-		mes "在佣兵面板切换战术，关闭面板会待命。输入 @czmerc 查本人的合同与三公会忠诚。";
+		mes "在佣兵面板切换战术，关闭面板会待命。输入 @czmerc 看合同还剩多久。";
 		close;
 	case 4:
 		.@Grade = 10;
@@ -71,7 +71,7 @@
 	.@scroll = .@item[.@type] - 10 + .@Grade;
 	.@offer = gettimetick(2);
 	mes .@title$;
-	mes .@Grade + " 阶" + .@label$[.@type] + "卷轴 #" + .@scroll + " × 1，随身 " + countitem(.@scroll) + " 张。";
+	mes .@Grade + " 阶" + .@label$[.@type] + "卷轴 × 1，随身 " + countitem(.@scroll) + " 张。";
 	mes "基础等级 " + BaseLevel + " / " + .@BaseLevel + "。";
 	if (.@required) mes "本公会忠诚 " + mercenary_get_faith(.@g) + " / " + .@required + "。";
 	if (.@spend) mes "^BB3020扣除 400 忠诚^000000，不收金币。";

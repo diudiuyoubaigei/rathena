@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-# 代码目录可能是 .ro-dev 下面的工作副本，网页端源码在更上一层
+# Next to the repository, or further up when this is one of its worktrees
 CLIENT = next((p for p in ROOT.parents if (p / '.ro-mobile-build').is_dir()), ROOT.parent) / '.ro-mobile-build/touch-src/src/DB/Effects'
 SOURCE = (ROOT / 'npc/custom/cz/cz_style.txt').read_text(encoding='utf-8')
 EFFECTS = (

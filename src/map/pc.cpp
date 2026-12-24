@@ -10080,7 +10080,7 @@ int32 pc_dead(map_session_data *sd,block_list *src)
 	if (hom_is_active(sd->hd) && battle_config.homunculus_auto_vapor && get_percentage(sd->hd->battle_status.hp, sd->hd->battle_status.max_hp) >= battle_config.homunculus_auto_vapor)
 		hom_vaporize(sd, HOM_ST_ACTIVE);
 
-	if( sd->md )
+	if( sd->md && !cz_merc::managed(*sd->md) )
 		mercenary_delete(sd->md, 3); // Your mercenary soldier has ran away.
 
 	if( sd->ed )

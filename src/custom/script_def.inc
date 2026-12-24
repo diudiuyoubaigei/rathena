@@ -29,3 +29,7 @@
 	BUILDIN_DEF(cz_instance_mode,"i?"),
 	BUILDIN_DEF(cz_instance_status,""),
 	BUILDIN_DEF(cz_instance_people,""),
+	BUILDIN_DEF(cz_merc_hire,"iiii"),
+	BUILDIN_DEF(cz_merc_extend,"ii"),
+	BUILDIN_DEF(cz_merc_order,"i"),
+	BUILDIN_DEF(cz_merc_info,"i"),

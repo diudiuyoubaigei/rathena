@@ -16,6 +16,7 @@
 
 #include "cz_checkpoint.hpp"
 #include "cz_dummy.hpp"
+#include "cz_mercenary.hpp"
 #include "battleground.hpp"
 #include "buyingstore.hpp" // struct s_buyingstore
 #include "clif.hpp" //e_wip_block
@@ -495,6 +496,7 @@ public:
 		t_tick direct{}, support{};
 	} cz_invasion;
 	cz_dummy::Trial dummy_trial;
+	cz_merc::Order cz_merc_order; // asked of the char server, not paid yet
 	// Item Storages
 	struct s_storage storage, premiumStorage;
 	struct s_storage inventory;
