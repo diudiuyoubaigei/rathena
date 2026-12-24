@@ -100,12 +100,12 @@ class GuildRally(unittest.TestCase):
         self.assertIn('&sd, SELF', clif[1].split('\n}', 1)[0])
         packet = read('src/map/packets.hpp').split('struct PACKET_ZC_COMPASS {', 1)[1].split('}', 1)[0]
         self.assertIn('uint8 id;', packet)
-        # The race's 7022 is actually 110 on the wire. Compare the low byte, not script literals.
-        for name in ('cz_adventure', 'cz_neighbours'):
+        # Only the low byte goes on the wire. The race's flags take 211 to 215.
+        for name in ('cz_adventure', 'cz_mount'):
             npc = read('npc/custom/cz/' + name + '.txt')
-            ids = re.findall(r'\bviewpoint\s+[^,;]+,[^,;]+,[^,;]+,\s*(\d+)\s*,', npc)
+            ids = re.findall(r'\bviewpoint\s+[^,;]+,[^,;]+,[^,;]+,\s*(\d+)', npc)
             self.assertTrue(ids)
-            self.assertNotIn(220, {int(n) & 255 for n in ids})
+            self.assertFalse({220, 221} & {int(n) & 255 for n in ids})
 
     def test_preview_cancel_and_same_order_even_on_same_second_reissue(self):
         setup, preview, publish = ACTIONS.split('if (.@action == 4) {')

@@ -1,436 +1,38 @@
-//===== cz 服务器：南门邻里和坐骑册 ============================
-//= UTF-8 源文件，构建时转 GBK。发现、亲密、骑乘记录和最好成绩按角色保存。
-//= 野外动物是可交谈的 NPC，不是宠物、玩家或坐骑授权。练习不改变角色或地图属性。
+//===== cz 服务器：南门邻里 ====================================
+//= 阿禾管坐骑和赛跑（见 cz_mount.txt），也讲南门口信和合照的故事。
+//= 野外三只动物喂满三次就驯服，亲密度 cz_nb_bond[1..3] 按角色保存。
 //=============================================================
-prontera,170,185,4	script	居民NPC阿禾::cz_neighbours	4_F_JOB_HUNTER,{
+prontera,170,185,4	script	居民阿禾::cz_neighbours	4_F_JOB_HUNTER,{
 	.@cid = getcharid(0);
 	.@aid = getcharid(3);
-	.@i = inarray(.cid, .@cid);
-	if (.@i >= 0) goto L_Pace;
-	mes "[居民NPC阿禾]";
-	if (@cz_nb_step) {
-		mes (@cz_nb_step == 1 ? "先去找阿岚 (160,90)。" : "靠近我就能冲线。") + "走到三格内即可，不用点人。";
-		if (select("继续练习:放弃本次") == 2) {
-			callsub S_Stop;
-			mes "已停止计时，最好成绩不变。";
-		}
-		close;
-	}
-	mes "我是看护南门草场的阿禾。今天又有谁把苹果藏到我的草帽里了？";
-	mes "南郊伙伴：" + (cz_nb_seen[1] + cz_nb_seen[2] + cz_nb_seen[3]) + "/3 只。";
-	if (cz_nb_mate$ != "")
-		mes "练习应援：" + cz_nb_mate$ + "。";
-	next;
-	switch (select("坐骑册和寻访路线:职业坐骑上骑或下骑:南门个人计时练习:伙伴同速赛（2～4 人）:单人赛道练习:南门口信:告辞")) {
+	mes "[阿禾]";
+	mes "南门外那三只小家伙，喂熟了就让你骑。骑稳了，来跟朋友跑一圈？";
+	.@class = callfunc("F_CzOnClassMount");
+	switch (select("坐骑册:" + (.@class || ismounting() ? "下骑" : "上骑") + ":赛跑报名（2～4 人）:单人计时:成绩榜:聊聊:离开")) {
 	case 1:
-		goto L_Book;
+		callfunc "F_CzRideBook";
+		end;
 	case 2:
-		goto L_Ride;
+		if (.@class) mes callfunc("F_CzClassRide");
+		else mes callfunc("F_CzRide");
+		close;
 	case 3:
-		mes "[南门折返练习]";
-		mes "两分钟内，从我这里跑到城南阿岚 (160,90)，再回到我这里 (170,185)。";
-		mes "进三格内自动记点，半秒检查一次。步行或骑乘均可，保持原速，只记个人成绩。";
-		mes "中途可点我放弃。离城、倒地或下线将终止，不发奖。";
-		if (cz_nb_best)
-			mes sprintf("最好成绩：%d.%d 秒", cz_nb_best / 10, cz_nb_best % 10);
-		if (select("现在出发:稍后再来") == 2)
-			close;
-		if (@cz_nb_step || inarray(.aid, .@aid) >= 0) goto L_Expired;
-		if (getmapxy(.@map$, .@x, .@y, BL_PC) || .@map$ != "prontera" || distance(.@x,.@y,170,185) > 3 || isdead()) {
-			mes "请站到我身边三格内再出发。";
-			close;
-		}
-		if (!checkcell("prontera",170,185,cell_chkpass) || !checkcell("prontera",160,90,cell_chkpass)) {
-			mes "练习点暂时无法通行，本次没有计时。";
-			close;
-		}
-		close2;
-		@cz_nb_step = 1;
-		@cz_nb_start = gettimetick(0);
-		viewpoint 1,160,90,7022,0x33CC66;
-		dispbottom "出发！向南跑到居民NPC阿岚 (160,90) 身边，再折返。";
-		addtimer 500, "cz_neighbours::OnPass";
+		callfunc "F_CzRaceJoin";
 		end;
 	case 4:
-		goto L_Race;
+		callfunc "F_CzRaceSolo";
+		end;
 	case 5:
-		goto L_Solo;
+		callfunc "F_CzRaceBoard";
+		end;
 	case 6:
+		clear;
 		callfunc "F_CzNbLetter", .@aid, .@cid;
 		end;
-	default: close;
 	}
-
-L_Book:
-	mes "[坐骑册：南郊伙伴]";
-	mes "从城南 (156,22) 出去，在 prt_fild08 点击标着野外NPC的动物。遇到合照邀约，想喂食或应援就选“照常拜访”。";
-	mes "每只伙伴每隔一分钟吃一份，一份加 1 亲密。亲密满 3 可选一只应援，不会改变骑乘资格。";
-	mes "城里 (104,49) 卖苹果、香蕉，(48,58) 卖胡萝卜。";
-	switch (select("伙伴备粮:职业坐骑:告辞")) {
-	case 1:
-		callsub S_Supplies;
-		next;
-		goto L_Book;
-	case 2:
-		next;
-		mes "[坐骑册：职业坐骑]";
-		for (.@i = 1; .@i <= 4; .@i++)
-			mes .mount$[.@i] + (cz_nb_ride[.@i] ? "  已在这里骑过" : "  未在这里骑过");
-		mes "坐骑外形由职业决定。缰绳坐骑请在背包中使用有效的原道具。";
-		close;
-	default: close;
-	}
-
-// 序号和食物与野外 F_CzNbFeed 调用一致。清单和单只建议共用一份即时读数。
-S_Supplies:
-	setarray .@name$[1], "波利", "疯兔", "大嘴鸟";
-	setarray .@spot$[1], "(168,368) 苹果", "(152,368) 胡萝卜", "(126,323) 香蕉";
-	setarray .@food[1], 512, 515, 513;
-L_SupplyList:
-	.@pick = 0;
-L_SupplyView:
-	next;
-	mes .@pick ? "[下次拜访：prt_fild08]" : "[伙伴备粮：prt_fild08]";
-	mes "按亲密 3 备粮。背包数量和缺口仅供参考，能否投喂以现场为准。";
-	.@now = gettimetick(2);
-	for (.@i = 1; .@i <= 3; .@i++) {
-		if (.@pick && .@pick != .@i) continue;
-		.@mate = cz_nb_mate$ == .@name$[.@i];
-		.@need = max(0, 3 - cz_nb_bond[.@i]);
-		.@have = countitem(.@food[.@i]);
-		.@lack = max(0, .@need - .@have);
-		.@left = max(0, cz_nb_next[.@i] - .@now);
-		if (!.@need) .@when$ = "不用再喂";
-		else if (.@left) .@when$ = "冷却 " + .@left + " 秒";
-		else .@when$ = "无冷却";
-		mes .@name$[.@i] + " " + .@spot$[.@i] + (cz_nb_seen[.@i] ? " 已发现" : " 未发现");
-		mes "亲密 " + cz_nb_bond[.@i] + "/3 " + (.@mate ? "应援中" : (.@need ? "未应援" : "可选应援")) + " " + .@when$;
-		mes sprintf("还需 %d 份  现有 %d  缺口 %d", .@need, .@have, .@lack);
-		if (!.@pick) continue;
-
-		if (!cz_nb_seen[.@i]) mes "初次照常拜访就能记入坐骑册，不必先喂。";
-		if (!.@need) {
-			mes .@mate ? "它已经在为你应援啦，来找我练习折返吧！" : "不用等，去找它选“选为我的应援伙伴”。一次只能选一只。";
-			continue;
-		}
-		if (.@lack) mes "想一次备齐，可去普隆德拉 " + (.@i == 2 ? "(48,58)" : "(104,49)") + " 补 " + .@lack + " 份。";
-		if (.@left) mes "等冷却结束，再带 1 份去找它。";
-		else if (!.@have) mes "只打算喂一次的话，这趟先备 1 份就好。";
-		else mes "带 1 份去找它，选“喂一份”。";
-		if (.@need == 1) mes "这次若喂到亲密 3，当场就能选它应援。";
-	}
-	if (.@pick) {
-		switch (select("重查这只:返回备粮单:返回坐骑册")) {
-		case 1: goto L_SupplyView;
-		case 2: goto L_SupplyList;
-		default: return;
-		}
-	}
-	mes "选一只，看看下次怎么拜访。";
-	.@pick = select(.@name$[1], .@name$[2], .@name$[3], "重查", "返回坐骑册");
-	if (.@pick == 4) goto L_SupplyList;
-	if (.@pick < 1 || .@pick > 3) return;
-	goto L_SupplyView;
-
-// 只看本角色本次登录的最近完赛。第 0 项是轮换，1～5 项是各段结算原文。
-L_RaceReview:
-	next;
-	mes "[上场五段复盘]";
-	if (@cz_nb_recap$ == "") goto L_NoReview;
-	explode .@recap$, @cz_nb_recap$, ":";
-	.@last_route = atoi(.@recap$[0]);
-	if (.@last_route < 1 || .@last_route > 5 || getarraysize(.@recap$) != 6) goto L_NoReview;
-	for (.@j = 1; .@j <= 5; .@j++)
-		if (.@recap$[.@j] == "") goto L_NoReview;
-	mes "轮换 " + .@last_route + "，" + cz_nb_last$;
-	for (.@j = 1; .@j <= 5; .@j++)
-		mes .@recap$[.@j];
-	mes "原道单人练习免费，不占席、不发奖、不记成绩。";
-	switch (select("原道单人练习:返回报名页:告辞")) {
-	case 1: goto L_Solo;
-	case 2: next; goto L_Race;
-	default: close;
-	}
-
-L_NoReview:
-	mes "本次登录还没有完整的五段记录。旧成绩不能还原每段动作。";
-	if (select("返回报名页:告辞") != 1) close;
-	next;
-	goto L_Race;
-
-// 仅在当前对话里试跑。按正式轮换预览五条赛道，不读写场次和计时器。
-L_Solo:
-	setarray .@action$[1], "冲刺", "压弯", "跳跃", "缓跑回气";
-	for (.@route = 1; .@route <= 5; .@route++) {
-		for (.@leg = 0; .@leg < 5; .@leg++)
-			.@course$[.@route] += " " + .road$[.pattern[(.@route - 1 + .@leg) % 5]];
-		.@menu$ += "轮换 " + .@route + .@course$[.@route] + ":";
-	}
-	if (.@last_route) {
-		.@route = .@last_route;
-		goto L_SoloRun;
-	}
-
-L_SoloChoose:
-	callsub S_SoloCheck, .@aid, .@cid;
-	mes "[单人赛道练习]";
-	mes "留在我身边三格内，自己选动作跑完 5 段。不计时、不发奖、不记成绩，也不占同速赛席位。";
-	mes "每段走 10 格，起步满气 2 点。加速花 1 气，选错也扣。缓跑多走 1 格、回 1 气。";
-	mes "追赶最佳：五条赛道分开比，只看本次对话里跑完的五段，退出练习即清空。";
-	for (.@route = 1; .@route <= 5; .@route++)
-		if (.@best[.@route]) mes "轮换 " + .@route + " 最佳 " + .@best[.@route] + " 格";
-	.@route = select(.@menu$ + "退出练习");
-	if (.@route < 1 || .@route > 5) close;
-
-L_SoloRun:
-	.@power = 2;
-	.@steps = 0;
-	for (.@leg = 0; .@leg < 5; .@leg++) {
-		next;
-		callsub S_SoloCheck, .@aid, .@cid;
-		.@road = .pattern[(.@route - 1 + .@leg) % 5];
-		mes "[单人练习 轮换 " + .@route + "]" + .@course$[.@route];
-		if (!.@leg) {
-			if (.@best[.@route]) mes "追赶最佳：目标 " + .@best[.@route] + " 格。已走 0 段，本次 0 格，最佳 0 格，持平。";
-			else mes "先跑完五段，原道重练就能追赶最佳。退出练习即清空，不写入角色记录。";
-		}
-		mes "第 " + (.@leg + 1) + "/5 段：" + .road$[.@road] + "，气力 " + .@power + "/2。";
-		if (!.@power) {
-			mes "气力用完了，这段只能缓跑回气。";
-			.@pick = select("缓跑回气:退出练习") + 3;
-		} else {
-			mes .@action$[.@road] + "可以多走 " + .bonus[.@road] + " 格。";
-			.@pick = select("冲刺:压弯:跳跃:缓跑回气:退出练习");
-		}
-		if (.@pick < 1 || .@pick > 4 || (.@pick != 4 && !.@power)) close;
-		callsub S_SoloCheck, .@aid, .@cid;
-		.@gain = 10;
-		if (.@pick == 4) {
-			.@gain++;
-			.@power = min(2, .@power + 1);
-		} else {
-			.@power--;
-			if (.@pick == .@road) .@gain += .bonus[.@road];
-			else mes "动作和路况不符，只走基础格数，仍消耗 1 气。";
-		}
-		.@steps += .@gain;
-		.@review$[.@leg] = sprintf("%d. %s %s +%d 格，余气 %d", .@leg + 1, .road$[.@road], .@action$[.@pick], .@gain, .@power);
-		.@split[.@leg] = .@steps;
-		.@move$[.@leg] = .@action$[.@pick] + " +" + .@gain + " 格";
-		if (.@best[.@route]) {
-			.@slot = (.@route - 1) * 5 + .@leg;
-			.@delta = .@steps - .@best_split[.@slot];
-			if (.@delta > 0) .@gap$ = "领先 " + .@delta + " 格";
-			else if (.@delta < 0) .@gap$ = "落后 " + (0 - .@delta) + " 格";
-			else .@gap$ = "持平";
-			.@review$[.@leg] += "。累计：本次 " + .@steps + " 格，最佳 " + .@best_split[.@slot] + " 格，" + .@gap$;
-		} else .@review$[.@leg] += "，累计 " + .@steps + " 格";
-		mes .@review$[.@leg];
-	}
-	next;
-	callsub S_SoloCheck, .@aid, .@cid;
-	mes "[单人练习复盘 轮换 " + .@route + "] 合计 " + .@steps + " 格";
-	.@improved = .@steps > .@best[.@route];
-	if (!.@best[.@route]) mes "首次完赛，本轮换最佳 " + .@steps + " 格。";
-	else if (.@improved) mes "超越最佳！新最佳 " + .@steps + " 格，原最佳 " + .@best[.@route] + " 格。";
-	else if (.@steps == .@best[.@route]) mes "追平最佳，仍以原来的五段为准。";
-	else mes "未超越最佳，目标仍是 " + .@best[.@route] + " 格。";
-	// 先对照原最佳，再替换同一轮换的整趟记录，不能拼接各段的最高分。
-	for (.@leg = 0; .@leg < 5; .@leg++) {
-		.@slot = (.@route - 1) * 5 + .@leg;
-		mes .@review$[.@leg];
-		if (.@best[.@route]) mes "原最佳：" + .@best_move$[.@slot];
-		if (.@improved) {
-			.@best_split[.@slot] = .@split[.@leg];
-			.@best_move$[.@slot] = .@move$[.@leg];
-		}
-	}
-	if (.@improved) .@best[.@route] = .@steps;
-	switch (select("原道重练:换条赛道:退出练习")) {
-	case 1: goto L_SoloRun;
-	case 2: next; goto L_SoloChoose;
-	default: close;
-	}
-
-S_SoloCheck:
-	.@a = getarg(0);
-	.@c = getarg(1);
-	if (inarray(.aid, .@a) < 0 && inarray(.cid, .@c) < 0 && callsub(S_Here, .@a, .@c, 0)) return;
-	mes "请站在我身边三格内，结束折返计时或退出伙伴同速赛后再来练习。";
-	close;
-
-// .leg 为 0 时可报名。四个固定席位不挪动，.heat 隔场，.ticket 隔开退赛重报及重登。
-L_Race:
-	.@heat = .heat;
-	.@offer = gettimetick(0);
-	.@pet$ = cz_nb_mate$ == "" ? "波利" : cz_nb_mate$;
-	mes "[伙伴同速赛 第 " + .@heat + " 场]";
-	mes "让" + .@pet$ + "跑虚拟赛道，真人不用跑图。伙伴、职业和坐骑都不加速。免费，不发奖。";
-	if (cz_nb_pbest)
-		mes "个人最远 " + cz_nb_pbest + " 格。上次完赛：" + cz_nb_last$;
-	if (.leg || .n >= 4) {
-		mes .leg ? "正在跑第 " + .leg + "/5 段，冲线后再来报名吧。" : "四个席位都满了，下场再来吧。";
-		if (@cz_nb_recap$ != "")
-			if (select("上场五段复盘:告辞") == 1) goto L_RaceReview;
-		close;
-	}
-	mes "2～4 个不同账号，首人报名后等 30 秒。留在我身边三格内，开跑后每段再点我一次。";
-	mes "共 5 段，每段 12 秒，同步前进 10 格。起始满气 2 点，按路况加速或缓跑回气。最远者胜，同距并列。";
-	mes "离线、倒地、走远或连续两段不点会退赛。开跑时或途中不足两人，全场取消。";
-	if (.n) mes "已有 " + .n + " 人，约 " + max(0, (.until - .@offer + 999) / 1000) + " 秒后开跑。";
-	.@entry = select("带伙伴报名:取消:上场五段复盘");
-	if (.@entry == 3) goto L_RaceReview;
-	if (.@entry != 1) close;
-	.@now = gettimetick(0);
-	if (.@heat != .heat || .leg || .n >= 4 || (.n && .@now >= .until) ||
-	    .@now < .@offer || .@now - .@offer >= 30000 || @cz_nb_step ||
-	    inarray(.aid, .@aid) >= 0 || inarray(.cid, .@cid) >= 0) goto L_Expired;
-	if (!callsub(S_Here, .@aid, .@cid, 0)) goto L_Expired;
-	for (.@i = 0; .@i < 4; .@i++)
-		if (!.cid[.@i]) break;
-	if (.@i >= 4) goto L_Expired;
-	if (!.n) {
-		.start = .@now;
-		.until = .start + 30000;
-		.course$ = "";
-		for (.@j = 0; .@j < 5; .@j++) {
-			.track[.@j + 1] = .pattern[(.heat - 1 + .@j) % 5];
-			.course$ += " " + .road$[.track[.@j + 1]];
-		}
-		initnpctimer;
-	}
-	.serial++;
-	@cz_nb_ticket = .ticket[.@i] = .serial;
-	.cid[.@i] = .@cid;
-	.aid[.@i] = .@aid;
-	.name$[.@i] = strcharinfo(0);
-	.pet$[.@i] = .@pet$;
-	.power[.@i] = 2;
-	.n++;
-	callsub S_Tell, .name$[.@i] + "带" + .@pet$ + "入场，已有 " + .n + "/4 人。";
-	mes "已报名，约 " + (.until - .@now + 999) / 1000 + " 秒后发令。请关掉对话看聊天栏，哨响再点我。";
-	mes "赛道：" + .course$;
-	close;
-
-L_Pace:
-	.@heat = .heat;
-	.@leg = .leg;
-	.@ticket = .ticket[.@i];
-	mes "[伙伴同速赛 第 " + .@heat + " 场]";
-	mes "赛道：" + .course$;
-	.@left = max(0, (.until - gettimetick(0) + 999) / 1000);
-	if (!.@leg)
-		mes .n + "/4 人，约 " + .@left + " 秒后发令。请关对话等聊天栏提示。";
-	else {
-		mes "第 " + .@leg + "/5 段：" + .road$[.track[.@leg]] + "，还剩约 " + .@left + " 秒。";
-		mes .pet$[.@i] + "跑了 " + .steps[.@i] + " 格，气力 " + .power[.@i] + "/2。";
-		mes "加速花 1 气：直道加 5，急弯加 3，木栏加 6。选错或未选只走 10 格。缓跑加 1 格、回 1 气。";
-		if (.miss[.@i]) mes "上段未选，这段再错过就退赛了！";
-		if (.move[.@i]) mes "本段已选，等下一声哨响。";
-	}
-	if (!.@leg || .move[.@i]) {
-		if (select("继续等待:退出本场") != 2) close;
-		.@pick = 6;
-	} else if (!.power[.@i])
-		.@pick = select("缓跑回气:稍后再选:退出本场") + 3;
-	else
-		.@pick = select("冲刺（直道加 5）:压弯（急弯加 3）:跳跃（木栏加 6）:缓跑回气:稍后再选:退出本场");
-	if (.@pick == 5) close;
-	// select 会挂起，复核时不能重新搜索并改写另一个场次或席位。
-	if (.@heat != .heat || .@leg != .leg || .@ticket != .ticket[.@i] ||
-	    .@cid != .cid[.@i] || .@aid != .aid[.@i] || gettimetick(0) >= .until) goto L_Expired;
-	if (!callsub(S_Here, .@aid, .@cid, .@ticket)) goto L_Expired;
-	if (.@pick == 6) {
-		callsub S_Drop, .@i, "主动退出";
-		close;
-	}
-	if (!.leg || .move[.@i] || .@pick < 1 || .@pick > 4 || (.@pick != 4 && !.power[.@i])) goto L_Expired;
-	.move[.@i] = .@pick;
-	mes "已收到指令！关掉对话，哨响时看进度，再点我选下一段。";
-	close;
-
-L_Expired:
-	mes "场次、时间或参赛条件已变，未执行。请站到我身边三格内，重新点我。";
-	close;
-
-// 参照 merchants/renters 和 re/merchants/renters。缰绳、机甲、狼不由本 NPC 切换。
-L_Ride:
-	mes "[阿禾的驿站]";
-	if (ismounting()) {
-		mes "你正骑着缰绳坐骑，请用原缰绳下骑。";
-		close;
-	}
-	if (checkmadogear() || checkoption(OPTION_WUGRIDER)) {
-		mes "请先用原有方式解除机甲或狼骑。";
-		close;
-	}
-	.@class = Class;
-	.@job = eaclass() & EAJ_THIRDMASK;
-	if (.@job == EAJ_RUNE_KNIGHT)
-		.@kind = 3;
-	else if (.@job == EAJ_ROYAL_GUARD)
-		.@kind = 4;
-	else if (Class < Job_Rune_Knight && BaseJob == Job_Knight) {
-		.@kind = 1;
-		.@fee = 2500;
-	} else if (Class < Job_Rune_Knight && BaseJob == Job_Crusader) {
-		.@kind = 2;
-		.@fee = 3500;
-	} else {
-		mes "我只经手骑士、十字军及其进阶职业的骑乘。其他职业请按自身技能或使用有效缰绳。";
-		mes "没有坐骑也可以步行练习。";
-		close;
-	}
-	if (!getskilllv("KN_RIDING") || (.@kind == 3 && !getskilllv("RK_DRAGONTRAINING"))) {
-		mes "需要先学会骑乘术，骑龙还需要龙驾驭技能。";
-		close;
-	}
-	.@down = checkdragon() || checkriding();
-	if (.@down && ((.@kind == 3) != checkdragon())) {
-		mes "当前坐骑和职业不符，请先以原方式下骑。";
-		close;
-	}
-	mes "职业坐骑：" + .mount$[.@kind] + "。";
-	if (.@fee)
-		mes "每次上骑收取 " + .@fee + " 金币。下骑不退款，再租需重新交费。";
-	else
-		mes "按原职业驿站规则，不收租金。";
-	if (select((.@down ? "确认下骑" : "确认上骑") + ":取消") != 1)
-		close;
-	// setdragon 是切换操作。确认后再核对原状态，不能因状态变动而反向操作。
-	if (Class != .@class || isdead() || ismounting() || checkmadogear() || checkoption(OPTION_WUGRIDER) ||
-	    !getskilllv("KN_RIDING") || (.@kind == 3 && !getskilllv("RK_DRAGONTRAINING")) ||
-	    checkdragon() != (.@down && .@kind == 3) || checkriding() != (.@down && .@kind != 3)) {
-		mes "骑乘条件变了，请重新确认。没有扣费。";
-		close;
-	}
-	if (!.@down && Zeny < .@fee) {
-		mes "金币不足，无法租骑。";
-		close;
-	}
-	if (.@kind == 3)
-		setdragon;
-	else
-		setriding (1 - .@down);
-	if ((.@kind == 3 ? checkdragon() : checkriding()) == .@down) {
-		mes "没能切换坐骑。请检查原有骑乘限制，没有扣费。";
-		close;
-	}
-	if (!.@down) {
-		if (.@fee)
-			Zeny -= .@fee;
-		cz_nb_ride[.@kind] = 1;
-	}
-	mes .@down ? "已下骑。" : "已上骑，坐骑册已记下这次骑乘。";
 	close;
 
 OnInit:
-	setarray .mount$[1], "大嘴鸟", "大型大嘴鸟", "飞龙", "狮鹫";
-	.heat = 1;
-	setarray .pattern[0], 1, 2, 3, 2, 1;
-	setarray .road$[1], "直道", "急弯", "木栏";
-	setarray .race_act$[0], "漏选", "冲刺", "压弯", "跳跃", "缓跑回气";
-	setarray .bonus[1], 5, 3, 6;
 	bindatcmd "czletter", strnpcinfo(3) + "::OnLetter", 0, 100;
 	end;
 
@@ -442,189 +44,10 @@ OnLetter:
 	}
 	callfunc "F_CzNbLetterBook", 0;
 	end;
-
-// 首人报名才启动共用时钟，不附着或接管玩家。每段只在统一截止点推进一次。
-OnTimer1000:
-	.@now = gettimetick(0);
-	if (.@now < .start || .@now - .start >= 100000) {
-		callsub S_Reset, "计时中断，本场取消。";
-		end;
-	}
-	for (.@i = 0; .@i < 4; .@i++) {
-		if (!.cid[.@i]) continue;
-		if (!callsub(S_Here, .aid[.@i], .cid[.@i], .ticket[.@i]))
-			callsub S_Drop, .@i, "离场";
-		else if (.leg && .@now >= .until && !.move[.@i] && .miss[.@i])
-			callsub S_Drop, .@i, "连续两段未选";
-		if (!.n) end;
-	}
-	if (.@now < .until) {
-		initnpctimer;
-		end;
-	}
-	if (.n < 2) {
-		callsub S_Reset, "报名超时，未凑齐两人。";
-		end;
-	}
-	if (.leg) {
-		.@road = .track[.leg];
-		for (.@i = 0; .@i < 4; .@i++) {
-			if (!.cid[.@i]) continue;
-			.@act = .move[.@i];
-			.@before = .steps[.@i];
-			.@power = .power[.@i];
-			.steps[.@i] += 10;
-			.miss[.@i] = !.@act;
-			if (.@act == 4) {
-				.steps[.@i]++;
-				.power[.@i] = min(2, .power[.@i] + 1);
-			} else if (.@act) {
-				.power[.@i]--;
-				if (.@act == .@road) .steps[.@i] += .bonus[.@road];
-			}
-			// 只记实际差值，不另算一次成绩。开跑后不补席，整场结束统一清空。
-			.recap$[.@i] += sprintf(":%d. %s %s 气力%d->%d +%d格 累计%d格", .leg, .road$[.@road],
-				.race_act$[.@act], .@power, .power[.@i], .steps[.@i] - .@before, .steps[.@i]);
-			.move[.@i] = 0;
-		}
-		callsub S_Scores;
-		if (.leg == 5) {
-			callsub S_Reset, "冲线！再点阿禾选伙伴同速赛可报下一场，或在下线前看上场五段复盘。";
-			end;
-		}
-	}
-	.leg++;
-	.until = .@now + 12000;
-	callsub S_Tell, (.leg == 1 ? "开跑！" : "哨响！") + "第 " + .leg + "/5 段：" + .road$[.track[.leg]] + "，12 秒内点阿禾选动作。";
-	initnpctimer;
-	end;
-
-S_Here:
-	.@a = getarg(0);
-	.@c = getarg(1);
-	if (!isloggedin(.@a, .@c)) return 0;
-	if (isdead(.@a) || getmapxy(.@map$, .@x, .@y, BL_PC, .@a)) return 0;
-	if (.@map$ != "prontera" || distance(.@x,.@y,170,185) > 3) return 0;
-	if (getvar(@cz_nb_step, .@c)) return 0;
-	if (getarg(2)) return getvar(@cz_nb_ticket, .@c) == getarg(2);
-	return 1;
-
-S_Tell:
-	for (.@i = 0; .@i < 4; .@i++) {
-		if (!.cid[.@i]) continue;
-		if (isloggedin(.aid[.@i], .cid[.@i]))
-			dispbottom "[伙伴赛 " + .heat + "] " + getarg(0), 0x66CCFF, .cid[.@i];
-	}
-	return;
-
-S_Scores:
-	// 同段都已推进才比较；仅严格领先者计入名次，平手不看报名或操作先后。
-	for (.@i = 0; .@i < 4; .@i++) {
-		.@c = .cid[.@i];
-		if (!.@c) continue;
-		.@rank = 1;
-		.@tie = 0;
-		for (.@j = 0; .@j < 4; .@j++) {
-			if (!.cid[.@j] || .@j == .@i) continue;
-			if (.steps[.@j] > .steps[.@i]) .@rank++;
-			if (.steps[.@j] == .steps[.@i]) .@tie = 1;
-		}
-		.@place$ = (.@tie ? "并列第 " : "第 ") + .@rank + " 名，" + .steps[.@i] + " 格";
-		if (.leg < 5) {
-			dispbottom "[伙伴赛] " + .pet$[.@i] + "暂居" + .@place$ + "，气力 " + .power[.@i] + "/2。" + (.miss[.@i] ? "再漏一段将退赛！" : ""), 0x66CCFF, .@c;
-			continue;
-		}
-		callsub S_Tell, .name$[.@i] + "和" + .pet$[.@i] + "：" + .@place$ + "。";
-		set cz_nb_last$, .@place$, .@c;
-		set @cz_nb_recap$, ((.heat - 1) % 5 + 1) + .recap$[.@i], .@c;
-		if (.steps[.@i] > getvar(cz_nb_pbest, .@c)) {
-			set cz_nb_pbest, .steps[.@i], .@c;
-			dispbottom "[伙伴赛] 刷新个人最远纪录！", 0xFFCC55, .@c;
-		}
-	}
-	return;
-
-S_Drop:
-	.@i = getarg(0);
-	callsub S_Tell, .name$[.@i] + getarg(1) + "，本次不计成绩。";
-	.cid[.@i] = .aid[.@i] = .ticket[.@i] = 0;
-	.n--;
-	if (!.n || (.leg && .n < 2)) callsub S_Reset, "不足两人，本场取消。";
-	return;
-
-S_Reset:
-	stopnpctimer;
-	callsub S_Tell, getarg(0);
-	deletearray .cid;
-	deletearray .aid;
-	deletearray .ticket;
-	deletearray .move;
-	deletearray .miss;
-	deletearray .steps;
-	deletearray .power;
-	deletearray .recap$;
-	deletearray .name$;
-	deletearray .pet$;
-	.n = .leg = .start = .until = 0;
-	.heat++;
-	return;
-
-// 仅练习者有自己的角色定时器。不设地图事件标志，不用全服循环。
-OnPass:
-	if (!@cz_nb_step)
-		end;
-	.@ms = gettimetick(0) - @cz_nb_start;
-	if (.@ms < 0 || .@ms >= 120000 || isdead() || getmapxy(.@map$, .@x, .@y, BL_PC) || .@map$ != "prontera") {
-		callsub S_Stop;
-		dispbottom "练习超时或离开赛道，本次不计成绩。";
-		end;
-	}
-	if (@cz_nb_step == 1 && distance(.@x,.@y,160,90) <= 3) {
-		@cz_nb_step = 2;
-		viewpoint 2,160,90,7022,0x33CC66;
-		viewpoint 1,170,185,7022,0x33CC66;
-		dispbottom "阿岚已记点！向北跑回居民NPC阿禾 (170,185)。";
-	} else if (@cz_nb_step == 2 && distance(.@x,.@y,170,185) <= 3) {
-		callsub S_Stop;
-		.@t = .@ms / 100;
-		if (!cz_nb_best || .@t < cz_nb_best)
-			cz_nb_best = .@t;
-		dispbottom sprintf("完成折返！本次 %d.%d 秒，最好 %d.%d 秒。", .@t / 10, .@t % 10, cz_nb_best / 10, cz_nb_best % 10);
-		if (cz_nb_mate$ != "")
-			dispbottom "应援伙伴" + cz_nb_mate$ + "为你这次折返喝彩！";
-		end;
-	}
-	addtimer 500, "cz_neighbours::OnPass";
-	end;
-
-OnPCDieEvent:
-OnPCLogoutEvent:
-	if (@cz_nb_step)
-		callsub S_Stop;
-	.@i = inarray(.cid, getcharid(0));
-	if (.@i >= 0) {
-		if (.aid[.@i] == getcharid(3) && .ticket[.@i] == @cz_nb_ticket)
-			callsub S_Drop, .@i, "离线或倒地";
-	}
-	end;
-
-S_Stop:
-	deltimer "cz_neighbours::OnPass";
-	if (@cz_nb_step == 1)
-		viewpoint 2,160,90,7022,0x33CC66;
-	else
-		viewpoint 2,170,185,7022,0x33CC66;
-	@cz_nb_step = 0;
-	@cz_nb_start = 0;
-	return;
 }
 
-prontera,160,90,4	script	居民NPC阿岚::cz_nb_turn	4_M_ARCHER,{
-	if (@cz_nb_step) {
-		dispbottom "练习中不用点我，靠近三格内等折返提示，再回阿禾 (170,185) 身边。";
-		end;
-	}
-	mes "[居民NPC阿岚]";
+prontera,160,90,4	script	居民阿岚::cz_nb_turn	4_M_ARCHER,{
+	mes "[阿岚]";
 	if (cz_nb_letter || cz_nb_letter_step) {
 		.@aid = getcharid(3);
 		.@cid = getcharid(0);
@@ -641,9 +64,9 @@ prontera,160,90,4	script	居民NPC阿岚::cz_nb_turn	4_M_ARCHER,{
 			end;
 		}
 	}
-	mes "我替阿禾照看南门。要练脚力，去喷泉东边 (170,185) 找她报名。";
-	mes "从南门出去，先找波利 (168,368)，往西找疯兔 (152,368)，再往西南找大嘴鸟 (126,323)。";
-	mes "带上苹果、胡萝卜和香蕉，认准名字上有野外NPC的那几只。";
+	mes "我替阿禾照看南门。想骑坐骑、想赛跑，去喷泉东边 (170,185) 找她。";
+	mes "从南门出去，波利在 (168,368)，疯兔在 (152,368)，大嘴鸟在 (126,323)。";
+	mes "带上苹果、胡萝卜和香蕉，它们会凑过来的。";
 	close;
 }
 
@@ -665,7 +88,7 @@ function	script	F_CzNbPhotoHint	{
 		return .@s$ + "进度异常，请到阿禾 (170,185) 的南门口信里取消本次合照。";
 	setarray .@name$[1], "波利", "疯兔", "大嘴鸟";
 	setarray .@spot$[1], "(168,368)", "(152,368)", "(126,323)";
-	if (.@step == 1) return .@s$ + "请 prt_fild08 野外NPC" + .@name$[.@guest] + " " + .@spot$[.@guest] + " 赴约。";
+	if (.@step == 1) return .@s$ + "请南门外的" + .@name$[.@guest] + " " + .@spot$[.@guest] + " 赴约。";
 	if (.@step == 2) return .@s$ + .@name$[.@guest] + "答应了，去普隆德拉找阿岚 (160,90)。";
 	return .@s$ + "把和" + .@name$[.@guest] + "的故事讲给普隆德拉阿禾 (170,185)，选南门口信。";
 }
@@ -817,9 +240,7 @@ S_PhotoCheck:
 	.@c = getarg(1);
 	if (.@a != getcharid(3) || .@c != getcharid(0) || !isloggedin(.@a, .@c)) close;
 	if (!callfunc("F_CzNbPhotoOpen") || cz_nb_photo != getarg(2) || cz_nb_photo_step != getarg(3) ||
-	    isdead() || getmapxy(.@map$, .@x, .@y, BL_PC) || @cz_nb_step ||
-	    inarray(getvariableofnpc(.aid, "cz_neighbours"), .@a) >= 0 ||
-	    inarray(getvariableofnpc(.cid, "cz_neighbours"), .@c) >= 0) goto L_PhotoExpired;
+	    isdead() || getmapxy(.@map$, .@x, .@y, BL_PC)) goto L_PhotoExpired;
 	.@who = getarg(4);
 	if (.@map$ == "prontera") {
 		if (.@who == 0 && strnpcinfo(3) == "cz_neighbours" && distance(.@x,.@y,170,185) <= 3) return;
@@ -830,7 +251,7 @@ S_PhotoCheck:
 		if (.@who == 3 && strnpcinfo(3) == "cz_nb_peco" && distance(.@x,.@y,126,323) <= 3) return;
 	}
 L_PhotoExpired:
-	mes "未更改合照。请确认口信进度，结束折返或同速赛，在约定对象三格内重新对话。";
+	mes "合照没有变。请站到对方三格内，再说一次。";
 	close;
 }
 
@@ -964,89 +385,85 @@ function	script	F_CzNbLetter	{
 	}
 	close;
 
-// 每次确认后再核对对话开始时的身份、地点和口信。比赛席位由阿禾维护，不能靠旧票判断。
+// 每次确认后再核对对话开始时的身份、地点和口信。
 S_LetterCheck:
 	.@a = getarg(0);
 	.@c = getarg(1);
 	if (.@a != getcharid(3) || .@c != getcharid(0) || !isloggedin(.@a, .@c)) close;
 	if (isdead() || getmapxy(.@map$, .@x, .@y, BL_PC) || .@map$ != "prontera" ||
-	    cz_nb_letter != getarg(2) || cz_nb_letter_step != getarg(3) || @cz_nb_step ||
-	    inarray(getvariableofnpc(.aid, "cz_neighbours"), .@a) >= 0 ||
-	    inarray(getvariableofnpc(.cid, "cz_neighbours"), .@c) >= 0) goto L_LetterExpired;
+	    cz_nb_letter != getarg(2) || cz_nb_letter_step != getarg(3)) goto L_LetterExpired;
 	if (getarg(4)) {
 		if (strnpcinfo(3) == "cz_nb_turn" && distance(.@x,.@y,160,90) <= 3) return;
 	} else if (strnpcinfo(3) == "cz_neighbours" && distance(.@x,.@y,170,185) <= 3) return;
 L_LetterExpired:
-	mes "未更改口信。请结束折返或同速赛，站在居民三格内重新对话。";
+	mes "口信没有变。请站到对方三格内，再说一次。";
 	close;
 }
 
-// 动物各自记录冷却。只有确认且仍有食物、未满亲密时才扣一份。
+// 喂满三次就驯服。每只各等各的一分钟，确认后还有食物才扣一份。
 function	script	F_CzNbFeed	{
 	.@i = getarg(0);
 	.@name$ = getarg(1);
 	.@food = getarg(2);
-	mes "[野外NPC" + .@name$ + "]";
-	// 仅受邀的这一只加选项。故事在发现、投喂冷却、应援分支之前独立结束。
+	mes "[" + .@name$ + "]";
+	// 仅受邀的这一只加选项。故事在发现、投喂冷却之前独立结束。
 	if (cz_nb_photo == .@i && cz_nb_photo_step == 1 && callfunc("F_CzNbPhotoOpen")) {
 		.@aid = getcharid(3);
 		.@cid = getcharid(0);
-		if (select("照常拜访（喂食或应援）:南门合照，请它赴约") == 2) {
+		if (select("照常喂它:南门合照，请它赴约") == 2) {
 			callfunc "F_CzNbPhoto", .@aid, .@cid, .@i, 1, .@i;
 			end;
 		}
 	}
-	if (!cz_nb_seen[.@i]) {
-		cz_nb_seen[.@i] = 1;
-		mes "第一次遇见它！已记入阿禾的坐骑册。";
-	}
+	cz_nb_seen[.@i] = 1;
 	mes getarg(3);
-	mes "亲密度：" + cz_nb_bond[.@i] + "/3。";
 	if (cz_nb_bond[.@i] < 3) {
+		mes "亲密 " + cz_nb_bond[.@i] + "/3。你带着 " + countitem(.@food) + " 个" + getitemname(.@food) + "。";
 		.@left = cz_nb_next[.@i] - gettimetick(2);
 		if (.@left > 0) {
-			mes "它还饱着，过 " + .@left + " 秒再来吧。";
-			close;
+			mes "它还饱着，过 " + .@left + " 秒再来吧。可以先去喂另外两只。";
+			if (select("好:回普隆德拉") != 2) close;
+			warp "prontera", 170, 182;
+			end;
 		}
-		mes "消耗 " + getitemname(.@food) + " 1 个，亲密度加 1。背包里有 " + countitem(.@food) + " 个。";
-		if (select("喂一份:只看一看") != 1)
-			close;
+		.@pick = select("喂一个" + getitemname(.@food) + ":离开:回普隆德拉");
+		if (.@pick == 3) {
+			warp "prontera", 170, 182;
+			end;
+		}
+		if (.@pick != 1) close;
 		if (!countitem(.@food)) {
-			mes "还缺食物。普隆德拉 (104,49) 卖苹果、香蕉，(48,58) 卖胡萝卜。";
+			mes "没有" + getitemname(.@food) + "了。找普隆德拉的阿禾（170,185），坐骑册里能买。";
 			close;
 		}
-		if (cz_nb_bond[.@i] >= 3 || cz_nb_next[.@i] > gettimetick(2) || isdead())
-			close;
+		if (cz_nb_bond[.@i] >= 3 || cz_nb_next[.@i] > gettimetick(2) || isdead()) close;
 		delitem .@food, 1;
 		cz_nb_bond[.@i]++;
 		cz_nb_next[.@i] = gettimetick(2) + 60;
-		mes "它吃得很开心！亲密度 " + cz_nb_bond[.@i] + "/3。";
 		if (cz_nb_bond[.@i] < 3) {
-			mes "一分钟后可以再喂。满三次后能为你应援。";
+			mes "它吃得很开心！亲密 " + cz_nb_bond[.@i] + "/3，一分钟后可以再喂。";
 			close;
 		}
+		mes "^009900它低下头让你摸了摸，" + .@name$ + "驯服了！^000000已记进坐骑册。";
+	} else mes "它认得你，蹭了蹭你的手。";
+	.@pick = select("骑上它:回普隆德拉:离开");
+	if (.@pick == 2) {
+		warp "prontera", 170, 182;
+		end;
 	}
-	if (cz_nb_mate$ == .@name$) {
-		mes "它已经是你的应援伙伴了，不用再喂啦。";
-		close;
-	}
-	mes "它愿意在折返练习结束时为你喝彩。只能选一只，不会跟随、加速或授予骑乘资格。";
-	if (select("选为我的应援伙伴:先不换") == 1) {
-		cz_nb_mate$ = .@name$;
-		mes "选好了！去普隆德拉 (170,185) 找居民NPC阿禾试跑吧。";
-	}
+	if (.@pick == 1) mes callfunc("F_CzRide", .@i);
 	close;
 }
 
-prt_fild08,168,368,4	script	野外NPC波利::cz_nb_poring	1002,{
+prt_fild08,168,368,4	script	温顺的波利::cz_nb_poring	1002,{
 	callfunc "F_CzNbFeed", 1, "波利", 512, "它在草丛里一弹一跳，闻到苹果香就停了。";
 	end;
 }
-prt_fild08,152,368,4	script	野外NPC疯兔::cz_nb_lunatic	1063,{
+prt_fild08,152,368,4	script	温顺的疯兔::cz_nb_lunatic	1063,{
 	callfunc "F_CzNbFeed", 2, "疯兔", 515, "一双长耳朵竖了起来，它在等胡萝卜。";
 	end;
 }
-prt_fild08,126,323,4	script	野外NPC大嘴鸟::cz_nb_peco	1019,{
+prt_fild08,126,323,4	script	温顺的大嘴鸟::cz_nb_peco	1019,{
 	callfunc "F_CzNbFeed", 3, "大嘴鸟", 513, "它把脑袋凑到你的背包边，轻轻啄了啄香蕉皮。";
 	end;
 }

@@ -123,7 +123,7 @@ class CityGuide(unittest.TestCase):
         self.assertEqual(commands(PAGES[1]), {'czorders', 'czseason', 'rested'})
         self.assertEqual(commands(PAGES[2]), {'cztrail', 'observe', 'petexp', 'treasure', 'dig'})
         self.assertEqual(commands(PAGES[3]), {'czinstance', 'czboss', 'czbossmark', 'czdummy', 'czmerc'})
-        self.assertEqual(commands(PAGES[4]), {'czletter', 'czrally', 'czfair'})
+        self.assertEqual(commands(PAGES[4]), {'czride', 'czrace', 'czletter', 'czrally', 'czfair'})
 
     def test_query_and_preview_parameters(self):
         intro = BOOK.split('.@page = select(', 1)[0]

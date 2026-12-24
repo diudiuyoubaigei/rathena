@@ -173,3 +173,12 @@ BUILDIN_FUNC(cz_look) {
 	pc_set_costume_view(sd);
 	return SCRIPT_CMD_SUCCESS;
 }
+
+// cz_track(<stage>) for the race track: 1 holds the rider on the grid, 2 lets go, 0 ends it. Everybody
+// moves at the same pace and may not fight, cast or use items; who has no mount is lent one.
+BUILDIN_FUNC(cz_track) {
+	map_session_data* sd;
+	if (!script_rid2sd(sd)) return SCRIPT_CMD_FAILURE;
+	cz_ride::track(*sd, script_getnum(st,2));
+	return SCRIPT_CMD_SUCCESS;
+}
